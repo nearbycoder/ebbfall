@@ -1,0 +1,16 @@
+{
+ "id": "stilt_house_a",
+ "ppu": 64,
+ "w": 8.375,
+ "h": 8.375,
+ "lift": 0.492,
+ "solid": {
+  "box": [
+   4.8,
+   3.8
+  ]
+ },
+ "hp": 400,
+ "states": [],
+ "flat": false
+}

@@ -1,0 +1,46 @@
+{
+ "id": "tollgun",
+ "ppu": 64,
+ "headings": 32,
+ "cols": 8,
+ "mount": [
+  0.0,
+  0.0,
+  0.53
+ ],
+ "muzzles": [
+  [
+   1.985,
+   0.0,
+   0.185
+  ]
+ ],
+ "lamps": [],
+ "turretLamps": [
+  [
+   0.39,
+   -0.335,
+   0.475
+  ]
+ ],
+ "turret": {
+  "cell": 4.25,
+  "lift": 0.13
+ },
+ "hull": {
+  "cell": 3.375,
+  "lift": -0.14,
+  "headings": 1,
+  "cols": 1
+ },
+ "shadow": {
+  "cell": 3.625,
+  "lift": -0.23,
+  "headings": 1,
+  "cols": 1
+ },
+ "wreck": {
+  "cell": 4.375,
+  "lift": -0.09
+ }
+}

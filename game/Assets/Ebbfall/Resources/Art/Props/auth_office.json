@@ -1,0 +1,16 @@
+{
+ "id": "auth_office",
+ "ppu": 64,
+ "w": 8.875,
+ "h": 7.875,
+ "lift": 0.503,
+ "solid": {
+  "box": [
+   6.4,
+   3.9
+  ]
+ },
+ "hp": 700,
+ "states": [],
+ "flat": false
+}

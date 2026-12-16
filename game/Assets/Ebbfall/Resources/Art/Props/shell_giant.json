@@ -1,0 +1,14 @@
+{
+ "id": "shell_giant",
+ "ppu": 64,
+ "w": 5.875,
+ "h": 4.75,
+ "lift": 0.565,
+ "solid": {
+  "circle": 1.2
+ },
+ "hp": 0,
+ "states": [],
+ "flat": false,
+ "variants": 2
+}

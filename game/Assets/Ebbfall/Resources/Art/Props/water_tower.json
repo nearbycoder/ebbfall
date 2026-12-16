@@ -1,0 +1,16 @@
+{
+ "id": "water_tower",
+ "ppu": 64,
+ "w": 10.75,
+ "h": 10.875,
+ "lift": 0.248,
+ "solid": {
+  "box": [
+   2.9,
+   2.5
+  ]
+ },
+ "hp": 300,
+ "states": [],
+ "flat": false
+}

@@ -67,7 +67,10 @@ Shader "Ebbfall/Weather"
                     UNITY_BRANCH if (rain > 0.01)
                     {
                         float r = Rain(p, float2(0.36, 2.3), 30, 1, t) * 0.45 + Rain(p * 0.8 + 3, float2(0.34, 3.0), 36, 2, t) * 0.65; UNITY_BRANCH if (rain > 0.45) r += Rain(p * 0.6 + 9, float2(0.40, 4.0), 44, 3, t) * 0.9;
-                        Over(o, half3(0.62, 0.70, 0.76) * (0.35 + 0.65 * light), saturate(r) * (0.10 + 0.26 * rain)); Over(o, half3(0.30, 0.36, 0.42) * light, rain * 0.10 * EbbNoise(float2(p.x * 0.02 - s * 0.03, p.y * 0.012 + t * 0.05)).r);
+                        // Squalls: the rain comes over in curtains, thick and pale, with clearer air between them.
+                        float2 sq = float2(q.x * 0.016 - s * 0.020 - t * 0.055, q.y * 0.0055 + t * 0.004); float curtain = smoothstep(0.36, 0.70, EbbNoise(sq).r * 0.68 + EbbNoise(sq * 2.7 + 0.4).r * 0.32); r *= 0.55 + 0.95 * curtain;
+                        Over(o, half3(0.52, 0.60, 0.66) * (0.25 + 0.75 * light), curtain * rain * rain * 0.20);
+                        Over(o, half3(0.70, 0.78, 0.84) * (0.35 + 0.65 * light), saturate(r) * (0.10 + 0.26 * rain)); Over(o, half3(0.30, 0.36, 0.42) * light, rain * 0.10 * EbbNoise(float2(p.x * 0.02 - s * 0.03, p.y * 0.012 + t * 0.05)).r);
                     }
                     o.rgb += _Flash * half3(0.75, 0.85, 1.0);
                 }

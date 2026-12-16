@@ -1,0 +1,16 @@
+{
+ "id": "wreck_barge",
+ "ppu": 64,
+ "w": 15.875,
+ "h": 7.625,
+ "lift": 0.044,
+ "solid": {
+  "box": [
+   12.6,
+   4.6
+  ]
+ },
+ "hp": 0,
+ "states": [],
+ "flat": false
+}

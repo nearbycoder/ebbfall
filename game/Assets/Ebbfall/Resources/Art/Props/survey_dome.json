@@ -1,0 +1,13 @@
+{
+ "id": "survey_dome",
+ "ppu": 64,
+ "w": 7.875,
+ "h": 8.0,
+ "lift": -0.327,
+ "solid": {
+  "circle": 3.0
+ },
+ "hp": 0,
+ "states": [],
+ "flat": false
+}

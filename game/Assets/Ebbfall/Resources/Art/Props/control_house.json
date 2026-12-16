@@ -1,0 +1,18 @@
+{
+ "id": "control_house",
+ "ppu": 64,
+ "w": 10.5,
+ "h": 8.75,
+ "lift": -0.081,
+ "solid": {
+  "box": [
+   7.0,
+   4.8
+  ]
+ },
+ "hp": 2200,
+ "states": [
+  "ruin"
+ ],
+ "flat": false
+}

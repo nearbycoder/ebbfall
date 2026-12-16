@@ -1,0 +1,11 @@
+{
+ "id": "decal_paint_arrow",
+ "ppu": 64,
+ "w": 3.5,
+ "h": 2.25,
+ "lift": 0.0,
+ "solid": null,
+ "hp": 0,
+ "states": [],
+ "flat": true
+}

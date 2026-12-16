@@ -1,0 +1,11 @@
+{
+ "id": "mine",
+ "ppu": 64,
+ "w": 1.625,
+ "h": 1.25,
+ "lift": -0.03,
+ "solid": null,
+ "hp": 5,
+ "states": [],
+ "flat": false
+}

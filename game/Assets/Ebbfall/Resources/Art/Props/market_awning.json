@@ -1,0 +1,17 @@
+{
+ "id": "market_awning",
+ "ppu": 64,
+ "w": 6.375,
+ "h": 3.75,
+ "lift": 0.032,
+ "solid": {
+  "box": [
+   3.6,
+   1.3
+  ]
+ },
+ "hp": 60,
+ "states": [],
+ "flat": false,
+ "variants": 2
+}

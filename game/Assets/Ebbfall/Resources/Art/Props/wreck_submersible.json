@@ -1,0 +1,16 @@
+{
+ "id": "wreck_submersible",
+ "ppu": 64,
+ "w": 7.875,
+ "h": 5.625,
+ "lift": -0.302,
+ "solid": {
+  "box": [
+   4.8,
+   2.1
+  ]
+ },
+ "hp": 0,
+ "states": [],
+ "flat": false
+}

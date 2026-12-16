@@ -27,8 +27,8 @@ namespace Ebbfall
                 new DialogueLine("nan", "No. Isn't it something."),
             },
             Outro = new List<StoryPanel>(),
-            Squad = new[] { "bulwark", "kestrel", "lamprey", "anvil" }, SquadSize = 4, Required = System.Array.Empty<string>(), Unlocks = new[] { "petrel" }, DeckGunCharges = 3, ParTime = 540,
-            Ambience = new Ambience { GlobalLight = new Color(1f, 0.74f, 0.58f), LightIntensity = 0.94f, Tint = new Color(1f, 0.90f, 0.82f), Saturation = -4, Contrast = 12, Dust = 0.26f, Wind = new Vector2(1.8f, -0.8f), MusicId = "marrow", AmbientLoop = "amb_wind" },
+            Squad = new[] { "bulwark", "kestrel", "lamprey", "anvil" }, SquadSize = 4, Required = System.Array.Empty<string>(), Unlocks = new[] { "petrel" }, DeckGunCharges = 2, ParTime = 240,
+            Ambience = new Ambience { GlobalLight = new Color(1f, 0.77f, 0.62f), LightIntensity = 1.02f, Tint = new Color(1f, 0.90f, 0.82f), Saturation = -4, Contrast = 12, Dust = 0.26f, Wind = new Vector2(1.8f, -0.8f), MusicId = "marrow", AmbientLoop = "amb_wind" },
             Create = () => new M06OldMarrow()
         };
     }

@@ -1,0 +1,18 @@
+{
+ "id": "condenser",
+ "ppu": 64,
+ "w": 4.125,
+ "h": 3.25,
+ "lift": 0.045,
+ "solid": {
+  "box": [
+   2.3,
+   1.7
+  ]
+ },
+ "hp": 0,
+ "states": [
+  "off"
+ ],
+ "flat": false
+}

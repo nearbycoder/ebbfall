@@ -23,13 +23,13 @@ namespace Ebbfall
             r._sun = new GameObject("Sun").AddComponent<Light2D>(); r._sun.transform.SetParent(go.transform, false); r._sun.lightType = Light2D.LightType.Global; r._sun.intensity = 1;
             r._volume = go.AddComponent<Volume>(); r._volume.isGlobal = true; r._volume.priority = 10; var p = r._profile = ScriptableObject.CreateInstance<VolumeProfile>(); r._volume.sharedProfile = p;
             r._bloom = p.Add<Bloom>(true); r._vignette = p.Add<Vignette>(true); r._grade = p.Add<ColorAdjustments>(true); r._grain = p.Add<FilmGrain>(true);
-            r._bloom.threshold.value = 0.96f; r._bloom.scatter.value = 0.62f; r._bloom.tint.value = new Color(1, 0.95f, 0.88f); r._bloom.clamp.value = 24; r._bloom.dirtIntensity.value = 0;
+            r._bloom.threshold.value = 0.96f; r._bloom.scatter.value = 0.62f; r._bloom.tint.value = new Color(1, 0.90f, 0.79f); r._bloom.clamp.value = 24; r._bloom.dirtIntensity.value = 0;
             r._vignette.color.value = Palette.Deep; r._vignette.smoothness.value = 0.55f; r._vignette.rounded.value = false; r._vignette.center.value = new Vector2(0.5f, 0.5f);
             r._grain.type.value = FilmGrainLookup.Thin1; r._grain.response.value = 0.75f;
             var mesh = new Mesh { name = "Screen" }; mesh.SetVertices(new List<Vector3> { new Vector3(-1, -1), new Vector3(-1, 1), new Vector3(1, 1), new Vector3(1, -1) }); mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0); mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 10000);
             r._low = r.Screen("Low weather", mesh, 0, Layers.Air, -32000); r._high = r.Screen("High weather", mesh, 1, Layers.Overlay, -100);
             r._gulls = GullFlock.Create(go.transform, map);
-            SaveSystem.SettingsChanged += r.ApplyQuality; r.ApplyQuality(); return r;
+            SaveSystem.SettingsChanged += r.ApplyQuality; Fidelity.Changed += r.ApplyQuality; r.ApplyQuality(); return r;
         }
         Material Screen(string name, Mesh mesh, float layer, string sorting, int order)
         {
@@ -38,14 +38,14 @@ namespace Ebbfall
         }
         void OnDestroy()
         {
-            SaveSystem.SettingsChanged -= ApplyQuality; Destroy(_profile); Destroy(_low); Destroy(_high);
+            SaveSystem.SettingsChanged -= ApplyQuality; Fidelity.Changed -= ApplyQuality; Destroy(_profile); Destroy(_low); Destroy(_high);
             Shader.SetGlobalVector(IdWeather, new Vector4(0, 0, 0, 1));
         }
 
         public void Apply(Ambience a)
         {
             Current = a; Night01 = Mathf.Clamp01(Mathf.InverseLerp(0.85f, 0.35f, a.LightIntensity) + a.HeadlightIntensity * 0.5f); Shader.SetGlobalFloat(IdNight, Night01);
-            _bloom.intensity.value = a.Bloom * 1.25f; _vignette.intensity.value = a.Vignette; _grade.colorFilter.value = a.Tint; _grade.saturation.value = a.Saturation; _grade.contrast.value = a.Contrast; _grade.postExposure.value = 0;
+            _bloom.intensity.value = a.Bloom * 1.25f; _vignette.intensity.value = a.Vignette; _grade.colorFilter.value = a.Tint; _grade.saturation.value = a.Saturation + a.Rain * 9 + a.Fog * 5; _grade.contrast.value = a.Contrast + a.Rain * 9 + a.Fog * 4; _grade.postExposure.value = a.Rain * 0.24f;      // weather flattens and darkens a picture; give some of it back
             // Directional light means little under cloud, dust or a night sky.
             float sun = Mathf.Clamp01(1 - a.Rain * 0.75f - a.Fog * 0.45f - Mathf.Max(0, a.Dust - 0.5f) * 0.9f) * Mathf.Lerp(1, 0.35f, Night01);
             Shader.SetGlobalVector(IdWeather, new Vector4(a.Rain, a.Dust, a.Fog, sun)); Shader.SetGlobalColor(IdShallow, a.WaterShallow); Shader.SetGlobalColor(IdDeep, a.WaterDeep);
@@ -54,8 +54,8 @@ namespace Ebbfall
 
         void ApplyQuality()
         {
-            int q = SaveSystem.Data.Settings.Quality; _bloom.active = true; _bloom.highQualityFiltering.value = q >= 2; _bloom.downscale.value = q >= 1 ? BloomDownscaleMode.Half : BloomDownscaleMode.Quarter; _bloom.maxIterations.value = q >= 2 ? 6 : 4;
-            _grain.active = q >= 1; _grain.intensity.value = 0.14f; var urp = UniversalRenderPipeline.asset; if (urp != null) urp.renderScale = q == 0 ? 0.75f : 1f;
+            int q = Fidelity.Grade; _bloom.active = true; _bloom.highQualityFiltering.value = Fidelity.FineBloom; _bloom.downscale.value = q >= 1 ? BloomDownscaleMode.Half : BloomDownscaleMode.Quarter; _bloom.maxIterations.value = q >= 2 ? 6 : 4;
+            _grain.active = Fidelity.Grain > 0; _grain.intensity.value = 0.14f;
         }
 
         void Update()

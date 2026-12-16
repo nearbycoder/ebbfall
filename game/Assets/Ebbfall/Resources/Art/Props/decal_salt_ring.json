@@ -1,0 +1,11 @@
+{
+ "id": "decal_salt_ring",
+ "ppu": 64,
+ "w": 5.5,
+ "h": 5.5,
+ "lift": 0.0,
+ "solid": null,
+ "hp": 0,
+ "states": [],
+ "flat": true
+}

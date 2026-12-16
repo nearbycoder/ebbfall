@@ -29,8 +29,8 @@ namespace Ebbfall
                 new DialogueLine("oda", "Like someone breathing in the next room."),
             },
             Outro = new List<StoryPanel>(),
-            Squad = new[] { "kestrel", "bulwark" }, SquadSize = 2, Required = new[] { "kestrel", "bulwark" }, Unlocks = System.Array.Empty<string>(), DeckGunCharges = 1, ParTime = 420,
-            Ambience = new Ambience { GlobalLight = new Color(0.94f, 0.80f, 0.66f), LightIntensity = 0.92f, Tint = new Color(1f, 0.95f, 0.88f), Saturation = -6, Dust = 0.12f, Fog = 0.28f, HeadlightIntensity = 0.5f, Wind = new Vector2(1.1f, -0.2f), MusicId = "flats", AmbientLoop = "amb_wind" },
+            Squad = new[] { "kestrel", "bulwark" }, SquadSize = 2, Required = new[] { "kestrel", "bulwark" }, Unlocks = System.Array.Empty<string>(), DeckGunCharges = 1, ParTime = 240,
+            Ambience = new Ambience { GlobalLight = new Color(1f, 0.86f, 0.69f), LightIntensity = 1.12f, Tint = new Color(1f, 0.97f, 0.92f), Saturation = 2, Contrast = 12, Dust = 0.10f, Fog = 0.42f, HeadlightIntensity = 0.5f, Wind = new Vector2(0.9f, -0.15f), MusicId = "flats", AmbientLoop = "amb_wind" },
             Create = () => new M01SaltAndRust()
         };
     }

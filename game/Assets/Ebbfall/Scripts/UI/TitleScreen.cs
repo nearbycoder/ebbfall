@@ -3,59 +3,60 @@ using UnityEngine.UIElements;
 
 namespace Ebbfall
 {
-    /// <summary>Title page: key art, logo, the main menu as a departures board, and a tide that creeps up as the campaign advances.</summary>
+    /// <summary>
+    /// Title page. The sea is the interface: the waterline is the cursor, a bell buoy lights the chosen word and the rest glow under water. Pages opened
+    /// on it (settings, sea state) use the same sea. Leave it alone for a while and the tide goes out; knock the buoy and it rings.
+    /// </summary>
     public class TitleScreen : UiScreen
     {
-        VisualElement _art, _mark; UiTide _tide; float _t; Label _note; int _tip;
+        SeaMenu _menu; SeaWord _mark; VisualElement _deck, _knock; Gull _gull; float _t, _idle, _show; bool _sunk, _out; int _last;
         protected override void Build()
         {
-            _t = 0; int done = 0, bells = 0; foreach (var m in UiData.Campaign) { var r = Save.Record(m.Id); if (r != null) { done++; bells += r.Bells; } }
-            bool started = done > 0; var next = UiData.NextMission();
-            Root.Add(SeaBed(0.22f)); var key = Ui.Story("title_key"); _art = Ui.Picture(key, "key-art"); _art.usageHints = UsageHints.DynamicTransform; Root.Add(_art);
-            Root.Add(Ui.Picture(Ui.Tex("UI/Tex/scrim"), "title-scrim"));
-            _tide = new UiTide("title-tide") { Level = 0.22f + 0.5f * done / Mathf.Max(1, UiData.Campaign.Count) }; Root.Add(_tide);
+            if (!Again) { _t = 0; _last = 0; _sunk = false; } _idle = 0; _out = false; _show = 1; int done = 0; foreach (var m in UiData.Campaign) if (Save.Record(m.Id) != null) done++; bool started = done > 0; var next = UiData.NextMission(); float h = Host.Size.y;
+            var art = Ui.Story("title_key"); if (art == null) art = Resources.Load<Texture2D>("UI/Sea/title_old");
+            Water = new SeaTide { Behind = art, PictureAbove = true, Dusk = 0.86f, Waves = 8, Pace = Again ? 0.06f : 0.028f, Zoom = 1.05f }; Water.Jump(Again ? 0.5f : 1.2f); Root.Add(Water); Root.Add(_deck = Ui.Layer());
+            _mark = new SeaWord("EBBFALL", 306) { Wet = true, Wear = 1 }; _mark.At(108, h * 0.225f - _mark.TextHeight * 0.5f); _deck.Add(_mark);
 
-            var col = Ui.El("title-col"); Root.Add(col); var logo = Ui.Tex("UI/logo");
-            _mark = logo != null ? Ui.Picture(logo, "logo") : Ui.Text("EBBFALL", "logo-text"); _mark.RemoveFromClassList("layer"); col.Add(_mark);
-            var strap = Ui.Text("Forty-one years ago the sea left. Now it is coming back.", "strapline"); col.Add(strap);
-            var menu = Ui.El("board"); col.Add(menu);
-            if (started) FirstFocus = Item(menu, "Continue", next != null ? $"Chart {next.Number:00}  {next.Title}" : "The campaign is finished", () => Game.I.SetState(GameState.Campaign));
-            var fresh = Item(menu, "New campaign", started ? "Start the log again" : "The Long Tide, ten missions", () => { if (started) Host.Push(new ConfirmOverlay("Start the log again?", "This clears every mission, bell, rig upgrade and all salvage. Your settings stay as they are.", "Start again", () => Host.Push(new DifficultyOverlay()))); else Host.Push(new DifficultyOverlay()); });
-            FirstFocus ??= fresh;
-            Item(menu, "Tidewatch", Save.SkirmishBest > 0 ? $"Endless waves, best {Save.SkirmishBest}" : "Endless waves on a moving tide", () => Game.I.OpenBriefing(MissionCatalog.Skirmish));
-            Item(menu, "Settings", "Sound, picture, controls", () => Host.Push(new SettingsOverlay()));
-            Item(menu, "Credits", "Who to thank", () => Game.I.SetState(GameState.Credits));
-            if (Application.platform != RuntimePlatform.WebGLPlayer) Item(menu, "Quit", "Go ashore", Application.Quit);
-
-            var slip = UiSheet.Paper("tide-slip", SheetEdge.Top); slip.style.rotate = new Rotate(1.2f); slip.Add(Ui.Text("Tide table", "slip-title")); slip.Add(Ui.Text("Constancy, the flats", "slip-sub"));
-            Row(slip, "High water", started ? (done >= UiData.Campaign.Count ? "TODAY" : "EXPECTED") : "NONE"); Row(slip, "Last high water", "41 YEARS AGO"); Row(slip, "Charts closed", $"{done} / {UiData.Campaign.Count}"); Row(slip, "Bells rung", $"{bells} / {UiData.Campaign.Count * 3}"); Root.Add(slip);
-            Root.Add(Prompts(("Arrows", "D-pad", "Choose"), ("Enter", "A", "Open"))); Root.Add(Ui.Text("Version " + Application.version, "version"));
-
-            UiMotion.In(_mark, 0, -30, 0.1f, 0.7f); UiMotion.In(strap, 0, -12, 0.35f, 0.6f); for (int i = 0; i < menu.childCount; i++) UiMotion.In(menu[i], -50, 0, 0.4f + i * 0.06f); UiMotion.In(slip, 60, 0, 0.8f, 0.6f);
+            int rows = Application.platform == RuntimePlatform.WebGLPlayer ? 5 : 6; if (!started) rows--; float top = h * 0.415f, row = Mathf.Min(106, (h - top - 26) / rows); _menu = new SeaMenu(Water, Mathf.Min(84, row * 0.80f), row); _menu.style.position = Position.Absolute; _menu.style.left = 116; _menu.style.top = top; _deck.Add(_menu); _deck.Add(_menu.Buoy);
+            if (started) _menu.Add("Continue", () => Go(() => Game.I.SetState(GameState.Campaign)), next != null ? "Next job: " + next.Title : "The sea is home");
+            _menu.Add("New campaign", () => { if (started) Host.Push(new ConfirmOverlay("Start again?", "The old log goes to the bottom: every job, bell, upgrade and all salvage. Your settings stay.", "Let it sink", () => Host.Push(new DifficultyOverlay()), "Keep the log")); else Host.Push(new DifficultyOverlay()); }, started ? "Ten jobs, from the first morning" : "Ten jobs, one sea");
+            _menu.Add("Tidewatch", () => Go(() => Game.I.OpenBriefing(MissionCatalog.Skirmish)), Save.SkirmishBest > 0 ? "Best wave " + Save.SkirmishBest : "Hold out against the tide");
+            _menu.Add("Settings", () => Host.Push(new SettingsOverlay()), "Sound, picture, comfort, controls"); _menu.Add("Credits", () => Go(() => Game.I.SetState(GameState.Credits)), "Who made it, and what with");
+            if (Application.platform != RuntimePlatform.WebGLPlayer) _menu.Add("Quit", () => Go(Application.Quit), "The tide can wait"); _menu.Changed += i => _last = i; FirstFocus = _menu.Item(Mathf.Min(_last, _menu.Count - 1));
+            _knock = new VisualElement(); _knock.style.position = Position.Absolute; _knock.style.width = 130; _knock.style.height = 190; _knock.RegisterCallback<PointerDownEvent>(e => { Ring(); e.StopPropagation(); }); _deck.Add(_knock);
+            _gull = new Gull { Away = true, Scale = 0.9f }; _deck.Add(_gull); _deck.Add(Hints((PlayerAction.Confirm, "Select", Choose)));
         }
-        static void Row(VisualElement slip, string a, string b) => slip.Add(Ui.El("slip-row", Ui.Text(a, "slip-k"), Ui.Text(b, "slip-v")));
-        static UiButton Item(VisualElement menu, string text, string note, System.Action act) { var b = new UiButton(text, act, "board-item"); b.Face.Add(Ui.Text(note, "board-note")); menu.Add(b); return b; }
+        static void Go(System.Action then) => Host.Wash(then);
+        void Ring() { float x = _menu.Buoy.Where; _menu.Buoy.Knock(2.6f); Water.Splash(34, x); AudioDirector.PlayUi("bell_" + Random.Range(1, 4), 0.8f); }
+        protected internal override void Covered(bool on) { _sunk = on; if (on) _menu.Release(); else if (!_out) { _menu.Hold(); Host.Focus(_menu.Item(_last)); } }
+        protected internal override void Resized() => Rebuild();
+        static bool Touched()
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current; var ms = UnityEngine.InputSystem.Mouse.current; var pad = UnityEngine.InputSystem.Gamepad.current; var ts = UnityEngine.InputSystem.Touchscreen.current;
+            return kb != null && kb.anyKey.isPressed || ms != null && (ms.delta.ReadValue().sqrMagnitude > 1 || ms.leftButton.isPressed) || ts != null && ts.primaryTouch.press.isPressed || pad != null && (pad.leftStick.ReadValue().sqrMagnitude > 0.1f || pad.buttonSouth.isPressed || pad.buttonEast.isPressed || pad.dpad.ReadValue() != Vector2.zero);
+        }
         public override void Tick(float dt)
         {
-            DriftSeaBed(dt); _t += dt; _tide.Tick(dt); float z = 1.05f + 0.025f * Mathf.Sin(_t * 0.07f); Ui.Scale(_art, z, z); Ui.Move(_art, Mathf.Sin(_t * 0.05f) * 18, Mathf.Cos(_t * 0.063f) * 8);
+            if (Water == null) return; _t += dt; float m = Sea.Motion; if (_t > 1.6f && !_out) Water.Pace = Sea.Ease(Water.Pace, 0.06f, 0.05f, dt); Water.Drift = new Vector2(Mathf.Sin(_t * 0.10f) * 16, Mathf.Cos(_t * 0.083f) * 7) * m; Water.Warm.a = _menu.Buoy.Lamp * 0.5f * _show;
+            if (!_sunk) { Water.Waves = Sea.Ease(Water.Waves, 8, 0.05f, dt); Water.Dim = Sea.Ease(Water.Dim, 0, 0.08f, dt); Water.Murk = Sea.Ease(Water.Murk, 1, 0.08f, dt); }
+            // Nobody at the wheel: the tide goes out and shows the picture. The first touch only brings the sea back.
+            _idle = _sunk || Touched() ? 0 : _idle + dt; bool away = _idle > 28; if (away != _out) { _out = away; _menu.SetEnabled(!away); if (away) { _menu.Release(); Water.Level = 0.02f; Water.Pace = 0.012f; } else { _menu.Hold(); Water.Pace = 0.05f; Water.Splash(40); Host.Focus(_menu.Item(_last)); } }
+            if (_out) { _gull.Away = false; float a = _idle * 0.23f; _gull.Target = new Vector2(Host.Size.x * (0.66f + 0.22f * Mathf.Sin(a)), Host.Size.y * (0.30f + 0.12f * Mathf.Sin(a * 1.7f))); _gull.Circle = 90; } else _gull.Away = true;
+            float want = _sunk || _out ? 0 : 1; if (_show != want) { _show = Mathf.MoveTowards(_show, want, dt * (_out ? 0.8f : 4)); _menu.style.opacity = _menu.Buoy.style.opacity = _show; _mark.style.opacity = _sunk || !_out ? _show : 1; Ui.Show(_deck, _show > 0 || _out); Ui.Move(_menu, 0, (1 - _show) * 46); }
+            _knock.style.left = _menu.Buoy.Where - 65; _knock.style.top = _menu.Buoy.Y - 150;
         }
+        public override void Advance() { if (!_out) Choose(); }
     }
 
     /// <summary>What the menus treat as the campaign. A seam so the demo harness can substitute its own list.</summary>
     public static class UiData
     {
-        public static System.Collections.Generic.IReadOnlyList<MissionDef> Override;
-        public static System.Collections.Generic.IReadOnlyList<MissionDef> Campaign => Override ?? MissionCatalog.Campaign;
+        public static System.Collections.Generic.IReadOnlyList<MissionDef> Campaign => MissionCatalog.Campaign;
         /// <summary>First mission that is open but not finished, or null when all are done.</summary>
         public static MissionDef NextMission() { foreach (var m in Campaign) if (!SaveSystem.Data.IsComplete(m.Id) && IsOpen(m)) return m; return null; }
-        public static bool IsOpen(MissionDef m)
-        {
-            if (Override == null) return MissionCatalog.IsUnlocked(m); if (m.Number <= 1) return true;
-            foreach (var p in Override) if (p.Number == m.Number - 1) return SaveSystem.Data.IsComplete(p.Id); return false;
-        }
+        public static bool IsOpen(MissionDef m) => MissionCatalog.IsUnlocked(m);
         public static MissionDef After(MissionDef m) { foreach (var p in Campaign) if (p.Number == m.Number + 1) return p; return null; }
         public static bool IsLast(MissionDef m) => !m.IsSkirmish && Campaign.Count > 0 && Campaign[Campaign.Count - 1].Id == m.Id;
-        public static string DifficultyNote(Difficulty d) => d == Difficulty.Calm ? "Rigs take less damage and the Authority is slower on the trigger." : d == Difficulty.Choppy ? "The way the crew would tell it. Expect to lose a rig now and then." : "They hit hard, they flank, and nobody is coming to tow you home.";
         public static readonly string[] DifficultyNames = { "Calm", "Choppy", "Squall" };
     }
 }

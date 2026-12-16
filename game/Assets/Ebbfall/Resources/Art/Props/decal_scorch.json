@@ -1,0 +1,11 @@
+{
+ "id": "decal_scorch",
+ "ppu": 64,
+ "w": 4,
+ "h": 4,
+ "lift": 0.0,
+ "solid": null,
+ "hp": 0,
+ "states": [],
+ "flat": true
+}

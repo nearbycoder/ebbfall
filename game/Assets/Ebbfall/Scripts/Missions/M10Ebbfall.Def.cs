@@ -32,8 +32,8 @@ namespace Ebbfall
                 new StoryPanel("float", "A little after six, the Constancy remembered what it was."),
                 new StoryPanel("shore", "Jory stood in it up to the ankles, and for once had nothing to say."),
             },
-            Squad = new[] { "bulwark", "sandpiper", "lamprey", "anvil" }, SquadSize = 4, Required = System.Array.Empty<string>(), Unlocks = System.Array.Empty<string>(), DeckGunCharges = 4, ParTime = 720,
-            Ambience = new Ambience { GlobalLight = new Color(0.46f, 0.54f, 0.66f), LightIntensity = 0.62f, Tint = new Color(0.93f, 0.97f, 1f), Saturation = -8, Contrast = 14, Dust = 0, Rain = 0.9f, Lightning = 0.6f, Fog = 0.12f, HeadlightIntensity = 0.9f, Wind = new Vector2(5.5f, -2.2f), MusicId = "finale", AmbientLoop = "amb_storm" },
+            Squad = new[] { "bulwark", "sandpiper", "lamprey", "anvil" }, SquadSize = 4, Required = System.Array.Empty<string>(), Unlocks = System.Array.Empty<string>(), DeckGunCharges = 4, ParTime = 640,
+            Ambience = new Ambience { GlobalLight = new Color(0.52f, 0.59f, 0.70f), LightIntensity = 0.84f, Tint = new Color(0.95f, 0.98f, 1f), Saturation = -8, Contrast = 14, Dust = 0, Rain = 0.9f, Lightning = 0.6f, Fog = 0.12f, HeadlightIntensity = 0.9f, Wind = new Vector2(5.5f, -2.2f), MusicId = "finale", AmbientLoop = "amb_storm" },
             Create = () => new M10Ebbfall()
         };
     }

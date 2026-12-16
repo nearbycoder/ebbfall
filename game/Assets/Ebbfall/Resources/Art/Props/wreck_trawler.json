@@ -1,0 +1,16 @@
+{
+ "id": "wreck_trawler",
+ "ppu": 64,
+ "w": 15.375,
+ "h": 9.375,
+ "lift": 1.5,
+ "solid": {
+  "box": [
+   10.2,
+   3.6
+  ]
+ },
+ "hp": 0,
+ "states": [],
+ "flat": false
+}

@@ -1,0 +1,17 @@
+{
+ "id": "sandbags",
+ "ppu": 64,
+ "w": 4.625,
+ "h": 2.125,
+ "lift": -0.021,
+ "solid": {
+  "box": [
+   3.0,
+   0.8
+  ]
+ },
+ "hp": 150,
+ "states": [],
+ "flat": false,
+ "variants": 2
+}

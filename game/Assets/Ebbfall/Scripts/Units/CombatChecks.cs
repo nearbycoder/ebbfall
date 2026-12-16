@@ -35,6 +35,12 @@ namespace Ebbfall.Dev
         public IEnumerator Run()
         {
             if (!Lane(17)) { Check("lane", false, "no open ground for the checks"); yield break; } float h = Proj.Heading(_dir);
+            // ---- scenery that goes leaves the ground open, with or without a picture of its ruin, and the paths know about it
+            foreach (var (how, go) in new (string, System.Action<Prop>)[] { ("ruined", Sites.Ruin), ("shot", p => p.TakeDamage(new DamageInfo { Amount = 1e6f, Kind = DamageKind.Shell, Direction = _dir, Point = p.Position })), ("removed", p => Lay.Gone(p.Tag)) })
+            {
+                Vector2 at = _a + _dir * 8; int cell = Mathf.FloorToInt(at.y) * Map.W + Mathf.FloorToInt(at.x); var p = W.SpawnProp("auth_crate", at, 0, "check_prop"); W.PropsChanged(); yield return null; yield return null; bool shut = Map.Blocked[cell] > 0 && !W.Nav.IsWalkable(at, MoveKind.Wheeled, 0.5f);
+                go(p); for (int i = 0; i < 3; i++) yield return null; bool open = Map.Blocked[cell] == 0 && W.Nav.IsWalkable(at, MoveKind.Wheeled, 0.5f); Check("ground under scenery " + how, shut && open, $"closed while it stood {shut}, open after {open}");
+            }
             {
                 var rigs = SquadController.I.Rigs; var home = rigs.ConvertAll(r => r.Position); yield return new InputChecks(this).Run(_a, _dir);
                 for (int i = 0; i < rigs.Count && i < home.Count; i++) { rigs[i].HoldFire = rigs[i].Frozen = true; rigs[i].Position = home[i]; rigs[i].Velocity = Vector2.zero; } SquadController.I.SetOrder(SquadOrder.Hold);

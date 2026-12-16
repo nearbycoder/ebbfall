@@ -1,0 +1,16 @@
+{
+ "id": "auth_barrier",
+ "ppu": 64,
+ "w": 4.125,
+ "h": 1.75,
+ "lift": 0.001,
+ "solid": {
+  "box": [
+   3.0,
+   0.7
+  ]
+ },
+ "hp": 200,
+ "states": [],
+ "flat": false
+}

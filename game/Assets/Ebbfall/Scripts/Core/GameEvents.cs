@@ -20,6 +20,12 @@ namespace Ebbfall
         public static event Action<bool> AlarmChanged;                 // stealth missions
         public static event Action<MissionDef> MissionStarted;
         public static event Action<MissionResult> MissionEnded;
+        /// <summary>A control hint to show (action, what it does), or (null, null) to take it away. See Hint in Missions/Kit.Prompt.cs.</summary>
+        public static event Action<PlayerAction?, string> HintChanged;
+        /// <summary>True when the interface draws hints itself; otherwise they are painted beside the rig.</summary>
+        public static bool HintHandled => HintChanged != null;
+        /// <summary>The interface takes over short words over the battlefield (Fx.Text) and draws them in its own lettering. Returns false when it is not there, and the effects draw them.</summary>
+        public static Func<string, UnityEngine.Vector2, UnityEngine.Color, bool> WorldWords;
         public static event Action<string, string> BossChanged;        // unit instance name to show on the boss bar, or null to hide
 
         public static void RaiseUnitSpawned(Unit u) => UnitSpawned?.Invoke(u);
@@ -37,6 +43,7 @@ namespace Ebbfall
         public static void RaiseAlarmChanged(bool on) => AlarmChanged?.Invoke(on);
         public static void RaiseMissionStarted(MissionDef d) => MissionStarted?.Invoke(d);
         public static void RaiseMissionEnded(MissionResult r) => MissionEnded?.Invoke(r);
+        public static void RaiseHintChanged(PlayerAction? action, string words) => HintChanged?.Invoke(action, words);
         public static void RaiseBossChanged(string unitName, string title) => BossChanged?.Invoke(unitName, title);
     }
 }

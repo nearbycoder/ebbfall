@@ -13,7 +13,7 @@ namespace Ebbfall
         public static UiRoot Create()
         {
             var go = new GameObject("UI"); DontDestroyOnLoad(go); var r = go.AddComponent<UiRoot>(); I = r;
-            r.Panel = Instantiate(Resources.Load<PanelSettings>("UI/EbbfallPanel"));
+            r.Panel = Instantiate(Resources.Load<PanelSettings>("UI/EbbfallPanel")); r.Panel.extraVertexChannels = ExtraVertexChannels.TexCoord1 | ExtraVertexChannels.TexCoord2;
             r.Document = go.AddComponent<UIDocument>(); r.Document.panelSettings = r.Panel;
             r.Build(); return r;
         }

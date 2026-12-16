@@ -145,16 +145,27 @@ namespace Ebbfall
     }
 
     /// <summary>What a destroyed machine leaves behind. Aircraft fall first; bosses come apart in stages.</summary>
-    class Wreck
+    class Wreck : IFloater
     {
         public GameObject Root; readonly SpriteRenderer _body, _shadow; readonly Transform _b; Vector2 _pos, _vel; float _z, _vz, _spin, _life, _smoke, _smokeLeft, _fade = -1, _r, _boss, _bossNext, _rot; bool _air; readonly UnitArt _art; readonly float _heading; SpriteRenderer _turret; Vector2 _tv, _tg; float _tz, _tvz, _tspin; bool _hasTurret;
+        static MaterialPropertyBlock _mpb; static readonly int FxId = Shader.PropertyToID("_Fx"), WaterId = Shader.PropertyToID("_WaterColor"); bool _adrift, _wet; float _line = 1e9f;
+        public Vector2 Place => _pos; public float Girth => _r * 0.8f; public bool Gone => Root == null; public float Lightness => Mathf.Clamp(0.55f - _r * 0.16f, 0.12f, 0.45f);
+        void IFloater.Carry(Vector2 at, float sway, float lift) { _pos = at; Root.transform.position = at; _b.localPosition = new Vector3(0, lift * Proj.HeightToY, 0); _b.localRotation = Quaternion.Euler(0, 0, _rot + sway * 0.7f); _body.sortingOrder = Layers.SortY(at.y, -2); }
+        void IFloater.PutDown(Vector2 at) { _adrift = false; _pos = at; Put(); }
+        /// <summary>A dead machine stands in the water it died in; when the sea rises far enough it lifts, lists and goes wandering.</summary>
+        void Sea()
+        {
+            var w = World.I; if (w == null) return; float depth = w.Map.DepthAt(_pos); if (!_adrift && w.WaterMoving && depth > 0.5f && _life > 1.5f && _r < 2.4f && DebrisField.I != null && DebrisField.I.Adopt(this)) _adrift = true;
+            bool wet = depth > 0.04f; if (!wet && !_wet) return; _wet = wet; float line = _pos.y - _r * 0.74f + (_adrift ? 0.34f + 0.1f * _r : Mathf.Min(depth, 2.2f)) * Proj.HeightToY * 1.1f; if (Mathf.Abs(line - _line) < 0.004f) return; _line = line;
+            _mpb ??= new MaterialPropertyBlock(); _body.GetPropertyBlock(_mpb); _mpb.SetVector(FxId, new Vector4(0, line, wet ? 1 : 0, _r * 1.15f)); _mpb.SetColor(WaterId, w.Ambience.WaterDeep * 0.7f); _body.SetPropertyBlock(_mpb);
+        }
         public bool CanFade => _fade < 0 && _boss <= 0 && !_air;
         public void Fade() => _fade = 1;
 
         public Wreck(UnitDef def, Vector2 at, float heading, bool smoking, Transform parent)
         {
             _art = UnitArt.Get(def); _heading = heading; _pos = at; _r = def.Radius; Root = new GameObject("wreck_" + def.Id); Root.transform.SetParent(parent, false);
-            _body = Proc.Renderer("body", Root.transform, null, Proc.Lit, Layers.World); _shadow = Proc.Renderer("shadow", Root.transform, null, Proc.Lit, Layers.Shadow); _b = _body.transform; Place(); Settle(); _smokeLeft = smoking ? 1e6f : 0;
+            _body = Proc.Renderer("body", Root.transform, null, Proc.Lit, Layers.World); _shadow = Proc.Renderer("shadow", Root.transform, null, Proc.Lit, Layers.Shadow); _b = _body.transform; Put(); Settle(); _smokeLeft = smoking ? 1e6f : 0;
         }
         public Wreck(Unit u, DamageInfo d, Transform parent)
         {
@@ -168,7 +179,7 @@ namespace Ebbfall
                 // The turret goes its own way often enough to be a treat. Painted wrecks already show theirs.
                 if (_art.Turret != null && _art.Wreck == null && _r > 1 && Random.value < 0.55f && !_art.IsFallback) { _hasTurret = true; _turret = Proc.Renderer("turret", Root.transform, _art.Turret.Frames[Random.Range(0, _art.Turret.Count)], Proc.Lit, Layers.Air); _turret.color = new Color(0.3f, 0.28f, 0.27f); _tv = Random.insideUnitCircle * 2.5f + d.Direction * 2; _tvz = Random.Range(6f, 9f); _tz = 1; _tspin = Random.Range(-260f, 260f); }
             }
-            Place();
+            Put();
         }
         void Frame()
         {
@@ -183,7 +194,7 @@ namespace Ebbfall
         {
             string id = r < 0.7f ? "explosion_small" : r < 1.15f ? "explosion_medium" : "explosion_large"; Fx.Play(id, _pos, Random.value * 360, r < 1.15f ? 1 : Mathf.Clamp(r / 1.4f, 1, 2.2f), 0.3f); Fx.Play("debris", _pos, 0, r); Fx.Decal("scorch", _pos, Random.value * 360, r * 1.5f, 60); Fx.Shake(Mathf.Clamp(r * 0.28f, 0.1f, 0.8f), _pos); AudioDirector.Play(id, _pos);
         }
-        void Place() { Root.transform.position = _pos; _b.localPosition = new Vector3(0, _z * Proj.HeightToY, 0); _b.localRotation = Quaternion.Euler(0, 0, _rot); if (_shadow.enabled) _shadow.transform.localPosition = new Vector3(0.72f, -0.69f, 0) * 0.9f * _z; }
+        void Put() { Root.transform.position = _pos; _b.localPosition = new Vector3(0, _z * Proj.HeightToY, 0); _b.localRotation = Quaternion.Euler(0, 0, _rot); if (_shadow.enabled) _shadow.transform.localPosition = new Vector3(0.72f, -0.69f, 0) * 0.9f * _z; }
 
         public bool Tick(float dt)
         {
@@ -191,15 +202,15 @@ namespace Ebbfall
             if (_boss > 0)
             {
                 _boss -= dt; _bossNext -= dt; if (_bossNext <= 0) { _bossNext = Mathf.Lerp(0.12f, 0.42f, _boss / 4.2f); var p = _pos + Random.insideUnitCircle * _r * 0.9f; Fx.Play(Random.value < 0.4f ? "explosion_medium" : "explosion_small", p, 0, 1.2f, Random.Range(0.4f, 2)); Fx.Shake(0.25f, p); AudioDirector.Play("explosion_small", p); }
-                _b.localPosition = Random.insideUnitCircle * 0.07f; if (_boss <= 0) { for (int i = 0; i < 5; i++) Fx.Play("explosion_large", _pos + Proj.Dir(i * 72) * _r * 0.6f, 0, 1.5f, 0.5f); Blow(_r); Fx.Shake(1, _pos); Settle(); Place(); } return true;
+                _b.localPosition = Random.insideUnitCircle * 0.07f; if (_boss <= 0) { for (int i = 0; i < 5; i++) Fx.Play("explosion_large", _pos + Proj.Dir(i * 72) * _r * 0.6f, 0, 1.5f, 0.5f); Blow(_r); Fx.Shake(1, _pos); Settle(); Put(); } return true;
             }
             if (_air)
             {
                 _vz -= 9 * dt; _z += _vz * dt; _pos += _vel * dt; _rot += _spin * dt; _smoke -= dt; if (_smoke <= 0) { _smoke = 0.06f; Fx.Play("damage_smoke", _pos, 0, _r, _z); }
-                if (_z <= 0) { _z = 0; _air = false; _rot = 0; bool wet = World.I != null && World.I.Map.DepthAt(_pos) > 0.4f; if (wet) { Fx.Play("splash_big", _pos, 0, _r * 1.3f); AudioDirector.Play("splash_big", _pos); Place(); return false; } Blow(_r); Settle(); }
-                Place(); return true;
+                if (_z <= 0) { _z = 0; _air = false; _rot = 0; bool wet = World.I != null && World.I.Map.DepthAt(_pos) > 0.4f; if (wet) { Fx.Play("splash_big", _pos, 0, _r * 1.3f); AudioDirector.Play("splash_big", _pos); Put(); return false; } Blow(_r); Settle(); }
+                Put(); return true;
             }
-            if (_hasTurret && _tz > -0.5f)
+            Sea(); if (_hasTurret && _tz > -0.5f)
             {
                 _tvz -= 13 * dt; _tz += _tvz * dt; _tg += _tv * dt; var t = _turret.transform; if (_tz <= 0) { _tz = -1; _turret.sortingLayerName = Layers.World; _turret.sortingOrder = Layers.SortY(_pos.y + _tg.y, -1); Fx.Play("dust_land", _pos + _tg, 0, 0.8f); AudioDirector.Play("land_thud", _pos + _tg, 0.6f); }
                 t.localPosition = new Vector3(_tg.x, _tg.y + Mathf.Max(0, _tz) * Proj.HeightToY, 0); t.localRotation = Quaternion.Euler(0, 0, t.localEulerAngles.z + (_tz > 0 ? _tspin * dt : 0));

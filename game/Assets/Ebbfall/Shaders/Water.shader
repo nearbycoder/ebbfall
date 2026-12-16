@@ -18,6 +18,9 @@ Shader "Ebbfall/Water"
             #include "EbbCommon.hlsl"
             TEXTURE2D(_WaterN); SAMPLER(sampler_WaterN); TEXTURE2D(_Foam); SAMPLER(sampler_Foam);
 
+            // x sits in red on desktop and in alpha on the web (Editor/ArtImportRules.cs); the other of the two is one.
+            float2 Wave(float2 uv) { float4 w = SAMPLE_TEXTURE2D(_WaterN, sampler_WaterN, uv); return float2(w.a * w.r, w.g); }
+
             half4 frag(EbbQuad i) : SV_Target
             {
                 float2 p = i.world; float t = _EbbClock.x; float4 F = EbbField(p); float level = _EbbWater.x, surge = _EbbWater.z, chop = _EbbWater.w;
@@ -31,7 +34,7 @@ Shader "Ebbfall/Water"
 
                 // ---- surface shape
                 float2 w1 = p * 0.085 + float2(0.021, -0.016) * t + _EbbClock.yz * 0.018, w2 = p * 0.19 + float2(-0.028, -0.011) * t, w3 = p.yx * 0.034 + float2(0.006, 0.009) * t;
-                float2 n = (SAMPLE_TEXTURE2D(_WaterN, sampler_WaterN, w1).xy + SAMPLE_TEXTURE2D(_WaterN, sampler_WaterN, w2).xy - 1) * 0.85 + (SAMPLE_TEXTURE2D(_WaterN, sampler_WaterN, w3).yx * 2 - 1) * 0.7;
+                float2 n = (Wave(w1) + Wave(w2) - 1) * 0.85 + (Wave(w3).yx * 2 - 1) * 0.7;
                 n *= lerp(0.34, 1, saturate(depth * 0.9)) * (0.85 + 0.9 * chop);
                 UNITY_BRANCH if (_EbbWeather.x > 0.02) n += EbbRipples(p, t).xy * saturate(_EbbWeather.x * 1.6) * 1.1;
                 float3 N = normalize(float3(n, 1.25));
@@ -50,7 +53,9 @@ Shader "Ebbfall/Water"
 
                 // ---- light on the surface
                 float slopeSun = dot(N.xy, EBB_SUN.xy); body *= 1 + slopeSun * 1.15;
-                half3 skyC = lerp(half3(0.30, 0.35, 0.42), half3(0.50, 0.55, 0.56), _EbbWeather.w); float fres = saturate(0.10 + dot(n, float2(0.10, 0.42))); body = lerp(body, skyC, fres * 0.42 * saturate(depth * 2.2));
+                // The sky lies on the water in patches: pale under the clouds, blue and dark between them, broken up by the waves.
+                float sunny = _EbbWeather.w, sky = smoothstep(0.34, 0.68, EbbNoise(p * 0.0078 + n * 0.016 - _EbbClock.yz * 0.0040).r * 0.72 + nMid.r * 0.28);
+                half3 skyC = lerp(half3(0.22, 0.28, 0.37), lerp(half3(0.20, 0.36, 0.47), half3(0.62, 0.68, 0.69), sky), sunny); float fres = saturate(0.07 + 0.10 * sky * sunny + dot(n, float2(0.10, 0.46))); body = lerp(body, skyC, fres * 0.50 * saturate(depth * 1.8));
                 float S = EbbShade(p).r; body *= lerp(1, 0.55 + 0.45 * S, _EbbWeather.w);
 
                 // ---- foam
@@ -58,20 +63,21 @@ Shader "Ebbfall/Water"
                 float slope = max(length(F.yz), 0.05), dist = depth / slope;                      // rough distance to the edge, so steep shores keep a visible rim
                 float edge = min(depth / 0.085, dist / 0.34) / (1 + surge * 1.4); edge *= lerp(1.9, 0.62, nMid.r); float rim = smoothstep(1, 0.15, edge) * smoothstep(0.0, 0.05, edge + 0.04);
                 // Wash lines roll in towards the land and break up as they arrive.
-                float roll = depth * 7.5 + t * 0.55 + nLow.r * 5 + nMid.r * 1.2, line_ = frac(roll); float crest = smoothstep(0.72, 0.97, line_) * smoothstep(1.0, 0.985, line_); float reach = exp(-depth * (2.7 - surge * 1.7)) * (0.55 + surge * 0.75 + chop * 0.4);
+                float roll = depth * 7.5 + t * 0.55 + nLow.r * 5 + nMid.r * 1.2, line_ = frac(roll); float crest = smoothstep(0.72, 0.97, line_) * smoothstep(1.0, 0.985, line_) * smoothstep(0.03, 0.14, length(F.yz)); float reach = exp(-depth * (2.7 - surge * 1.7)) * (0.55 + surge * 0.75 + chop * 0.4);
                 float foam = rim * (0.55 + 0.75 * tex) + crest * reach * smoothstep(0.18, 0.7, tex + 0.25 * surge) * 1.15;
                 // While the level moves the shallows churn.
-                foam += surge * smoothstep(0.75, 0.05, depth) * smoothstep(0.42, 0.85, tex + (nMid.r - 0.5) * 0.7) * 0.8;
+                foam += surge * smoothstep(0.75, 0.05, depth) * smoothstep(0.50, 1.05, tex + (nMid.r - 0.5) * 0.9 + (nLow.r - 0.5) * 0.8) * 0.6;
                 foam += smoothstep(0.80 - chop * 0.16, 0.98, nMid.r * 0.55 + lace2 * 0.55) * saturate(depth - 0.4) * chop * 0.8;                // white horses
                 float cliff = EbbShade(p).b; foam += smoothstep(0.25, 0.6, cliff) * tex * 0.5 * smoothstep(0.9, 0.1, depth);
                 foam = saturate(foam); body = lerp(body, half3(0.80, 0.83, 0.80) * lerp(1, 0.6 + 0.4 * S, _EbbWeather.w), foam * 0.92); alpha = max(alpha, foam * 0.94 * smoothstep(0, 0.02, depth));
 
                 half3 light = EbbLight(i.screenUV); body *= light;
                 // ---- glints: sun, and lamps at night
-                float3 H = normalize(EBB_SUN + float3(0, 0.45, 0.9)); float spec = saturate(dot(N, H)); float spark = pow(spec, 210) * 5.5 + pow(spec, 40) * 0.10;
-                float tw = EbbNoise(p * 0.47 + float2(t * 0.05, -t * 0.033)).a * EbbNoise(p * 0.61 - float2(t * 0.041, t * 0.027)).a; spark += smoothstep(0.80, 0.97, tw) * smoothstep(0.50, 0.80, nMid.r + slopeSun * 0.6) * 1.6;
-                body += spark * lerp(half3(0.62, 0.78, 1.0), half3(1.0, 0.93, 0.80), _EbbWeather.w) * S * max(_EbbWeather.w, 0.42) * (1 - _EbbWeather.y * 0.85) * smoothstep(0.05, 0.35, depth) * (1 - foam) * light;
-                half3 lamp = max(0, light - 0.55); body += lamp * pow(saturate(N.y * 0.5 + 0.62), 12) * 0.55 * (1 - _EbbWeather.w * 0.8);
+                // The low sun breaks into points on every small wave that leans its way; they crowd together in drifting lanes.
+                float3 H = normalize(float3(-0.13, 0.24, 1)); float2 nf = Wave(p * 0.46 + float2(0.030, -0.041) * t) + Wave(p.yx * 0.71 + float2(-0.037, 0.026) * t) - 1; float spec = saturate(dot(normalize(float3(n * 0.72 + nf * 0.85, 1.15)), H)), broad = saturate(dot(N, H));
+                float lane = smoothstep(0.42, 0.74, nMid.r * 0.55 + EbbNoise(p * 0.021 - float2(t * 0.004, 0)).r * 0.6); float spark = pow(spec, 420) * (0.5 + 6.5 * lane) + pow(broad, 34) * (0.04 + 0.13 * lane);
+                body += spark * lerp(half3(0.62, 0.78, 1.0), half3(1.0, 0.93, 0.80), _EbbWeather.w) * S * max(_EbbWeather.w, 0.42) * (1 - _EbbWeather.y * 0.85) * smoothstep(0.03, 0.45, depth) * (1 - foam) * light;
+                half3 lamp = max(0, light - 0.5); body += lamp * (pow(saturate(N.y * 0.5 + 0.62), 12) * 0.6 + pow(spec, 60) * 1.4) * (1 - _EbbWeather.w * 0.8);
                 body += EbbRipples(p, t).z * saturate(_EbbWeather.x * 1.4) * 0.16 * light;
                 return half4(body * alpha, alpha);
             }

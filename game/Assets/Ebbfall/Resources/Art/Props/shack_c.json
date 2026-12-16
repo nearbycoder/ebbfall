@@ -1,0 +1,17 @@
+{
+ "id": "shack_c",
+ "ppu": 64,
+ "w": 7.125,
+ "h": 5.375,
+ "lift": 0.205,
+ "solid": {
+  "box": [
+   4.1,
+   2.5
+  ]
+ },
+ "hp": 200,
+ "states": [],
+ "flat": false,
+ "variants": 3
+}

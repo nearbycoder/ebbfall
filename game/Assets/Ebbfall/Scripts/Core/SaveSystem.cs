@@ -15,6 +15,14 @@ namespace Ebbfall
         public bool Subtitles = true, DamageNumbers = false, HighContrastMarkers = false, ReduceFlashes = false, Fullscreen = false;
         public float UiScale = 1f;
         public int Quality = 2; // 0 low, 1 medium, 2 high
+        /// <summary>Controller rumble and phone buzz, 0 (off) to 1.</summary>
+        public float Vibration = 0.8f;
+        /// <summary>How strongly stick and thumb aim is pulled onto machines, 0 (off) to 1.</summary>
+        public float AimAssist = 1f;
+        /// <summary>Size of the thumb rings and buttons on a touch screen, 0.75 to 1.35.</summary>
+        public float TouchScale = 1f;
+        /// <summary>Left-handed: drive with the right stick or thumb, aim with the left.</summary>
+        public bool SwapSticks = false;
     }
 
     [Serializable]

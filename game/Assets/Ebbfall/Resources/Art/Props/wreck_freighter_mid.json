@@ -1,0 +1,16 @@
+{
+ "id": "wreck_freighter_mid",
+ "ppu": 64,
+ "w": 22.625,
+ "h": 14.375,
+ "lift": 0.99,
+ "solid": {
+  "box": [
+   13.4,
+   7.2
+  ]
+ },
+ "hp": 0,
+ "states": [],
+ "flat": false
+}

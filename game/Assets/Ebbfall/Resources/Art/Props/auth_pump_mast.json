@@ -1,0 +1,18 @@
+{
+ "id": "auth_pump_mast",
+ "ppu": 64,
+ "w": 13.75,
+ "h": 12.25,
+ "lift": 0.423,
+ "solid": {
+  "box": [
+   3.0,
+   2.7
+  ]
+ },
+ "hp": 650,
+ "states": [
+  "ruin"
+ ],
+ "flat": false
+}

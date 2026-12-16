@@ -1,0 +1,13 @@
+{
+ "id": "auth_tank",
+ "ppu": 64,
+ "w": 7.375,
+ "h": 7.5,
+ "lift": 0.04,
+ "solid": {
+  "circle": 2.2
+ },
+ "hp": 350,
+ "states": [],
+ "flat": false
+}

@@ -1,6 +1,11 @@
 # EBBFALL - Technical guide
 
-Unity **6000.3.29f1**, URP 2D renderer, Input System, UI Toolkit. Linear colour. Target: WebGL2 in desktop browsers at 60 fps, plus macOS/Windows/Linux.
+Unity **7000.0.0b1** (Unity 7 beta; tag `unity-6.3` is the last state on 6000.3.29f1), URP 2D 17.7, Input System 7, UI Toolkit. Linear colour. CoreCLR on desktop, IL2CPP on the web.
+Target: WebGL2 in desktop browsers at 60 fps, plus macOS (Apple silicon), Windows and Linux. Published on GitHub Pages: no file may reach 100 MB, and the host cannot send the headers web threads need.
+
+Unity 7 features we use or may use: custom shaders on interface elements (`style.unityMaterial = new MaterialDefinition(mat)`, HLSL on `UnityUIE.cginc` in the editor's `CGIncludes`), interface filters
+(`FilterFunctionDefinition`, `backdropFilter`, `boxShadow`), PhysicsCore2D (`Unity.U2D.Physics`, incl. `PhysicsDestructor`). API docs: the `*.xml` files in `<editor>/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine/`.
+Always prove a new feature in a real web build too before depending on it.
 
 ## Layout
 ```
@@ -23,6 +28,8 @@ art-src/audio    Music and sound synthesis
 site/            Marketing site (GitHub Pages)
 tools/           Build, check and playtest scripts
 ```
+
+`docs/GDD.md` is the design bible, `docs/MISSIONS.md` the campaign script, `docs/UI.md` the interface direction.
 
 ## Everyday commands (run from the repo root)
 - `tools/check.sh` - type-check all C# in ~1 s. Run it after every edit.
@@ -48,7 +55,7 @@ Wrecks: `<id>_wreck.png` single image 1 cell, plus `"wreck":{"cell":..,"lift":..
 Props are not rotated at runtime except `flat` ones (decals) since light is baked; the `Rot` value picks a variant or mirrors nothing.
 **Ground/** tileable 1024 px textures covering 12 x 12 units: `silt, salt, cracked, road, rock, deck` as `<name>.png` (colour) + `<name>_n.png` (normal, OpenGL Y+), `water_n.png`, `foam.png`.
 **FX/** flipbook strips: `<id>.png` + `<id>.json` `{id, cols, rows, frames, fps, ppu, additive, pivotY}`; soft particles `p_smoke, p_spark, p_dust, p_glow, p_ring, p_debris` (single 256 px, white, alpha).
-**Portraits/** `<character>.png` 768 x 960, transparent outside the bust shape allowed. **Story/** `<id>.png` 1920 x 1080. **Icons/** white-on-transparent 128 px PNGs.
+**Portraits/** `<character>.png` 768 x 960, transparent outside the bust shape allowed. **Story/** `<id>.png` 1920 x 1080.
 **Audio/Music/** `<id>_calm`, `<id>_combat` equal-length loops (OGG/WAV 44.1k stereo) or a single `<id>`. **Audio/Sfx/** `<id>.wav` mono, variants `<id>_1.wav`, `<id>_2.wav`...; `voice_<character>_<n>.wav`; `amb_*` stereo loops.
 Loading code must tolerate missing files (fallback shape or silence, one warning) so modules can land in any order.
 

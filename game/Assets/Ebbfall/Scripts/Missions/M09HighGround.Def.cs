@@ -30,8 +30,8 @@ namespace Ebbfall
             {
                 new StoryPanel("ridge", "They stood and watched it cover the road, and the wells, and the place where the school was."),
             },
-            Squad = new[] { "sandpiper", "bulwark", "lamprey", "petrel" }, SquadSize = 4, Required = System.Array.Empty<string>(), Unlocks = System.Array.Empty<string>(), DeckGunCharges = 1, ParTime = 660,
-            Ambience = new Ambience { GlobalLight = new Color(0.70f, 0.76f, 0.84f), LightIntensity = 0.84f, Tint = new Color(0.96f, 0.98f, 1f), Saturation = -8, Contrast = 12, Dust = 0, Rain = 0.45f, Lightning = 0.25f, Fog = 0.08f, HeadlightIntensity = 0.6f, Wind = new Vector2(4.2f, -1.6f), MusicId = "flood", AmbientLoop = "amb_rain" },
+            Squad = new[] { "sandpiper", "bulwark", "lamprey", "petrel" }, SquadSize = 4, Required = System.Array.Empty<string>(), Unlocks = System.Array.Empty<string>(), DeckGunCharges = 1, ParTime = 420,
+            Ambience = new Ambience { GlobalLight = new Color(0.86f, 0.86f, 0.86f), LightIntensity = 0.98f, Tint = new Color(1f, 0.99f, 0.96f), Saturation = 4, Contrast = 14, Dust = 0, Rain = 0.45f, Lightning = 0.25f, Fog = 0.08f, HeadlightIntensity = 0.6f, Wind = new Vector2(4.2f, -1.6f), MusicId = "flood", AmbientLoop = "amb_rain" },
             Create = () => new M09HighGround()
         };
     }

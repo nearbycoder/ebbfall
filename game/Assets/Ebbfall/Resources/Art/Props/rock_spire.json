@@ -1,0 +1,14 @@
+{
+ "id": "rock_spire",
+ "ppu": 64,
+ "w": 12.375,
+ "h": 11.0,
+ "lift": 0.482,
+ "solid": {
+  "circle": 1.5
+ },
+ "hp": 0,
+ "states": [],
+ "flat": false,
+ "variants": 2
+}

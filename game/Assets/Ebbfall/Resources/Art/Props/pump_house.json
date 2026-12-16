@@ -1,0 +1,18 @@
+{
+ "id": "pump_house",
+ "ppu": 64,
+ "w": 7.875,
+ "h": 7.5,
+ "lift": 0.322,
+ "solid": {
+  "box": [
+   5.0,
+   3.8
+  ]
+ },
+ "hp": 1200,
+ "states": [
+  "ruin"
+ ],
+ "flat": false
+}

@@ -52,6 +52,7 @@ namespace Ebbfall
             if ((_softTick -= dt) <= 0)
             {
                 _softTick = 0.08f; for (int i = _soft.Count - 1; i >= 0; i--) { var p = _soft[i]; foreach (var u in Unit.All) { if (u.IsAir || u.Height > 0.5f || u.Velocity.sqrMagnitude < 1) continue; float r = u.Def.Radius * 0.8f; if ((u.Pos - p.Position).sqrMagnitude < r * r) { p.TakeDamage(new DamageInfo { Amount = 999, Kind = DamageKind.Ram, Source = u, Point = u.Pos, Direction = u.Velocity.normalized }); break; } } }
+                if (WaterMoving || _surge > 0.02f) for (int i = _props.Count - 1; i >= 0; i--) if (_props[i].Lightness > 0) _props[i].TryFloat(Map);
                 float night = _ambience != null ? _ambience.Night01 : 0; for (int i = 0; i < _lamps.Count; i++) _lamps[i].SetLamps(night);
             }
             for (int i = 0; i < _props.Count; i++) _props[i].Tick(dt);
@@ -70,7 +71,7 @@ namespace Ebbfall
     }
 
     /// <summary>Scenery: wrecks, buildings, rocks. May be solid, may be destructible, may change art state.</summary>
-    public class Prop : MonoBehaviour
+    public class Prop : MonoBehaviour, IFloater
     {
         public string Id, Tag; public Vector2 Position; public float Rotation;
         public float Hp = 0; public bool Destroyed;
@@ -92,7 +93,7 @@ namespace Ebbfall
             _body = Part("body"); _bodyMesh = _body.GetComponent<MeshFilter>(); _lampDef = PropLamp.For(id); _lampSeed = Mathf.Repeat(pos.x * 1.7f + pos.y, 10);
             if (_art.Flat) { transform.rotation = Quaternion.Euler(0, 0, rot); _body.sortingLayerName = _art.Platform ? Layers.Shadow : Layers.Decal; _body.sortingOrder = _art.Platform ? -20000 : 200; if (_art.Platform) transform.rotation = Quaternion.identity; }
             else { _body.sortingLayerName = Layers.World; _body.sortingOrder = Layers.SortY(pos.y); _shadow = Part("shadow"); _shadow.sortingLayerName = Layers.Shadow; _shadow.sortingOrder = 0; }
-            Show(); Stamp();
+            Show(); Stamp(); Lightness = Buoyant.TryGetValue(id, out var lt) && !_art.Flat ? lt : 0; _moored = Lightness > 0 && World.I != null && World.I.Map.DepthAt(pos) > 0.15f;
         }
         MeshRenderer Part(string name) { var go = new GameObject(name); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>(); var r = go.AddComponent<MeshRenderer>(); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; return r; }
         void Show()
@@ -105,7 +106,7 @@ namespace Ebbfall
         void Stamp()
         {
             Unstamp(); _solid = Destroyed && State == null ? new Rect[0] : _art.SolidFor(State); Reach = 0.4f; foreach (var r in _solid) Reach = Mathf.Max(Reach, Mathf.Max(Mathf.Max(-r.xMin, r.xMax), Mathf.Max(-r.yMin, r.yMax)));
-            var w = World.I; if (w == null || _solid.Length == 0) return; var map = w.Map; _tall = (byte)Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(State == "ruin" ? _art.Height * 0.4f : _art.Height, 6) * 4), 1, 255);
+            var w = World.I; if (w == null || _solid.Length == 0) return; var map = _on = w.Map; _tall = (byte)Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(State == "ruin" ? _art.Height * 0.4f : _art.Height, 6) * 4), 1, 255);
             foreach (var r in _solid)
             {
                 int x0 = Mathf.FloorToInt(Position.x + r.xMin), x1 = Mathf.FloorToInt(Position.x + r.xMax), y0 = Mathf.FloorToInt(Position.y + r.yMin), y1 = Mathf.FloorToInt(Position.y + r.yMax); bool any = false;
@@ -118,7 +119,9 @@ namespace Ebbfall
             const int N = 4; int hit = 0; for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) { float x = cx + (i + 0.5f) / N - Position.x, y = cy + (j + 0.5f) / N - Position.y; if (_art.Round > 0 && State == null ? x * x + y * y <= _art.Round * _art.Round : x >= r.xMin && x <= r.xMax && y >= r.yMin && y <= r.yMax) hit++; } return hit / (float)(N * N);
         }
         void Close(MapData m, int x, int y) { if (!m.InBounds(x, y)) return; int i = y * m.W + x; if (_cells.Contains(i)) return; _cells.Add(i); if (m.Blocked[i] < 255) m.Blocked[i]++; if (m.Tall[i] < _tall) m.Tall[i] = _tall; }
-        void Unstamp() { var w = World.I; if (w == null || _cells.Count == 0) { _cells.Clear(); return; } var m = w.Map; foreach (int i in _cells) { if (m.Blocked[i] > 0) m.Blocked[i]--; if (m.Blocked[i] == 0) m.Tall[i] = 0; } _cells.Clear(); }
+        /// <summary>Opens the cells again, on the map they were closed on: a prop can outlive its world by a frame.</summary>
+        void Unstamp() { var m = _on; if (m == null || _cells.Count == 0) { _cells.Clear(); return; } foreach (int i in _cells) { if (m.Blocked[i] > 0) m.Blocked[i]--; if (m.Blocked[i] == 0) m.Tall[i] = 0; } _cells.Clear(); }
+        MapData _on;
         /// <summary>Distance from a point to the footprint, 0 inside.</summary>
         public float DistanceTo(Vector2 p)
         {
@@ -136,17 +139,37 @@ namespace Ebbfall
         void Break(DamageInfo d)
         {
             Destroyed = true; Hp = 0; _shake = 0; transform.position = Position; var w = World.I; float s = Mathf.Clamp(Reach, 0.5f, 4.5f), z = Mathf.Min(1.5f, _art.Height * 0.4f); if (w != null) Fx.StopLoops(Position + new Vector2(0, 0.2f), 0.5f);
-            if (_art.Explodes && w != null) w.LightFuse(Position, Random.Range(0.04f, 0.16f), d.Source); else if (!_art.Flat) { BreakFx(s, z); if (s > 1.2f) Fx.Shake(0.08f * s, Position); AudioDirector.Play(Id.StartsWith("auth") ? "impact_ceramic" : "impact_dirt", Position); if (s > 1.4f) { AudioDirector.Play("ram", Position); AudioDirector.Play("explosion_small", Position, 0.6f); } }
+            if (_art.Explodes && w != null) w.LightFuse(Position, Random.Range(0.04f, 0.16f), d.Source); else if (!_art.Flat) { BreakFx(d, s, z); if (s > 1.2f) Fx.Shake(0.08f * s, Position); AudioDirector.Play(Id.StartsWith("auth") ? "impact_ceramic" : "impact_dirt", Position); if (s > 1.4f) { AudioDirector.Play("ram", Position); AudioDirector.Play("explosion_small", Position, 0.6f); } }
             bool ruin = _art.States.Contains("ruin"); State = ruin ? "ruin" : null; if (ruin) Show(); Stamp(); if (_lamps != null) foreach (var l in _lamps) l.enabled = false; _lampDef = null;
             if (w != null) { w.PropsChanged(); if (!ruin) w.Forget(this); }
             OnDestroyed?.Invoke(this); if (!ruin) Destroy(gameObject);
         }
-        void BreakFx(float s, float z)
+        void BreakFx(DamageInfo d, float s, float z)
         {
             string id = Id; bool stone = id.StartsWith("rock") || id.StartsWith("coral") || id.StartsWith("salt") || id.StartsWith("sand") || id.StartsWith("shell"), white = id.StartsWith("auth") || id.StartsWith("control"), small = s < 1.1f;
-            Fx.Play("dust_land", Position, 0, Mathf.Clamp(s * 0.8f, 0.5f, 2.4f)); if (small) { Fx.Play(stone ? "debris_stone" : white ? "debris_ceramic" : "debris_wood", Position, 0, s * 0.7f, z); return; }
+            Fx.Play("dust_land", Position, 0, Mathf.Clamp(s * 0.8f, 0.5f, 2.4f)); if (Crumble(d, stone ? DebrisKind.Stone : white ? DebrisKind.Enamel : id.StartsWith("wreck") || id == "barrel" || id == "lamp_post" || id == "radio_mast" ? DebrisKind.Steel : DebrisKind.Wood)) { if (!small) Fx.Play(white ? "explosion_medium" : "collapse", Position, 0, Mathf.Min(1.6f, s * 0.8f), z * 0.5f); return; } if (small) { Fx.Play(stone ? "debris_stone" : white ? "debris_ceramic" : "debris_wood", Position, 0, s * 0.7f, z); return; }
             int n = Mathf.CeilToInt(s); for (int i = 0; i < n; i++) { Vector2 p = Position; if (_solid.Length > 0) { var r = _solid[i % _solid.Length]; p += new Vector2(Random.Range(r.xMin, r.xMax), Random.Range(r.yMin, r.yMax)) * 0.7f; } Fx.Play(stone ? "debris_stone" : white ? "debris_ceramic" : "debris_wood", p, 0, 0.9f, z); Fx.Play(white && i == 0 ? "explosion_medium" : "collapse", p, 0, 0.9f, z * 0.5f); }
         }
+
+        /// <summary>Break the picture itself into pieces that fall from where they stood.</summary>
+        bool Crumble(DamageInfo d, DebrisKind kind)
+        {
+            var f = DebrisField.I; var pic = _body.sharedMaterial != null ? _body.sharedMaterial.mainTexture : null; if (f == null || pic == null || _art.Missing) return false; var local = new Rect(-_art.W / 2, _art.Lift - _art.H / 2, _art.W, _art.H); Rect foot = new Rect(-0.4f, -0.2f, 0.8f, 0.4f);
+            if (_solid.Length > 0) { foot = _solid[0]; foreach (var r in _solid) foot = Rect.MinMaxRect(Mathf.Min(foot.xMin, r.xMin), Mathf.Min(foot.yMin, r.yMin), Mathf.Max(foot.xMax, r.xMax), Mathf.Max(foot.yMax, r.yMax)); }
+            return f.Building(pic, local, foot, _art.Height, Position, kind, d.Direction * Mathf.Clamp(d.Amount * 0.02f, 0.6f, 2.4f));
+        }
+
+        // ---- carried by the sea
+        static readonly Dictionary<string, float> Buoyant = new Dictionary<string, float> { ["barrel"] = 1, ["boat_small"] = 0.8f, ["wreck_rowboat"] = 0.7f, ["driftwood"] = 0.9f, ["crates"] = 0.8f, ["auth_crate"] = 0.7f, ["tyre_stack"] = 0.6f, ["net_rack"] = 0.5f, ["sandbags"] = 0 };
+        bool _adrift, _moored; public Vector2 Place => Position; public float Girth => _art.Round > 0 ? _art.Round : Mathf.Clamp(Reach * 0.85f, 0.35f, 1.6f); public bool Gone => Destroyed || _body == null; public float Lightness { get; private set; }
+        /// <summary>Small loose scenery floats off when the water gets deep enough. Anything the mission has tagged stays where the mission put it.</summary>
+        internal void TryFloat(MapData map)
+        {
+            if (_adrift || _moored || Destroyed || Tag != null || Lightness <= 0 || map.DepthAt(Position) < 0.32f || DebrisField.I == null || !DebrisField.I.Adopt(this)) return; _adrift = true; Unstamp(); World.I.PropsChanged(); Look();
+        }
+        void IFloater.Carry(Vector2 at, float sway, float lift) { Position = at; transform.SetPositionAndRotation(new Vector3(at.x, at.y + lift * Proj.HeightToY, 0), Quaternion.Euler(0, 0, sway)); _body.sortingOrder = Layers.SortY(at.y); }
+        void IFloater.PutDown(Vector2 at) { _adrift = false; Position = at; transform.SetPositionAndRotation(at, Quaternion.identity); Look(); Stamp(); World.I.PropsChanged(); }
+        void Look() { var look = _art.Picture(State != null ? "_" + State : _variant); _body.sharedMaterial = _adrift ? look.Afloat() : look.Body; if (_shadow != null) _shadow.enabled = look.HasShadow && !_adrift; }
 
         /// <summary>Swap to an alternative art state if the prop has one ("off", "open", "ruin", "float").</summary>
         public void SetState(string state)
@@ -160,7 +183,7 @@ namespace Ebbfall
         internal void Tick(float dt)
         {
             if (_shake > 0) { _shake = Mathf.Max(0, _shake - dt * 4); float a = Mathf.Sin(Time.time * 70) * _shake * _shake * 0.09f; _body.transform.localPosition = _shakeDir * a; }
-            else if (State == "float") _body.transform.localPosition = new Vector3(0, Mathf.Sin(Time.time * 0.9f + _lampSeed) * 0.07f, 0);
+            else if (State == "float" || _moored) _body.transform.localPosition = new Vector3(0, Mathf.Sin(Time.time * 0.9f + _lampSeed) * 0.07f, 0);
         }
 
         // ---- lamps and lit windows after dark
@@ -173,7 +196,8 @@ namespace Ebbfall
             }
             for (int i = 0; i < _lamps.Length; i++) { var d = _lampDef[i]; _lamps[i].enabled = on; if (on) _lamps[i].intensity = d.Intensity * Mathf.Clamp01(night * 1.4f) * (1 + (d.Flicker > 0 ? (Mathf.PerlinNoise(Time.time * 3.1f, _lampSeed + i * 7) - 0.5f) * d.Flicker : 0)); }
         }
-        void OnDestroy() { if (!Destroyed || State != null) Unstamp(); }
+        /// <summary>However it went, the ground is free again. This runs at the end of the frame, so the paths are asked to look once more.</summary>
+        void OnDestroy() { if (_cells.Count == 0) return; Unstamp(); if (World.I != null && World.I.Map == _on) World.I.PropsChanged(); }
     }
 
     /// <summary>Where scenery gives light at night, in prop space (x right, y up the picture).</summary>

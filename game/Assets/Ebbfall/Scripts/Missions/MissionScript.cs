@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace Ebbfall
 {
@@ -38,11 +39,17 @@ namespace Ebbfall
         public virtual void Prepare(int stage) { }
         /// <summary>Called every frame while the mission runs.</summary>
         public virtual void Tick() { }
+        /// <summary>True for a rig of the squad that is not there yet when starting at this stage. Bring it in with Arrive.</summary>
+        public virtual bool HoldBack(int stage, string rig) => false;
 
         // ---- helpers for stage coroutines ----
         protected IEnumerator Say(string speaker, string text, float seconds = 0) => Director.SayRoutine(new DialogueLine(speaker, text, seconds));
         /// <summary>Queue dialogue without blocking the stage.</summary>
         protected void Chatter(string speaker, string text) => Director.QueueLine(new DialogueLine(speaker, text));
+        /// <summary>Small talk, speaker then text, pair by pair. Only said when the radio is not already behind; otherwise dropped whole.</summary>
+        protected void Aside(params string[] lines) { if (Director.LinesWaiting == 0) for (int i = 0; i + 1 < lines.Length; i += 2) Chatter(lines[i], lines[i + 1]); }
+        /// <summary>News that matters now: drops whatever was still waiting, so nobody comments on a fight that is over.</summary>
+        protected void Cue(params string[] lines) { Director.HushLines(); for (int i = 0; i + 1 < lines.Length; i += 2) Chatter(lines[i], lines[i + 1]); }
         protected WaitForSeconds Wait(float s) => new WaitForSeconds(s);
         protected WaitUntil Until(Func<bool> f) => new WaitUntil(f);
         protected Coroutine Run(IEnumerator r) => Director.StartCoroutine(r);
@@ -65,6 +72,17 @@ namespace Ebbfall
                 var u = Enemy(ids[i], p, 270, tag); if (u.Brain != null && order != null) u.Brain.SetOrder(order); l.Add(u);
             }
             return l;
+        }
+        /// <summary>Bring in a rig that was held back. Returns null when the player did not pick it, or it is already here.</summary>
+        protected Unit Arrive(string rig, Vector2 pos, float heading)
+        {
+            if (System.Array.IndexOf(Director.SquadIds, rig) < 0 || Squad.Roster.Contains(rig)) return null; var def = UnitCatalog.Get(rig); return Squad.AddRig(rig, World.Nav.NearestWalkable(pos, def.Move, def.Radius), heading);
+        }
+        /// <summary>A breather: the crews weld what they can. Every living rig gets back this share of its hull over about two seconds. Good right after a Checkpoint, where a retry starts whole anyway.</summary>
+        protected void PatchUp(float share = 0.35f) => Run(Patching(share));
+        IEnumerator Patching(float share)
+        {
+            float spark = 0; for (float t = 0; t < 2; t += Time.deltaTime) { spark -= Time.deltaTime; foreach (var r in Squad.Rigs) { if (r.Hp >= r.MaxHp) continue; r.Heal(r.MaxHp * share * Time.deltaTime / 2); if (spark <= 0) Fx.Play("sparks", r.Position + Random.insideUnitCircle * r.Def.Radius * 0.7f, 90, 0.55f, 0.7f); } if (spark <= 0) { if (Squad.Active != null && Squad.Active.Hp01 < 0.99f) AudioDirector.Play("repair", Squad.Active.Position, 0.4f); spark = 0.28f; } yield return null; }
         }
         protected Vector2 P(string point) => World.Point(point);
         protected bool SquadIn(string zone) { var z = World.Zone(zone); return Squad.Active != null && z.Contains(Squad.Active.Position); }

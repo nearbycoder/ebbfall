@@ -1,0 +1,13 @@
+{
+ "id": "flag_halyard",
+ "ppu": 64,
+ "w": 9.5,
+ "h": 6.75,
+ "lift": 0.125,
+ "solid": {
+  "circle": 0.2
+ },
+ "hp": 30,
+ "states": [],
+ "flat": false
+}

@@ -1,0 +1,14 @@
+{
+ "id": "coral_c",
+ "ppu": 64,
+ "w": 5.5,
+ "h": 3.375,
+ "lift": -0.16,
+ "solid": {
+  "circle": 0.75
+ },
+ "hp": 25,
+ "states": [],
+ "flat": false,
+ "variants": 3
+}

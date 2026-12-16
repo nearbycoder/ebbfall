@@ -1,0 +1,15 @@
+{
+ "id": "lamp_post",
+ "ppu": 64,
+ "w": 5.875,
+ "h": 4.5,
+ "lift": 0.11,
+ "solid": {
+  "circle": 0.22
+ },
+ "hp": 30,
+ "states": [
+  "off"
+ ],
+ "flat": false
+}

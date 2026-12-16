@@ -1,0 +1,15 @@
+{
+ "id": "fence_rope",
+ "ppu": 64,
+ "w": 5.125,
+ "h": 1.25,
+ "lift": 0.027,
+ "solid": null,
+ "hp": 10,
+ "states": [],
+ "flat": false,
+ "tile": [
+  4,
+  0
+ ]
+}

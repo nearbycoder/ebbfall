@@ -1,0 +1,17 @@
+{
+ "id": "walkway_v",
+ "ppu": 64,
+ "w": 3.75,
+ "h": 4,
+ "lift": 0.0,
+ "solid": null,
+ "hp": 0,
+ "states": [],
+ "flat": true,
+ "bakedShadow": true,
+ "tile": [
+  0,
+  4
+ ],
+ "variants": 3
+}

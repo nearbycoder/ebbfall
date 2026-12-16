@@ -103,9 +103,12 @@ Shader "Ebbfall/Terrain"
 
                 // ---- wet margin and rain
                 float above = F.x - _EbbWater.x - (nFine.r - 0.5) * 0.07, wet = smoothstep(0.34 + _EbbWater.z * 0.25, 0.02, above) * step(0.5, _EbbMap.z);
-                float rain = _EbbWeather.x; float soak = max(wet, saturate(rain * 1.4) * 0.6); half lum = dot(c, half3(0.3, 0.59, 0.11));
+                // Wash line: where the last wave turned back the sand is dark and shining, with a thread of dried scum along the top of it.
+                float shore = above / max(slope, 0.10), lap = (nMid.r - 0.5) * 1.1, sheen = step(0.5, _EbbMap.z) * smoothstep(1.5, 0.15, shore + lap) * smoothstep(0.5, 0.2, above), scum = step(0.5, _EbbMap.z) * smoothstep(0.16, 0.02, abs(shore + lap - 1.75)) * smoothstep(0.45, 0.7, nFine.b + nMid.b * 0.4) * smoothstep(0.5, 0.25, above);
+                wet = max(wet, sheen); c = lerp(c, half3(0.78, 0.76, 0.70), scum * 0.4);
+                float rain = _EbbWeather.x; float soak = max(wet, saturate(rain * 1.4) * 0.52); half lum = dot(c, half3(0.3, 0.59, 0.11));
                 c = lerp(c, max(0, lerp(lum.xxx, c, 1.35)) * half3(0.50, 0.49, 0.50), soak);
-                float puddle = saturate(rain * 1.3) * smoothstep(0.56, 0.72, nMid.r * 0.55 + nLow.r * 0.3 + (1 - S.g) * 0.5 + 0.1) * (1 - cliff) * (1 - deck);
+                float stand = nMid.r * 0.55 + nLow.r * 0.3 + nFine.r * 0.06 + (1 - S.g) * 0.5 + 0.082, puddle = saturate(rain * 1.5) * smoothstep(0.568, 0.600, stand) * (1 - cliff) * (1 - deck);
 
                 // ---- light
                 float3 N = normalize(n); float lambert = saturate(dot(N, EBB_SUN)) / EBB_SUN.z; float sun = _EbbWeather.w;
@@ -113,12 +116,16 @@ Shader "Ebbfall/Terrain"
                 half3 sky = half3(0.40, 0.445, 0.52) * lerp(0.55, 1, occ), key = half3(0.60, 0.555, 0.48);
                 half3 light = lerp(occ.xxx * (0.72 + 0.28 * saturate(lambert)), sky + key * direct, sun);
                 c *= light;
-                float3 h3 = normalize(EBB_SUN + float3(0, 0.25, 1)); float gloss = pow(saturate(dot(N, h3)), 48) * (soak * 0.30 + puddle * 0.2) * S.r; c += gloss * half3(1, 0.95, 0.85);
+                float3 h3 = normalize(EBB_SUN + float3(0, 0.25, 1)); float gloss = pow(saturate(dot(N, h3)), 48) * (soak * 0.30 + puddle * 0.2) * S.r; c += gloss * half3(1, 0.95, 0.85); c = lerp(c, lerp(half3(0.16, 0.22, 0.29), half3(0.44, 0.52, 0.57), sun) * (0.75 + 0.5 * nLow.r), sheen * (0.16 + 0.12 * saturate(N.y * 2)) * (1 - cliff));
                 UNITY_BRANCH if (puddle > 0.01)
                 {
-                    float3 rp = EbbRipples(p * 1.4, _EbbClock.x * 1.2); half3 pool = lerp(half3(0.10, 0.12, 0.14), _EbbWaterShallow.rgb * 0.5, 0.35) + rp.z * 0.32;
-                    c = lerp(c, pool, puddle * 0.62);
+                    // Standing water: clear over the silt at the rim, dark where it is deep, broken cloud lying in it and a ring for every drop.
+                    float3 rp = EbbRipples(p * 1.4, _EbbClock.x * 1.2); float2 q = p + rp.xy * 1.6, go = _EbbClock.yz * 0.003; float deep = smoothstep(0.575, 0.70, stand);
+                    float cloud = saturate((EbbNoise(q * float2(0.026, 0.041) - go).r * 0.42 + EbbNoise(q * float2(0.075, 0.125) - go * 2.2).r * 0.36 + EbbNoise(q * float2(0.21, 0.34) - go * 4).r * 0.22 - 0.45) * 3.4);
+                    half3 pool = lerp(c * half3(0.46, 0.49, 0.52), half3(0.088, 0.114, 0.136), 0.25 + 0.5 * deep) + cloud * (0.45 + 0.55 * deep) * half3(0.163, 0.184, 0.197) + rp.z * 0.26; c = lerp(c, pool, puddle * 0.94);
                 }
+                // Drops strike everywhere, not only where water stands.
+                UNITY_BRANCH if (rain > 0.2) c += EbbRipples(p * 2.3 + 5.1, _EbbClock.x * 1.9).z * rain * 0.07 * (1 - puddle) + pow(saturate(dot(N, normalize(float3(-0.20, 0.34, 1)))), 26) * rain * half3(0.07, 0.085, 0.10);
                 return half4(c * EbbLight(i.screenUV), 1);
             }
             ENDHLSL

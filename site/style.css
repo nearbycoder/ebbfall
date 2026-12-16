@@ -1,0 +1,96 @@
+/* The page is a map. One unit (--u) is one unit in the game; sections sit at map positions (--s, counted down the page). */
+@font-face { font-family: Shoulders; src: url(fonts/BigShouldersDisplay-Black.woff2) format("woff2"); font-weight: 900; font-display: swap }
+@font-face { font-family: Barlow; src: url(fonts/Barlow-Medium.woff2) format("woff2"); font-weight: 500; font-display: swap }
+@font-face { font-family: Barlow; src: url(fonts/Barlow-SemiBold.woff2) format("woff2"); font-weight: 700; font-display: swap }
+:root { --u: clamp(46px, 4.1vw, 72px); --ink: #17120d; --cream: #fff4da; --amber: #ffc65c; --coral: #ff8a5e; --red: #b23a1e }
+* { box-sizing: border-box }
+html { background: #0d1216; scroll-behavior: smooth; -webkit-text-size-adjust: 100% }
+body { margin: 0; overflow-x: hidden; font: 500 clamp(18px, calc(var(--u) * .315), 23px)/1.48 Barlow, system-ui, sans-serif; color: var(--ink) }
+a { color: inherit }
+:focus-visible { outline: 4px solid var(--amber); outline-offset: 6px; border-radius: 3px }
+.skip { position: fixed; left: 16px; top: -80px; z-index: 9; background: var(--cream); padding: 12px 18px; font-weight: 700 } .skip:focus { top: 16px }
+
+#page { position: relative; height: calc(228 * var(--u)); overflow: hidden }
+#ground { position: absolute; inset: 0; will-change: transform }
+#ground img { position: absolute; left: calc(50% - 20 * var(--u)); width: calc(40 * var(--u)); height: calc(8 * var(--u) + 1px); display: block; background: #b7a684 }
+#field { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2; pointer-events: none }
+
+/* ---- hero: a film still that dissolves into the ground you are about to drive on ---- */
+#hero { position: absolute; inset: 0 0 auto; height: 100vh; height: 100svh; min-height: 560px; max-height: calc(15 * var(--u)); z-index: 3; color: var(--cream) }
+#hero picture { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(#000 74%, transparent); mask-image: linear-gradient(#000 74%, transparent) }
+#hero picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 9, 8, .80), rgba(10, 9, 8, .42) 38%, transparent 66%), linear-gradient(rgba(10, 9, 8, .25), transparent 30%) }
+#key { width: 100%; height: 100%; object-fit: cover; object-position: 60% 40%; display: block }
+.hero-in { position: relative; height: 100%; max-width: 1480px; margin: auto; padding: clamp(20px, 5vh, 70px) clamp(20px, 5vw, 80px); display: flex; flex-direction: column; justify-content: center }
+h1, h2, .last, .drive b, .aside { font-family: Shoulders, Impact, sans-serif; font-weight: 900; text-transform: uppercase; line-height: .86; letter-spacing: -.005em; margin: 0 }
+h1 { font-size: clamp(96px, 19.5vw, 330px); margin-left: -.035em; text-shadow: 0 2px 2px rgba(0, 0, 0, .55), 0 14px 40px rgba(0, 0, 0, .5); -webkit-mask: url(img/ui_wear.webp) center/900px auto; mask: url(img/ui_wear.webp) center/900px auto }
+.tag { font-size: clamp(23px, 2.5vw, 38px); line-height: 1.22; font-weight: 700; margin: .7em 0 0; text-shadow: 0 1px 3px rgba(0, 0, 0, .8), 0 0 26px rgba(0, 0, 0, .6) }
+.fine { margin: 14px 0 0; text-shadow: 0 1px 3px rgba(0, 0, 0, .85), 0 0 18px rgba(0, 0, 0, .7) }
+.drive { position: absolute; right: clamp(20px, 5vw, 80px); bottom: 15%; margin: 0; text-align: right; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 20px rgba(0, 0, 0, .7) }
+.drive b { color: var(--amber); font-size: 1.5em; letter-spacing: .01em }
+
+/* ---- flags are the buttons ---- */
+.flags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 34px; margin-top: clamp(14px, 3.4vh, 36px) }
+.flag { position: relative; display: block; width: clamp(250px, 25vw, 380px); aspect-ratio: 2.7; text-decoration: none; transition: transform .25s cubic-bezier(.2, 1.6, .4, 1) }
+.flag.lesser { width: clamp(190px, 17.5vw, 264px) }
+.flag canvas { position: absolute; left: -6%; top: -18%; width: 116%; height: 140%; pointer-events: none }
+.flag span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.flag:hover, .flag:focus-visible { transform: scale(1.05) rotate(-1deg) } .flag:active { transform: scale(.97) }
+.flag:not(:has(canvas)) span { position: static; width: auto; height: auto; clip-path: none; display: grid; place-items: center; background: var(--red); color: var(--cream); height: 100%; font: 900 44px Shoulders, sans-serif; text-transform: uppercase }
+.pennant { position: fixed; left: 20px; top: 16px; z-index: 6; width: 176px } .pennant[hidden] { display: none }
+
+/* ---- words painted on the seabed ---- */
+.mark, .aside { --gap: calc(4.1 * var(--u)); position: absolute; z-index: 1; top: calc(var(--s) * var(--u)); left: calc(50% + var(--gap)); width: min(calc(11.5 * var(--u)), calc(50vw - var(--gap) - clamp(20px, 3vw, 60px))) }
+.mark.left { left: auto; right: calc(50% + 3.5 * var(--u)) }
+.mark.wide { left: 50%; width: min(calc(26 * var(--u)), calc(100vw - 60px)); transform: translateX(-50%) }
+.mark::before { content: ""; position: absolute; inset: -1.8em -2.4em; z-index: -1; background: radial-gradient(closest-side, rgba(238, 227, 205, .66), rgba(238, 227, 205, .46) 55%, transparent) }
+.mark.wide::before { background: radial-gradient(closest-side, rgba(238, 227, 205, .88), rgba(238, 227, 205, .70) 60%, transparent) }
+.mark h2 { font-size: clamp(44px, calc(var(--u) * 1.32), 96px); color: #33190f; text-wrap: balance; -webkit-mask: url(img/ui_wear.webp) center/760px auto; mask: url(img/ui_wear.webp) center/760px auto; padding: .04em 0 .06em }
+.mark p { margin: .62em 0 0; max-width: 34em; text-wrap: pretty }
+.mark.wide { text-align: center } .mark.wide p { margin-inline: auto }
+.rig h2 { font-size: clamp(56px, calc(var(--u) * 1.9), 138px); color: var(--red) }
+.rig[data-rig=sandpiper] h2 { font-size: clamp(52px, calc(var(--u) * 1.64), 120px) }
+.aside { font-size: clamp(26px, calc(var(--u) * .62), 44px); line-height: 1; color: #33190f; text-shadow: 0 0 14px #eee3cd, 0 0 14px #eee3cd }
+
+
+/* ---- the picture house: a mainsail pegged out on the salt, and whoever turned up to watch ---- */
+.reels { display: flex; flex-wrap: wrap; justify-content: center; gap: .1em 1.5em; margin-top: .9em }
+.reels button { all: unset; cursor: pointer; padding: .28em .1em; font: 900 clamp(30px, calc(var(--u) * .62), 44px)/1 Shoulders, sans-serif; text-transform: uppercase; color: #5b3a26; background: linear-gradient(#a02f15, #a02f15) 0 92%/0 6px no-repeat; transition: background-size .3s, color .2s }
+.reels button:hover { color: #33190f }
+.reels button[aria-pressed=true] { color: #a02f15; background-size: 100% 6px }
+.reels button:focus-visible { outline: 4px solid #a02f15; outline-offset: 4px; border-radius: 3px }
+.house { position: relative; width: calc(30 * var(--u)); aspect-ratio: 30/22; left: 50%; margin: -.4em 0 0; transform: translateX(-50%) }
+.house img { position: absolute; inset: 0; width: 100%; height: 100% }
+.house .shade { opacity: .72 }
+.film { position: absolute; left: 14%; top: 10.57%; width: 72%; height: 55.23%; object-fit: cover; background: #0d0b09; -webkit-mask: url(img/sail_film.webp) center/100% 100%; mask: url(img/sail_film.webp) center/100% 100%; opacity: 0; transition: opacity .5s }
+.film.on { opacity: .97 }
+
+.gets { list-style: none; margin: 1.1em 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .9em 2.4em }
+.gets li { text-align: center } .gets li:first-child { flex-basis: 100% }
+.gets span { display: block; font-size: .92em; font-weight: 700; margin-top: .3em }
+.paint { font: 900 clamp(34px, calc(var(--u) * .86), 62px)/.95 Shoulders, sans-serif; text-transform: uppercase; color: #a02f15; text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100%/100% 5px no-repeat; transition: background-size .3s, color .2s }
+.gets li:first-child .paint { font-size: clamp(50px, calc(var(--u) * 1.5), 108px) }
+.paint:hover, .paint:focus-visible { color: #7c1f0b; background-size: 100% 12px }
+
+/* ---- the sea ---- */
+#sea { position: absolute; left: 0; right: 0; bottom: 0; top: calc(186 * var(--u)); z-index: 1; color: var(--cream) }
+#water { position: absolute; inset: 0; width: 100%; height: 100% }
+.sea-in { position: absolute; left: 0; right: 0; bottom: clamp(26px, 5vh, 60px); text-align: center; padding: 0 20px; text-shadow: 0 1px 3px rgba(8, 18, 18, .9), 0 0 22px rgba(8, 18, 18, .8) }
+.last { font-size: clamp(44px, 6.4vw, 118px) }
+.sea-in .flag { margin: 26px auto 18px }
+.legal { font-size: clamp(16px, 1.15vw, 18px); max-width: 60em; margin: 0 auto }
+
+/* ---- a word from the Authority ---- */
+#dispatch { position: fixed; right: 18px; top: 18px; z-index: 5; width: min(430px, calc(100vw - 36px)); padding: 24px 26px 26px; color: #221a12; background: url(img/ui_tape.webp) center/100% 100%; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .45)); transform: translateX(calc(100% + 60px)) rotate(1.6deg); transition: transform .5s cubic-bezier(.2, 1.2, .3, 1); pointer-events: none; font-size: 19px; line-height: 1.32 }
+#dispatch.on { transform: rotate(-.8deg) }
+#dispatch b { display: block; font: 900 23px/1 Shoulders, sans-serif; text-transform: uppercase; color: #2f4488; margin-bottom: 6px }
+
+@media (max-width: 820px) {
+  .mark, .mark.left, .mark.wide, .aside { left: 20px; right: 20px; width: auto; transform: none }
+  .mark::before { inset: -1.4em -20px; background: radial-gradient(closest-side, rgba(238, 227, 205, .88), rgba(238, 227, 205, .72) 60%, transparent) }
+  .house { width: 130vw }
+  .pennant { width: 132px; left: 12px; top: 12px }
+  .hero-in { justify-content: flex-end; padding-bottom: 17vh } .drive { display: none }
+  #hero picture::after { background: linear-gradient(transparent 18%, rgba(10, 9, 8, .82) 78%) }
+  #dispatch { top: 92px }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } .flag, #dispatch, .paint { transition: none } }

@@ -1,0 +1,14 @@
+{
+ "id": "pier_piling",
+ "ppu": 64,
+ "w": 4.0,
+ "h": 3.875,
+ "lift": 0.157,
+ "solid": {
+  "circle": 0.6
+ },
+ "hp": 120,
+ "states": [],
+ "flat": false,
+ "variants": 2
+}

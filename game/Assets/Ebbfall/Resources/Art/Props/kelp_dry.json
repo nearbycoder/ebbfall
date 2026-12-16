@@ -1,0 +1,12 @@
+{
+ "id": "kelp_dry",
+ "ppu": 64,
+ "w": 3.75,
+ "h": 3.0,
+ "lift": -0.009,
+ "solid": null,
+ "hp": 0,
+ "states": [],
+ "flat": false,
+ "variants": 2
+}

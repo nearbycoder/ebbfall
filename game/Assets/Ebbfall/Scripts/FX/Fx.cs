@@ -12,7 +12,7 @@ namespace Ebbfall
         /// <summary>Camera shake, 0..1, attenuated by distance to the camera.</summary>
         public static void Shake(float amount, Vector2 at) => ShakeImpl(amount, at);
         /// <summary>Floating world text such as "+12".</summary>
-        public static void Text(string text, Vector2 pos, Color color) => TextImpl(text, pos, color);
+        public static void Text(string text, Vector2 pos, Color color) { if (GameEvents.WorldWords == null || !GameEvents.WorldWords(text, pos, color)) TextImpl(text, pos, color); }
         static partial void PlayImpl(string id, Vector2 pos, float angleDeg, float scale, float height);
         static partial void DecalImpl(string id, Vector2 pos, float angleDeg, float scale, float life);
         static partial void ShakeImpl(float amount, Vector2 at);

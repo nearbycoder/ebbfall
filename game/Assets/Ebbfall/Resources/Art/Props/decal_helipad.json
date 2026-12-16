@@ -1,0 +1,11 @@
+{
+ "id": "decal_helipad",
+ "ppu": 64,
+ "w": 7.5,
+ "h": 7.5,
+ "lift": 0.0,
+ "solid": null,
+ "hp": 0,
+ "states": [],
+ "flat": true
+}

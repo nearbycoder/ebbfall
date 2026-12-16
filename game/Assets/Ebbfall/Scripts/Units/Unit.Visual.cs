@@ -12,6 +12,7 @@ namespace Ebbfall
         static readonly Vector2 Sun = new Vector2(0.72f, -0.69f) * 0.9f;
         /// <summary>Scripts can hide a unit (cargo, ambush) without removing it.</summary>
         public bool Hidden;
+        internal Sprite HullSprite => _hull != null ? _hull.sprite : null; internal Sprite TurretSprite => _turret != null ? _turret.sprite : null;
         /// <summary>Screen-space position for labels and bars, above the hull.</summary>
         public Vector3 LabelPosition => Proj.Lift(Pos, Height + Def.Radius * 0.9f + 0.9f);
 
@@ -74,15 +75,15 @@ namespace Ebbfall
             if (!need) { if (_hasBlock) { _hull.SetPropertyBlock(null); if (_turret != null) _turret.SetPropertyBlock(null); _hasBlock = false; } return; }
             _mpb ??= new MaterialPropertyBlock(); float flash = HitFlash * (SaveSystem.Data.Settings.ReduceFlashes ? 0.25f : 0.62f);
             // Sinking lowers the hull past a fixed waterline rather than fading it out.
-            float sink = Sinking ? _sinkT * 0.62f : 0; float line = Pos.y - Def.Radius * 0.62f + depth * Proj.HeightToY * 1.1f; if (Sinking) { line = Pos.y - Def.Radius * 0.55f + Mathf.Min(0.6f, depth) * 0.7f; _hullT.localPosition += new Vector3(0, -sink, 0); if (_turretT != null) _turretT.localPosition += new Vector3(0, -sink, 0); }
+            float sink = Sinking ? _sinkT * 0.62f : 0; float line = Pos.y - Def.Radius * 0.74f + depth * Proj.HeightToY * 1.1f; if (Sinking) { line = Pos.y - Def.Radius * 0.55f + Mathf.Min(0.6f, depth) * 0.7f; _hullT.localPosition += new Vector3(0, -sink, 0); if (_turretT != null) _turretT.localPosition += new Vector3(0, -sink, 0); }
             Color flashC = Braced ? new Color(1, 0.85f, 0.55f) : new Color(1, 0.94f, 0.84f), water = World.I != null ? World.I.Ambience.WaterDeep * 0.7f : Palette.Tide;
             Color tint = marked ? new Color(1, 0.66f, 0.16f, 0.42f + 0.2f * Mathf.Sin(Time.time * 9)) : climb ? new Color(0.8f, 0.97f, 1, 0.35f) : stun ? new Color(0.5f, 0.75f, 1, 0.5f + 0.3f * Mathf.Sin(Time.time * 40)) : Color.clear;
-            Block(_hull, flash, line, wet ? 1 : 0, flashC, tint, water); if (_turret != null) Block(_turret, flash, line, Sinking ? 1 : 0, flashC, tint, water); _hasBlock = true;
+            Block(_hull, flash, line, wet ? 1 : 0, Def.Radius, flashC, tint, water); if (_turret != null) Block(_turret, flash, line, Sinking ? 1 : 0, Def.Radius, flashC, tint, water); _hasBlock = true;
         }
 
-        static void Block(SpriteRenderer r, float flash, float line, float wet, Color flashC, Color tint, Color water)
+        static void Block(SpriteRenderer r, float flash, float line, float wet, float half, Color flashC, Color tint, Color water)
         {
-            r.GetPropertyBlock(_mpb); _mpb.SetVector(FxId, new Vector4(flash, line, wet, 0)); _mpb.SetColor(FlashId, flashC); _mpb.SetColor(TintId, tint); _mpb.SetColor(WaterId, water); r.SetPropertyBlock(_mpb);
+            r.GetPropertyBlock(_mpb); _mpb.SetVector(FxId, new Vector4(flash, line, wet, half)); _mpb.SetColor(FlashId, flashC); _mpb.SetColor(TintId, tint); _mpb.SetColor(WaterId, water); r.SetPropertyBlock(_mpb);
         }
 
         void TickRing(float now)

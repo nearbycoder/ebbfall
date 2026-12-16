@@ -1,0 +1,15 @@
+{
+ "id": "auth_floodlight",
+ "ppu": 64,
+ "w": 7.125,
+ "h": 7.125,
+ "lift": 0.238,
+ "solid": {
+  "circle": 0.4
+ },
+ "hp": 80,
+ "states": [
+  "off"
+ ],
+ "flat": false
+}

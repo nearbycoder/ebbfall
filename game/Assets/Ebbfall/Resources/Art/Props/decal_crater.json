@@ -1,0 +1,11 @@
+{
+ "id": "decal_crater",
+ "ppu": 64,
+ "w": 4.5,
+ "h": 4.5,
+ "lift": 0.0,
+ "solid": null,
+ "hp": 0,
+ "states": [],
+ "flat": true
+}

@@ -1,0 +1,15 @@
+{
+ "id": "auth_pylon",
+ "ppu": 64,
+ "w": 12.375,
+ "h": 11.0,
+ "lift": 0.271,
+ "solid": {
+  "circle": 0.85
+ },
+ "hp": 250,
+ "states": [
+  "ruin"
+ ],
+ "flat": false
+}

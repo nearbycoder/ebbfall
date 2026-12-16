@@ -113,10 +113,22 @@ namespace Ebbfall
             Velocity += Vector2.ClampMagnitude(dv, use * dt); float face = mag > 0 ? Proj.Heading(want) : FaceHeading ?? Heading; Turn(Mathf.DeltaAngle(Heading, face), Def.TurnRate * Mods.Turn, dt);
             Lean(dv, dt);
         }
+        /// <summary>Rising air under an aircraft, 0..1, written each frame by whoever knows where the thermals are. It lifts, and height turns into speed.</summary>
+        public float Thermal;
+        float _cruise, _aimHold;
+        /// <summary>0..1 how settled an aircraft is into fast level flight. Builds while it holds a course.</summary>
+        public float Cruise01 => _cruise;
         void TickAir(float dt, Vector2 want, float mag, float top)
         {
-            float a = Def.Accel * Mods.Accel; Vector2 dv = want * top - Velocity; Velocity += Vector2.ClampMagnitude(dv, (mag > 0 ? a : a * 0.6f) * dt);
-            float face = !Def.HasTurret && Control.HasAim ? Proj.Heading(Control.AimPoint - Pos) : mag > 0 ? Proj.Heading(want) : FaceHeading ?? Heading; Turn(Mathf.DeltaAngle(Heading, face), Def.TurnRate * Mods.Turn, dt); Lean(dv, dt);
+            float a = Def.Accel * Mods.Accel; if (Team == Team.Authority) { Vector2 d = want * top - Velocity; Velocity += Vector2.ClampMagnitude(d, (mag > 0 ? a : a * 0.6f) * dt); float at = !Def.HasTurret && Control.HasAim ? Proj.Heading(Control.AimPoint - Pos) : mag > 0 ? Proj.Heading(want) : FaceHeading ?? Heading; Turn(Mathf.DeltaAngle(Heading, at), Def.TurnRate * Mods.Turn, dt); Lean(d, dt); return; }
+            // Ours: a machine that likes to keep going. Holding a course builds speed, height gained in rising air is spent as speed, flying sideways or backwards is slow.
+            float speed = Velocity.magnitude, along = mag > 0.1f && speed > 1 ? Vector2.Dot(Velocity / speed, want / mag) : 0; _cruise = Mathf.MoveTowards(_cruise, mag > 0.7f && along > 0.8f ? 1 : 0, dt * (along > 0.3f ? 0.55f : 1.6f));
+            _aimHold = Control.HasAim && (Control.Primary || Control.Secondary) ? 0.9f : _aimHold - dt; float travel = mag > 0 ? Proj.Heading(want) : Heading, face = travel;
+            if (Control.HasAim) { float aim = Proj.Heading(Control.AimPoint - Pos); if (_aimHold > 0 || mag < 0.1f) face = aim; else { float off = Mathf.DeltaAngle(travel, aim); face = travel + Mathf.Clamp(off, -55, 55) * (Mathf.Abs(off) > 150 ? 0 : 0.8f); } } else if (mag <= 0) face = FaceHeading ?? Heading;
+            Turn(Mathf.DeltaAngle(Heading, face), Def.TurnRate * Mods.Turn, dt); float nose = mag > 0 ? Mathf.Cos(Mathf.DeltaAngle(Heading, travel) * Mathf.Deg2Rad) : 1;
+            top *= Mathf.Lerp(0.8f, 1, nose * 0.5f + 0.5f) * (1 + 0.2f * _cruise + 0.11f * Mathf.Min(3.4f, _extraHeight)); Vector2 dv = want * top - Velocity; bool coast = mag <= 0.05f; Velocity += Vector2.ClampMagnitude(dv, (coast ? a * 0.42f : along < -0.2f ? a * 1.25f : a * Mathf.Lerp(1.1f, 0.85f, _cruise)) * dt); Lean(dv, dt);
+            // Turns carry the machine over onto its side even when the nose keeps up with the course.
+            Bank = Mathf.Clamp(Bank + _spin / Mathf.Max(60, Def.TurnRate) * Mathf.Clamp01(speed / Mathf.Max(1, Def.Speed)) * (1 - Mathf.Exp(-6 * dt)) * 1.6f, -1.6f, 1.6f);
         }
         void Lean(Vector2 dv, float dt)
         {
@@ -133,7 +145,7 @@ namespace Ebbfall
         void TickHeight(float dt)
         {
             float hop = 0; if (_hopLeft > 0) { _hopLeft -= dt; float t = 1 - Mathf.Clamp01(_hopLeft / _hopTime); hop = 4 * t * (1 - t) * _hopHeight; if (_hopLeft <= 0) Landed(); }
-            _extraHeight = Mathf.MoveTowards(_extraHeight, _updraftLeft > 0 ? 3.4f : 0, dt * (_updraftLeft > 0 ? 9 : 4.5f));
+            float lift = _updraftLeft > 0 ? 3.4f : IsAir ? 2.6f * Thermal : 0; _extraHeight = Mathf.MoveTowards(_extraHeight, lift, dt * (_updraftLeft > 0 ? 9 : lift > _extraHeight ? 2.6f : IsAir && Team != Team.Authority ? 1.5f : 4.5f)); if (Thermal > 0.4f && AbilityReadyIn > 0) AbilityReadyIn = Mathf.Max(0, AbilityReadyIn - dt * 1.5f);
             float bob = IsAir ? Mathf.Sin(Time.time * 1.7f + _phase % 7) * 0.12f : 0; Height = Def.AirHeight + _extraHeight + hop + bob;
         }
         void Landed() { Fx.Play(_wade > 0.1f ? "splash" : "dust_land", Pos, 0, Def.Radius); AudioDirector.Play("land_thud", Pos, 0.6f); Fx.Shake(0.08f, Pos); }

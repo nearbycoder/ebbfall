@@ -1,0 +1,17 @@
+{
+ "id": "driftwood",
+ "ppu": 64,
+ "w": 4.625,
+ "h": 1.625,
+ "lift": -0.01,
+ "solid": {
+  "box": [
+   2.8,
+   0.6
+  ]
+ },
+ "hp": 30,
+ "states": [],
+ "flat": false,
+ "variants": 3
+}

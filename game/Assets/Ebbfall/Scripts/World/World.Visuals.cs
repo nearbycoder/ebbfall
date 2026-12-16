@@ -16,7 +16,7 @@ namespace Ebbfall
         {
             FxSystem.Reset();
             _terrain = new TerrainView(Map, transform); _lastLevel = Map.WaterLevel;
-            _ambience = AmbienceRig.Create(transform, Map); _minimap = new MinimapView(Map); PushGlobals();
+            _ambience = AmbienceRig.Create(transform, Map); _minimap = new MinimapView(Map); DebrisField.Create(transform); PushGlobals();
         }
         partial void OnWaterChanged() { _minimap?.MarkWaterDirty(); }
         partial void ApplyAmbience(Ambience a) { if (_ambience != null) _ambience.Apply(a); }
@@ -26,7 +26,7 @@ namespace Ebbfall
 
         void Update()
         {
-            float dt = Time.deltaTime; if (dt > 0)
+            Fidelity.Tick(Time.unscaledDeltaTime); float dt = Time.deltaTime; if (dt > 0)
             {
                 float v = (Map.WaterLevel - _lastLevel) / dt; _lastLevel = Map.WaterLevel; _rate = Mathf.Lerp(_rate, v, 1 - Mathf.Exp(-3 * dt));
                 _surge = Mathf.MoveTowards(_surge, Mathf.Clamp01(Mathf.Abs(_rate) * 9f), dt * 0.7f); _clock += dt; _scroll += Ambience.Wind * dt;
@@ -37,7 +37,7 @@ namespace Ebbfall
         {
             float wind = Mathf.Clamp01((Ambience.Wind.magnitude - 1.5f) / 7f);
             Shader.SetGlobalVector(IdWater, new Vector4(Map.WaterLevel, _rate, _surge, Mathf.Clamp01(wind + Ambience.Rain * 0.35f)));
-            Shader.SetGlobalVector(IdClock, new Vector4(_clock, _scroll.x, _scroll.y, SaveSystem.Data.Settings.Quality));
+            Shader.SetGlobalVector(IdClock, new Vector4(_clock, _scroll.x, _scroll.y, Fidelity.Grade));
         }
         void DisposeVisuals() { _terrain?.Dispose(); _minimap?.Dispose(); PropArt.Clear(); Shader.SetGlobalVector(IdFocus, Vector4.zero); }
     }

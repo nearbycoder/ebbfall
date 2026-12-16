@@ -1,0 +1,19 @@
+{
+ "id": "auth_substation",
+ "ppu": 64,
+ "w": 9.875,
+ "h": 6.75,
+ "lift": -0.038,
+ "solid": {
+  "box": [
+   6.6,
+   4.6
+  ]
+ },
+ "hp": 1000,
+ "states": [
+  "ruin",
+  "off"
+ ],
+ "flat": false
+}

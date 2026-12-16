@@ -1,0 +1,16 @@
+{
+ "id": "auth_bunker",
+ "ppu": 64,
+ "w": 8.0,
+ "h": 6.25,
+ "lift": 0.019,
+ "solid": {
+  "box": [
+   5.2,
+   3.9
+  ]
+ },
+ "hp": 900,
+ "states": [],
+ "flat": false
+}

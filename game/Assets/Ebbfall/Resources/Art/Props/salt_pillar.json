@@ -1,0 +1,14 @@
+{
+ "id": "salt_pillar",
+ "ppu": 64,
+ "w": 5.375,
+ "h": 4.875,
+ "lift": 0.21,
+ "solid": {
+  "circle": 0.85
+ },
+ "hp": 0,
+ "states": [],
+ "flat": false,
+ "variants": 3
+}

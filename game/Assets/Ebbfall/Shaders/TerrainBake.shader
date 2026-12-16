@@ -121,7 +121,7 @@ Shader "Hidden/Ebbfall/TerrainBake"
             HLSLPROGRAM
             #pragma vertex vert_img
             #pragma fragment frag
-            float4 frag(v2f_img i) : SV_Target { return float4(tex2D(_AltA, i.uv).rg, tex2D(_AltB, i.uv).rg); }
+            float4 frag(v2f_img i) : SV_Target { float4 a = tex2D(_AltA, i.uv), b = tex2D(_AltB, i.uv); return float4(a.a * a.r, a.g, b.a * b.r, b.g); }
             ENDHLSL
         }
     }

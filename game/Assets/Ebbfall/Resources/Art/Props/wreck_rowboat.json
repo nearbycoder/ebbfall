@@ -1,0 +1,17 @@
+{
+ "id": "wreck_rowboat",
+ "ppu": 64,
+ "w": 5.0,
+ "h": 3.0,
+ "lift": -0.103,
+ "solid": {
+  "box": [
+   2.9,
+   1.1
+  ]
+ },
+ "hp": 40,
+ "states": [],
+ "flat": false,
+ "variants": 2
+}

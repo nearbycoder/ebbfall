@@ -3,14 +3,18 @@
 
 Two weights only: H (heavy, 12) and L (light, 6). White is ink, black is cut away, so every bridge and gap is
 authored in the drawing. A 6 px cut is a little over one pixel at the smallest HUD size (24 px).
-usage: build_icons.py [--sheet path]
+The drawings are then worn (wear.py): the edge of hand-cut card, flaked gaps, scratches, thin paint. White stays white,
+only the coverage changes, so the interface can still tint them. Glyphs with fine detail are worn less.
+usage: build_icons.py [--sheet path] [--out folder] [--clean]
 """
 import math, os, sys
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "..", "portraits"))
 import printkit as pk
-OUT = os.path.join(pk.ROOT, "game/Assets/Ebbfall/Resources/Art/Icons")
+sys.path.insert(0, HERE)
+import wear
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "png")   # the game draws its marks itself and no longer ships these
 H, L = 12, 6
 def P(d, f="#fff", **k): return f'<path d="{d}" fill="{f}"{ats(k)}/>'
 def S(d, w=H, c="#fff", cap="butt", join="miter", **k): return f'<path d="{d}" fill="none" stroke="{c}" stroke-width="{w}" stroke-linecap="{cap}" stroke-linejoin="{join}"{ats(k)}/>'
@@ -109,20 +113,24 @@ I["plus"] = R(54, 12, 20, 104, 2) + R(12, 54, 104, 20, 2)
 
 NAMES = "rig_kestrel rig_bulwark rig_sandpiper rig_anvil rig_lamprey rig_petrel dash brace skip dig_in weld updraft deck_gun salvage bell bell_empty order_follow order_hold order_free up_armour up_engine up_primary up_special objective objective_done objective_fail optional marker_arrow alarm water clock rigs_lost kills settings sound music radio lock checkpoint play pause back next retry home fullscreen gamepad keyboard mouse star_chart warning check cross plus".split()
 
+GENTLE = dict.fromkeys('updraft rigs_lost optional order_free rig_petrel keyboard'.split(), .7)
+
 def main():
     assert not [n for n in NAMES if n not in I], [n for n in NAMES if n not in I]
-    n = len(NAMES); cols = 9; rows = math.ceil(n / cols); cell = 128; os.makedirs(OUT, exist_ok=True)
+    n = len(NAMES); cols = 9; rows = math.ceil(n / cols); cell = 128
     body = "".join(f'<svg x="{(i % cols) * cell}" y="{(i // cols) * cell}" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" fill="#000"/>{I[k]}</svg>' for i, k in enumerate(NAMES))
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{cols * cell}" height="{rows * cell}">{body}</svg>'
     open(os.path.join(HERE, "icons_sheet.svg"), "w").write(svg)
-    a = pk.chrome_svg(svg, cols * cell, rows * cell, os.path.join(pk.WORK, "icons.png"), scale=2)[..., 0]
+    k_ = 4; px = 128 * k_; out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else OUT; os.makedirs(out, exist_ok=True)
+    a = pk.chrome_svg(svg, cols * cell, rows * cell, os.path.join(pk.WORK, "icons.png"), scale=k_)[..., 0]
     for i, k in enumerate(NAMES):
-        x, y = (i % cols) * 256, (i // cols) * 256; m = Image.fromarray((a[y:y + 256, x:x + 256] * 255).astype(np.uint8)).resize((128, 128), Image.LANCZOS)
-        im = Image.new("RGBA", (128, 128), (255, 255, 255, 0)); im.putalpha(m); im.save(os.path.join(OUT, k + ".png"), optimize=True)
+        x, y = (i % cols) * px, (i // cols) * px; m = a[y:y + px, x:x + px].astype(float)
+        if "--clean" not in sys.argv: m = wear.stencil(m, 700 + i, k_, amount=GENTLE.get(k, 1.0))
+        m = m.reshape(128, k_, 128, k_).mean((1, 3)); im = Image.new("RGBA", (128, 128), (255, 255, 255, 0)); im.putalpha(Image.fromarray((m * 255 + .5).astype(np.uint8))); im.save(os.path.join(out, k + ".png"), optimize=True)
     if "--sheet" in sys.argv:                                                  # proof: full size, then 32 and 24 px
         sh = Image.new("RGB", (cols * 140, rows * 140 + rows * 44), (20, 32, 43))
         for i, k in enumerate(NAMES):
-            im = Image.open(os.path.join(OUT, k + ".png")); x, y = (i % cols) * 140 + 6, (i // cols) * 184 + 6; sh.paste(im, (x, y), im)
+            im = Image.open(os.path.join(out, k + ".png")); x, y = (i % cols) * 140 + 6, (i // cols) * 184 + 6; sh.paste(im, (x, y), im)
             for s, dx in ((32, 18), (24, 70)): q = im.resize((s, s), Image.BOX if s == 32 else Image.LANCZOS); sh.paste(q, (x + dx, y + 134), q)
         sh.save(sys.argv[sys.argv.index("--sheet") + 1])
     print(n, "icons")

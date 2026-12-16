@@ -1,0 +1,14 @@
+{
+ "id": "rock_a",
+ "ppu": 64,
+ "w": 5.0,
+ "h": 4.375,
+ "lift": -0.142,
+ "solid": {
+  "circle": 1.25
+ },
+ "hp": 0,
+ "states": [],
+ "flat": false,
+ "variants": 3
+}

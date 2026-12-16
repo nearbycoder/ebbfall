@@ -22,20 +22,22 @@ namespace Ebbfall
         public bool Over { get; private set; }
         /// <summary>Skirmish wave reached.</summary>
         public int Wave;
+        /// <summary>Everything the player chose to bring, held back or not.</summary>
+        public string[] SquadIds { get; private set; } = Array.Empty<string>();
         readonly Queue<DialogueLine> _queue = new Queue<DialogueLine>();
 
         public static MissionDirector Begin(MissionDef def, string[] squad, int stage = 0, float elapsed = 0, int salvage = 0)
         {
             var go = new GameObject("Mission"); var d = go.AddComponent<MissionDirector>(); I = d;
             d.Def = def; d.Stage = d.CheckpointStage = stage; d.Elapsed = elapsed; d.Salvage = salvage;
-            d.Script = def.Create(); d.Script.Director = d;
+            d.SquadIds = squad; d.Script = def.Create(); d.Script.Director = d;
             var b = new MapBuilder(); d.Script.BuildMap(b);
             World.Create(b.Map, def.Ambience); SquadController.Create(); CameraRig.Create();
             d.Script.Prepare(stage);
             Vector2 start = d.Script.StartPoint(stage); float h = d.Script.StartHeading(stage);
             for (int i = 0; i < squad.Length; i++)
             {
-                var def2 = UnitCatalog.Get(squad[i]); var off = Proj.Dir(h + 180) * (i * 2.6f) + Proj.Dir(h + 90) * ((i % 2 == 0 ? 1 : -1) * (i == 0 ? 0 : 1.8f));
+                if (d.Script.HoldBack(stage, squad[i])) continue; var def2 = UnitCatalog.Get(squad[i]); var off = Proj.Dir(h + 180) * (i * 2.6f) + Proj.Dir(h + 90) * ((i % 2 == 0 ? 1 : -1) * (i == 0 ? 0 : 1.8f));
                 SquadController.I.AddRig(squad[i], World.I.Nav.NearestWalkable(start + off, def2.Move, def2.Radius), h);
             }
             SquadController.I.SetDeckGunCharges(def.DeckGunCharges);
@@ -71,7 +73,7 @@ namespace Ebbfall
         public Objective AddObjective(string id, string text, Func<IEnumerable<Vector2>> markers, int target, bool optional)
         {
             var o = Objectives.Find(x => x.Id == id); if (o == null) { o = new Objective { Id = id }; Objectives.Add(o); }
-            o.Text = text; o.Markers = markers; o.Target = target; o.Optional = optional; o.State = ObjectiveState.Active; GameEvents.RaiseObjectiveChanged(o); return o;
+            o.Text = text; o.Markers = markers; o.Target = target; if (target == 0) o.Count = 0; o.Optional = optional; o.State = ObjectiveState.Active; GameEvents.RaiseObjectiveChanged(o); return o;
         }
         public Objective Find(string id) => Objectives.Find(x => x.Id == id);
         public void CompleteObjective(string id) { var o = Find(id); if (o == null || o.State != ObjectiveState.Active) return; o.State = ObjectiveState.Done; o.SecondsLeft = -1; if (o.Target > 0) o.Count = o.Target; GameEvents.RaiseObjectiveChanged(o); }
@@ -81,12 +83,19 @@ namespace Ebbfall
 
         // ---- dialogue ----
         public void QueueLine(DialogueLine l) => _queue.Enqueue(l);
+        /// <summary>Lines queued behind the one on the air.</summary>
+        public int LinesWaiting => _queue.Count;
+        /// <summary>Drop everything not yet said: the moment has passed.</summary>
+        public void HushLines() => _queue.Clear();
         public IEnumerator SayRoutine(DialogueLine l) { _queue.Enqueue(l); yield return null; while (!Over && (CurrentLine == l || _queue.Contains(l))) yield return null; }
+        /// <summary>The interface asks the radio to let something else be read first. It is obeyed for three seconds at most.</summary>
+        public static Func<bool> HoldLine;
         IEnumerator DialoguePump()
         {
             while (true)
             {
                 if (_queue.Count == 0) { yield return null; continue; }
+                for (float t = 0; t < 3 && HoldLine != null && HoldLine(); t += Time.deltaTime) yield return null; if (_queue.Count == 0) continue;
                 CurrentLine = _queue.Dequeue(); GameEvents.RaiseDialogueStarted(CurrentLine); AudioDirector.Voice(CurrentLine.Speaker, CurrentLine.Text, CurrentLine.Seconds);
                 yield return new WaitForSeconds(CurrentLine.Seconds); CurrentLine = null; GameEvents.RaiseDialogueEnded(); yield return new WaitForSeconds(0.15f);
             }

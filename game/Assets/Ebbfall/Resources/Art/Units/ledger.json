@@ -1,0 +1,46 @@
+{
+ "id": "ledger",
+ "ppu": 64,
+ "headings": 32,
+ "cols": 8,
+ "mount": [
+  0.0,
+  0.0,
+  3.37
+ ],
+ "muzzles": [
+  [
+   0.33,
+   0.0,
+   0.383
+  ]
+ ],
+ "lamps": [],
+ "turretLamps": [
+  [
+   0.33,
+   0.0,
+   0.383
+  ]
+ ],
+ "turret": {
+  "cell": 1.375,
+  "lift": 0.25
+ },
+ "hull": {
+  "cell": 4.625,
+  "lift": 0.9,
+  "headings": 1,
+  "cols": 1
+ },
+ "shadow": {
+  "cell": 6.25,
+  "lift": -0.79,
+  "headings": 1,
+  "cols": 1
+ },
+ "wreck": {
+  "cell": 7.0,
+  "lift": -0.17
+ }
+}

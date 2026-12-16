@@ -105,39 +105,83 @@ namespace Ebbfall
 
     /// <summary>
     /// Ledger searchlights. Sweeps an arc (or the points of a Patrol order). Anything of ours in the beam is lit for everyone;
-    /// hold it there long enough and the alarm goes up.
+    /// hold it there long enough and the alarm goes up. The wedge on the ground is exactly what the lamp can see: wrecks and walls
+    /// cut a shadow out of it, and a wire of light runs from the lens to whatever it has caught, amber first, then red.
     /// </summary>
     public class SearchlightBrain : UnitBrain
     {
         /// <summary>Half angle of the beam in degrees.</summary>
         public float HalfAngle = 11; public float SweepArc = 65, SweepSpeed = 22;
-        float _aim, _base, _lostT, _pause; int _dir = 1; Light2D _light; SpriteRenderer _beam, _pool; Unit _caught; float _beamLen;
+        /// <summary>Length of the beam in units; starts at the unit's sight range. Changes are eased.</summary>
+        public float Reach;
+        /// <summary>No power: the lamp dies with a stutter, sees nothing and stands still. Set back to false to relight it.</summary>
+        public bool Dark;
+        /// <summary>Glued to a point instead of sweeping, e.g. the rig everybody is after.</summary>
+        public System.Func<Vector2?> Track;
+        /// <summary>Raised when this lamp is the one that gives the alarm.</summary>
+        public static event System.Action<SearchlightBrain, Unit> Caught;
+        float _aim, _base, _lostT, _pause, _power = 1, _click, _flare; int _dir = 1; Light2D _light; SpriteRenderer _beam, _lens; Unit _caught; float _beamLen;
+        const int Rays = 19, Rings = 4; Mesh _fan; MeshRenderer _fanR; LineRenderer _wire; readonly Vector3[] _v = new Vector3[Rays * Rings]; readonly Color[] _c = new Color[Rays * Rings]; readonly float[] _far = new float[Rays]; int _beat; float _open;
+        static readonly float[] RingAt = { 0.03f, 0.3f, 0.66f, 1 };
         protected override void OnAttach()
         {
-            _base = _aim = Unit.Heading; _dir = Seed < 0.5f ? 1 : -1; _beamLen = Unit.Def.SightRange; var go = new GameObject("beam"); go.transform.SetParent(transform, false); _light = go.AddComponent<Light2D>(); _light.lightType = Light2D.LightType.Point; _light.pointLightInnerAngle = HalfAngle * 1.5f; _light.pointLightOuterAngle = HalfAngle * 2.5f; _light.pointLightInnerRadius = _beamLen * 0.5f; _light.pointLightOuterRadius = _beamLen * 1.08f; _light.falloffIntensity = 0.35f; _light.shadowsEnabled = false;
-            _beam = Proc.Renderer("cone", transform, Cone, Proc.Additive, Layers.Overlay, -5);
+            _base = _aim = Unit.Heading; _dir = Seed < 0.5f ? 1 : -1; Reach = _beamLen = Unit.Def.SightRange; _open = _beamLen; _beat = Seed < 0.5f ? 0 : 1; var go = new GameObject("beam"); go.transform.SetParent(transform, false); _light = go.AddComponent<Light2D>(); _light.lightType = Light2D.LightType.Point; _light.pointLightInnerAngle = HalfAngle * 1.5f; _light.pointLightOuterAngle = HalfAngle * 2.5f; _light.falloffIntensity = 0.35f; _light.shadowsEnabled = false;
+            _beam = Proc.Renderer("cone", transform, Cone, Proc.Additive, Layers.Overlay, -5); _lens = Proc.Renderer("lens", transform, Proc.Glow, Proc.Additive, Layers.Overlay, -4);
+            _fan = new Mesh { name = "Beam" }; _fan.MarkDynamic(); var uv = new Vector2[_v.Length]; for (int i = 0; i < uv.Length; i++) uv[i] = new Vector2(0.5f, 0.5f); var t = new int[(Rays - 1) * (Rings - 1) * 6]; int n = 0; for (int r = 0; r < Rings - 1; r++) for (int i = 0; i < Rays - 1; i++) { int a = r * Rays + i; t[n++] = a; t[n++] = a + Rays; t[n++] = a + 1; t[n++] = a + 1; t[n++] = a + Rays; t[n++] = a + Rays + 1; }
+            _fan.vertices = _v; _fan.uv = uv; _fan.triangles = t; _fan.bounds = new Bounds(Vector3.zero, Vector3.one * 90); if (_fanMat == null) _fanMat = new Material(Proc.Additive) { mainTexture = Proc.Pixel.texture, name = "Beam" };
+            var f = new GameObject("fan"); f.transform.SetParent(transform, false); f.AddComponent<MeshFilter>().sharedMesh = _fan; _fanR = f.AddComponent<MeshRenderer>(); _fanR.sharedMaterial = _fanMat; _fanR.sortingLayerName = Layers.Decal; _fanR.sortingOrder = 950;
+            _wire = new GameObject("wire").AddComponent<LineRenderer>(); _wire.transform.SetParent(transform, false); _wire.sharedMaterial = _fanMat; _wire.positionCount = 2; _wire.useWorldSpace = true; _wire.sortingLayerName = Layers.Overlay; _wire.sortingOrder = -3; _wire.enabled = false;
         }
+        static Material _fanMat; void OnDestroy() { if (_fan != null) Destroy(_fan); }
         /// <summary>Wedge with its point at the left edge, drawn one unit long.</summary>
         static Sprite Cone => Proc.Make("cone", 256, 128, 256, (x, y) => { float t = x + 0.5f, w = t * 0.2126f + 0.008f, e = Mathf.Abs(y) / w; float a = Mathf.Clamp01((1 - e) * 5) * Mathf.Clamp01(t * 9) * Mathf.Pow(Mathf.Clamp01((1 - t) * 1.15f), 0.8f); return new Color(1, 1, 1, a * Mathf.Lerp(0.75f, 0.35f, e)); });
         public override void SetOrder(Order o) { base.SetOrder(o); if (o.Kind == OrderKind.Guard) { Home = Unit.Pos; } }
+        /// <summary>Will the beam pass over this point within so many seconds? `pad` is the size of the thing standing there.</summary>
+        public bool Lights(Vector2 p, float seconds, float pad, out float side)
+        {
+            side = 0; if (Dark) return false; Vector2 d = p - Unit.Pos; float m = d.magnitude; if (m > _beamLen + pad) return false; float off = Mathf.DeltaAngle(Unit.TurretHeading, Proj.Heading(d)), half = HalfAngle + Mathf.Atan2(pad, Mathf.Max(0.5f, m)) * Mathf.Rad2Deg, go = Target != null ? 0 : _dir * SweepSpeed * seconds; if (SweepArc < 180 && Target == null) go = Mathf.Clamp(Mathf.DeltaAngle(_base, _aim) + go, -SweepArc, SweepArc) - Mathf.DeltaAngle(_base, _aim);
+            if (off < Mathf.Min(0, go) - half || off > Mathf.Max(0, go) + half || !Perception.LineClear(Unit.Pos, p)) return false; side = Mathf.Abs(off) < half ? (off * _dir > half * 0.4f ? _dir : -_dir) : Mathf.Sign(off); return true;
+        }
+        /// <summary>Put the sweep somewhere, so several lamps keep a rhythm the player can learn. An arc of 180 or more goes round and round like a lighthouse.</summary>
+        public SearchlightBrain Sweep(float heading, float arc, float speed, float start = 0, int dir = 1) { _base = heading; SweepArc = arc; SweepSpeed = speed; _aim = heading + start * arc; Unit.TurretHeading = _aim; _dir = dir; return this; }
         public override void Tick(float dt)
         {
-            Unit.Control = default; _caught = null; float bd = 1e9f; var all = Unit.All; Vector2 me = Unit.Pos;
+            Unit.Control = default; _caught = null; _power = Mathf.MoveTowards(_power, Dark ? 0 : 1, dt * 1.6f); _beamLen = Mathf.MoveTowards(_beamLen, Reach, dt * 9); float bd = 1e9f; var all = Unit.All; Vector2 me = Unit.Pos;
+            if (Dark) { Target = null; Alerted = false; Suspicion = 0; Unit.Control.HasAim = true; Unit.Control.AimPoint = me + Proj.Dir(_aim) * 10; Show(me, dt); return; }
             for (int i = 0; i < all.Count; i++)
             {
-                var u = all[i]; if (!Unit.Hostile(Unit.Team, u.Team) || !u.IsTargetable || u.Hidden) continue; Vector2 d = u.Pos - me; float m = d.magnitude; if (m > _beamLen + u.Def.Radius) continue; float off = Mathf.Abs(Mathf.DeltaAngle(Unit.TurretHeading, Proj.Heading(d))), half = HalfAngle + Mathf.Atan2(u.Def.Radius * 0.5f, m) * Mathf.Rad2Deg; if (off > half || !Perception.LineClear(me, u.Pos)) continue;
+                var u = all[i]; if (!Unit.Hostile(Unit.Team, u.Team) || !u.IsTargetable || u.Hidden) continue; Vector2 d = u.Pos - me; float m = d.magnitude; if (m > _beamLen + u.Def.Radius * 0.4f) continue; float off = Mathf.Abs(Mathf.DeltaAngle(Unit.TurretHeading, Proj.Heading(d))), half = HalfAngle + Mathf.Atan2(u.Def.Radius * 0.4f, m) * Mathf.Rad2Deg; if (off > half || !Perception.LineClear(me, u.Pos)) continue;
                 u.LitUntil = Mathf.Max(u.LitUntil, Time.time + 0.4f); if (m < bd) { bd = m; _caught = u; }
             }
             float notice = Balance.Level == Difficulty.Calm ? 1.7f : Balance.Level == Difficulty.Squall ? 0.75f : 1.15f;
-            if (_caught != null) { Target = _caught; LastKnown = _caught.Pos; LastSeenAt = Time.time; _lostT = 0; if (!Alerted) { Suspicion += dt / notice * Mathf.Lerp(1.3f, 0.75f, bd / _beamLen); if (Suspicion >= 1) { Suspicion = 1; Alerted = true; Perception.RaiseAlarm(_caught.Pos); } } else { Perception.Report(_caught, Unit); } }
+            if (_caught != null) { Target = _caught; LastKnown = _caught.Pos; LastSeenAt = Time.time; _lostT = 0; if (!Alerted) { Suspicion += dt / notice * Mathf.Lerp(1.3f, 0.75f, bd / _beamLen); _click -= dt * (3 + 11 * Suspicion); if (_click <= 0) { _click = 1; AudioDirector.Play("ui_tick", _caught.Pos, 0.45f + 0.5f * Suspicion, 0.02f); } if (Suspicion >= 1) { Suspicion = 1; Alerted = true; _flare = 1; if (!Perception.AlarmOn) { Caught?.Invoke(this, _caught); Fx.Light(Unit.Pos, new Color(1, 0.35f, 0.2f), 9, 2.2f, 0.6f, 4); } Perception.RaiseAlarm(_caught.Pos); } } else { Perception.Report(_caught, Unit); } }
             else { _lostT += dt; if (_lostT > 1.2f) Target = null; if (!Alerted) Suspicion = Mathf.Max(0, Suspicion - dt * 0.35f); else if (_lostT > 9 && !Perception.AlarmOn) { Alerted = false; Suspicion = 0.3f; } }
             // Follow whatever was caught with a lag the player can outrun, otherwise keep sweeping.
-            float want, rate; if (_lostT < 2.4f && LastSeenAt > 0) { want = Proj.Heading(LastKnown - me); rate = Alerted ? 34 : 16; } else if (Order.Kind == OrderKind.Patrol && Order.Path != null && Order.Path.Length > 0) { want = Proj.Heading(Order.Path[_leg % Order.Path.Length] - me); rate = SweepSpeed; if (Mathf.Abs(Mathf.DeltaAngle(_aim, want)) < 2) { _pause += dt; if (_pause > 0.9f) { _pause = 0; _leg++; } } }
+            float want, rate; Vector2? pinned = Track?.Invoke(); if (pinned.HasValue) { want = Proj.Heading(pinned.Value - me); rate = 46; } else if (_lostT < 2.4f && LastSeenAt > 0) { want = Proj.Heading(LastKnown - me); rate = Alerted ? 34 : 16; } else if (Order.Kind == OrderKind.Patrol && Order.Path != null && Order.Path.Length > 0) { want = Proj.Heading(Order.Path[_leg % Order.Path.Length] - me); rate = SweepSpeed; if (Mathf.Abs(Mathf.DeltaAngle(_aim, want)) < 2) { _pause += dt; if (_pause > 0.9f) { _pause = 0; _leg++; } } }
+            else if (SweepArc >= 180 && !Perception.AlarmOn) { want = _aim + _dir * 60; rate = SweepSpeed; }
             else { want = _base + _dir * SweepArc; rate = SweepSpeed; if (Mathf.Abs(Mathf.DeltaAngle(_aim, want)) < 1.5f) { _pause += dt; if (_pause > 0.7f) { _pause = 0; _dir = -_dir; } } if (Perception.AlarmOn) want = Proj.Heading(Perception.AlarmPoint - me) + _dir * 25; }
-            _aim = Mathf.MoveTowardsAngle(_aim, want, rate * dt); Unit.Control.HasAim = true; Unit.Control.AimPoint = me + Proj.Dir(_aim) * 10; float h = Unit.TurretHeading;
-            Color c = Alerted ? new Color(1, 0.42f, 0.3f) : Color.Lerp(new Color(0.8f, 0.9f, 1), new Color(1, 0.8f, 0.4f), Suspicion); float dark = World.I != null ? Mathf.Clamp01(1.15f - World.I.Ambience.LightIntensity) : 0.5f, lift = Unit.Art != null && Unit.Art.TurretLamps != null ? (Unit.Art.Mount.z + Unit.Art.TurretLamps[0].z) * Proj.HeightToY : 1.6f * Proj.HeightToY;
-            _light.color = c; _light.intensity = 0.7f + 1.5f * dark; _light.transform.localPosition = new Vector3(0, 0.2f, 0); _light.transform.localRotation = Quaternion.Euler(0, 0, h - 90); Vector2 f = Proj.Dir(h); Vector2 foot = f * _beamLen, top = new Vector2(0, lift) + f * 0.4f, ray = foot - top; float bl = ray.magnitude; _beam.transform.localPosition = (top + foot) * 0.5f; _beam.transform.localRotation = Quaternion.Euler(0, 0, Proj.Heading(ray)); _beam.transform.localScale = new Vector3(bl, _beamLen * HalfAngle / 11f, 1); c.a = 0.07f + 0.13f * dark; _beam.color = c;
+            _aim = Mathf.MoveTowardsAngle(_aim, want, rate * dt); Unit.Control.HasAim = true; Unit.Control.AimPoint = me + Proj.Dir(_aim) * 10; Show(me, dt);
         }
-        void LateUpdate() { bool on = !Unit.Hidden; if (_light != null) { _light.enabled = on; _beam.enabled = on; } }
+        void Show(Vector2 me, float dt)
+        {
+            float p = _power <= 0 || _power >= 1 ? _power : _power * (Mathf.PerlinNoise(Time.time * 22, Seed * 9) > 0.42f ? 1 : 0.15f), h = Unit.TurretHeading; bool on = p > 0.01f && !Unit.Hidden, seen = Waves.Seen(me, _beamLen + 2); _flare = Mathf.MoveTowards(_flare, 0, dt * 0.8f);
+            _light.enabled = _beam.enabled = _lens.enabled = _fanR.enabled = on && seen; if (!on || !seen) { _wire.enabled = false; return; }
+            Color c = Alerted ? new Color(1, 0.36f, 0.24f) : Color.Lerp(new Color(0.8f, 0.9f, 1), new Color(1, 0.74f, 0.3f), Mathf.Clamp01(Suspicion * 2.2f)); float dark = World.I != null ? Mathf.Clamp01(1.15f - World.I.Ambience.LightIntensity) : 0.5f, lift = Unit.Art != null && Unit.Art.TurretLamps != null ? (Unit.Art.Mount.z + Unit.Art.TurretLamps[0].z) * Proj.HeightToY : 1.6f * Proj.HeightToY;
+            if ((_beat++ & 1) == 0) Fan(me, h, c.linear, (0.1f + 0.17f * dark) * p);
+            _light.color = c; _light.intensity = (0.7f + 1.5f * dark) * p; _light.pointLightInnerRadius = _open * 0.5f; _light.pointLightOuterRadius = _open * 1.08f; _light.transform.localPosition = new Vector3(0, 0.2f, 0); _light.transform.localRotation = Quaternion.Euler(0, 0, h - 90);
+            Vector2 f = Proj.Dir(h), foot = f * _open, top = new Vector2(0, lift) + f * 0.4f, ray = foot - top; _beam.transform.localPosition = (top + foot) * 0.5f; _beam.transform.localRotation = Quaternion.Euler(0, 0, Proj.Heading(ray)); _beam.transform.localScale = new Vector3(ray.magnitude, _open * HalfAngle / 11f, 1); var b = c; b.a = (0.03f + 0.07f * dark) * p; _beam.color = b;
+            float s = 1.5f + 1.4f * Suspicion + 3 * _flare; _lens.transform.localPosition = top; _lens.transform.localScale = new Vector3(s, s, 1); b.a = p * (0.6f + 0.4f * Suspicion); _lens.color = b;
+            bool wire = _caught != null && Suspicion > 0.02f || _flare > 0.25f && Target != null; _wire.enabled = wire; if (!wire) return; var t = _caught != null ? _caught : Target; if (t == null) { _wire.enabled = false; return; } var lin = c.linear; lin.a = Mathf.Clamp01(0.25f + Suspicion * 0.75f) * p; _wire.startColor = lin; _wire.endColor = lin; _wire.startWidth = 0.05f; _wire.endWidth = 0.06f + 0.14f * Suspicion; _wire.SetPosition(0, (Vector2)transform.position + top); _wire.SetPosition(1, Proj.Lift(t.Pos, 0.6f + t.Height));
+        }
+        /// <summary>The lit ground, ray by ray, stopping at whatever stands in the way.</summary>
+        void Fan(Vector2 me, float h, Color c, float a)
+        {
+            float sum = 0; var nav = World.I?.Nav; for (int i = 0; i < Rays; i++)
+            {
+                float k = i == 0 ? -1.06f : i == Rays - 1 ? 1.06f : Mathf.Lerp(-1, 1, (i - 1) / (Rays - 3f)); Vector2 d = Proj.Dir(h + k * HalfAngle); float far = _beamLen; if (nav != null && nav.Raycast(me, me + d * _beamLen, out var hit)) far = Mathf.Max(1.2f, (hit - me).magnitude + 0.4f); _far[i] = far; if (i >= 5 && i < Rays - 5) sum += far; bool rim = i == 0 || i == Rays - 1; float edge = i == 1 || i == Rays - 2 ? 1.7f : 1;
+                for (int r = 0; r < Rings; r++) { float at = far * RingAt[r], q = at / _beamLen; int v = r * Rays + i; _v[v] = new Vector3(d.x * at, d.y * at + 0.02f, 0); c.a = rim ? 0 : a * edge * Mathf.Lerp(1.25f, 0.7f, q) * (r == Rings - 1 && far >= _beamLen ? 0.55f : 1); _c[v] = c; }
+            }
+            _open = Mathf.Lerp(_open, sum / (Rays - 10), 0.35f); _fan.SetVertices(_v); _fan.SetColors(_c);
+        }
     }
 }

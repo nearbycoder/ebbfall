@@ -39,7 +39,7 @@ namespace Ebbfall.Dev
             Application.logMessageReceived += (m, s, t) => { if (t == LogType.Exception || t == LogType.Error || t == LogType.Assert) { _errors++; if (_firstError == null) _firstError = m + " | " + s; } };
             if (Arg("-res") != null) { var p = Arg("-res").Split('x'); _w = int.Parse(p[0]); _h = int.Parse(p[1]); }
             Time.captureFramerate = Arg("-fps") != null ? int.Parse(Arg("-fps")) : 60; QualitySettings.vSyncCount = 0;
-            _dir = Arg("-shotdir"); if (Arg("-shotevery") != null) _every = F(Arg("-shotevery")); if (Arg("-seconds") != null) _limit = F(Arg("-seconds"));
+            _dir = Arg("-shotdir"); if (Arg("-shotevery") != null) _every = F(Arg("-shotevery")); if (Arg("-seconds") != null) _limit = F(Arg("-seconds")); if (Arg("-shotfrom") != null) _next = F(Arg("-shotfrom"));
             if (_dir != null)
             {
                 Directory.CreateDirectory(_dir);

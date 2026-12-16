@@ -29,7 +29,7 @@ namespace Ebbfall
             {
                 new StoryPanel("gates", "Behind it, higher than the tallest ship in the Basin, was the sea."),
             },
-            Squad = new[] { "petrel", "kestrel", "lamprey" }, SquadSize = 3, Required = new[] { "petrel" }, Unlocks = System.Array.Empty<string>(), DeckGunCharges = 0, ParTime = 540,
+            Squad = new[] { "petrel", "kestrel", "lamprey" }, SquadSize = 3, Required = new[] { "petrel" }, Unlocks = System.Array.Empty<string>(), DeckGunCharges = 0, ParTime = 330,
             Ambience = new Ambience { GlobalLight = new Color(1f, 0.86f, 0.66f), LightIntensity = 1.02f, Tint = new Color(1f, 0.97f, 0.90f), Saturation = 0, Dust = 0.06f, Wind = new Vector2(2.2f, 1.2f), MusicId = "thermals", AmbientLoop = "amb_wind" },
             Create = () => new M07Thermals()
         };

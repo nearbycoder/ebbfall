@@ -1,0 +1,16 @@
+{
+ "id": "bones_fallen",
+ "ppu": 64,
+ "w": 8.875,
+ "h": 3.125,
+ "lift": 0.008,
+ "solid": {
+  "box": [
+   7.2,
+   1.3
+  ]
+ },
+ "hp": 0,
+ "states": [],
+ "flat": false
+}

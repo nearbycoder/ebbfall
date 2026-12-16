@@ -5,16 +5,16 @@ using UnityEngine.UIElements;
 namespace Ebbfall
 {
     /// <summary>
-    /// The briefing's plan of the ground: the mission's own map, redrawn as a hand-coloured survey sheet with contour lines,
-    /// cliff shading and depth-tinted water. Built straight from MapData, so it is always true to the mission.
+    /// The plan of the ground for a briefing, chalked on the ship's side: contour lines, hatched cliffs, roads in yellow chalk and water in blue. Drawn
+    /// straight from MapData, so it is always true to the mission. The picture is chalk on nothing, without a border, and thins out at its edges.
     /// </summary>
     public class MapPlan
     {
         public readonly Texture2D Texture; public readonly MapData Map;
-        static readonly Color[] Land = { Palette.Hex(0xE6D8BC), Palette.Hex(0xF4EEE1), Palette.Hex(0xD8C5A2), Palette.Hex(0xFBF6EA), Palette.Hex(0xBBA88A), Palette.Hex(0xD6A98A) };
+        static readonly Color White = new Color(0.97f, 0.96f, 0.90f), Road = new Color(1, 0.83f, 0.46f), Sea = new Color(0.62f, 0.90f, 0.88f);
 
         /// <summary>Runs the mission's map recipe without creating a world. Returns null if the recipe needs a live mission.</summary>
-        public static MapPlan For(MissionDef def, int size = 640)
+        public static MapPlan For(MissionDef def, int size = 480)
         {
             if (def?.Create == null) return null;
             try { var b = new MapBuilder(); def.Create().BuildMap(b); return new MapPlan(b.Map, size); }
@@ -23,22 +23,19 @@ namespace Ebbfall
 
         public MapPlan(MapData map, int size)
         {
-            Map = map; float k = (float)size / Mathf.Max(map.W, map.H); int w = Mathf.RoundToInt(map.W * k), h = Mathf.RoundToInt(map.H * k); var hs = new float[(w + 1) * (h + 1)]; var px = new Color32[w * h];
+            Map = map; float k = (float)size / Mathf.Max(map.W, map.H), lvl = map.WaterLevel; int w = Mathf.RoundToInt(map.W * k), h = Mathf.RoundToInt(map.H * k); var hs = new float[(w + 1) * (h + 1)]; var px = new Color32[w * h];
             for (int y = 0, i = 0; y <= h; y++) for (int x = 0; x <= w; x++, i++) hs[i] = Smooth(map, x / k, y / k);
-            float lvl = map.WaterLevel; Color ink = Palette.Ink; var share = new float[8];
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
             {
-                int i = y * (w + 1) + x; float a = hs[i], gx = (hs[i + 1] - a) * k, gy = (hs[i + w + 1] - a) * k, g = Mathf.Sqrt(gx * gx + gy * gy) + 1e-5f, pix = g / k, mx = (x + 0.5f) / k, my = (y + 0.5f) / k; int s = Ground(map, mx, my, share, out float lead); Color c = Land[s];
-                if ((s == (int)Surface.Road || s == (int)Surface.Deck || share[(int)Surface.Road] > 0.2f) && lead < 0.16f) c = Color.Lerp(c, ink, 0.5f * (1 - lead / 0.16f));
-                float lit = Mathf.Clamp((gx - gy) * 0.2f, -0.26f, 0.14f); c = new Color(c.r * (1 + lit), c.g * (1 + lit), c.b * (1 + lit));
-                // Cliffs are hatched, denser where they are steeper.
-                float steep = Mathf.Clamp01((g - MapData.CliffSlope * 0.7f) / (MapData.CliffSlope * 0.5f)); if (steep > 0) c = Color.Lerp(c, ink, steep * (((x + y) % 6) < 3 ? 0.62f : 0.3f));
-                float d = lvl - a;
-                if (d > 0) { Color sea = d < 0.45f ? Palette.Hex(0xA9D9CF) : d < 1.1f ? Palette.Hex(0x6FBDB4) : d < 2f ? Palette.Hex(0x3B9D99) : Palette.Hex(0x1E7F80); c = Color.Lerp(c, sea, 0.92f); }
-                float major = Line(a, 2f, pix), minor = Line(a, 0.5f, pix); c = Color.Lerp(c, d > 0 ? Palette.Tide : Palette.Hex(0x6B4A34), Mathf.Max(minor * 0.3f, major * 0.62f));
-                float shore = Mathf.Clamp01(1.6f - Mathf.Abs(d) / pix); if (lvl > -5) c = Color.Lerp(c, ink, shore * 0.85f);
-                int cell = Mathf.Min((int)my, map.H - 1) * map.W + Mathf.Min((int)mx, map.W - 1); if (map.Blocked[cell] > 0) { float ox = mx - (int)mx - 0.5f, oy = my - (int)my - 0.5f; if (ox * ox + oy * oy < 0.2f) c = Color.Lerp(c, ink, 0.6f); }
-                c.a = 1; px[y * w + x] = c;
+                int i = y * (w + 1) + x; float a = hs[i], gx = (hs[i + 1] - a) * k, gy = (hs[i + w + 1] - a) * k, g = Mathf.Sqrt(gx * gx + gy * gy) + 1e-5f, pix = g / k, mx = (x + 0.5f) / k, my = (y + 0.5f) / k, d = lvl - a, ink = 0; Color c = White; bool wet = lvl > -5 && d > 0;
+                float steep = Mathf.Clamp01((g - MapData.CliffSlope * 0.7f) / (MapData.CliffSlope * 0.5f)); ink = Mathf.Max(Line(a, 2f, pix) * 0.80f, Line(a, 1f, pix) * 0.30f) * (wet ? 0.35f : 1);
+                // Cliffs are hatched.
+                if (steep > 0) { ink = Mathf.Max(ink * (1 - steep * 0.6f), steep * (Mathf.Repeat(x * 0.8f + y * 0.6f, 8) < 2.2f ? 0.85f : 0.10f)); }
+                float road = RoadAt(map, mx, my); if (road > 0.06f) { float edge = Mathf.Clamp01(1 - Mathf.Abs(road - 0.5f) * 5.2f); float r = Mathf.Max(edge * 0.95f, road > 0.5f ? 0.20f : 0); if (r > ink) { ink = r; c = Road; } }
+                if (wet) { float row = Mathf.Repeat(y + Mathf.Sin(x * 0.11f + y * 0.05f) * 2.4f, 9), dash = Mathf.Sin(x * 0.09f + Mathf.Floor(y / 9f) * 2.1f); float s = row < 1.9f && dash > -0.25f ? 0.62f : 0.07f; if (s > ink) { ink = s; c = Sea; } } if (lvl > -5) { float shore = Mathf.Clamp01(1.9f - Mathf.Abs(d) / pix); if (shore * 0.95f > ink) { ink = shore * 0.95f; c = Sea; } }
+                int cell = Mathf.Min((int)my, map.H - 1) * map.W + Mathf.Min((int)mx, map.W - 1); if (map.Blocked[cell] > 0) { float ox = mx - (int)mx - 0.5f, oy = my - (int)my - 0.5f; if (ox * ox + oy * oy < 0.08f) ink = Mathf.Max(ink, 0.55f); }
+                // Chalk skips on rough plate, and the hand lifts towards the edge of the plan.
+                float tooth = Mathf.PerlinNoise(x * 0.83f, y * 0.83f) * 0.6f + Mathf.PerlinNoise(x * 0.21f + 40, y * 0.21f) * 0.6f, u = Mathf.Min(x, w - 1 - x) / (w * 0.10f), v = Mathf.Min(y, h - 1 - y) / (h * 0.10f), rim = Mathf.Clamp01(Mathf.Min(u, v) * 1.25f - 0.22f + (tooth - 0.5f) * 0.7f); c.a = Mathf.Clamp01(ink * Mathf.Clamp01(tooth * 1.5f + 0.12f)) * rim; px[y * w + x] = c;
             }
             Texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "MapPlan", wrapMode = TextureWrapMode.Clamp }; Texture.SetPixels32(px); Texture.Apply(false, true);
         }
@@ -48,58 +45,26 @@ namespace Ebbfall
         {
             int cx = Mathf.RoundToInt(x), cy = Mathf.RoundToInt(y); float v = 0; for (int j = -1; j <= 1; j++) { float wy = Bell(y - cy - j); for (int i = -1; i <= 1; i++) v += m.VertexHeight(cx + i, cy + j) * wy * Bell(x - cx - i); } return v;
         }
-        /// <summary>The surface that covers most of the paper around a point, and how clearly it wins.</summary>
-        static int Ground(MapData m, float x, float y, float[] share, out float lead)
+        /// <summary>How much of the ground around a point is road or deck, 0..1.</summary>
+        static float RoadAt(MapData m, float x, float y)
         {
-            for (int i = 0; i < share.Length; i++) share[i] = 0; int cx = (int)x, cy = (int)y; float fx = x - cx - 0.5f, fy = y - cy - 0.5f;
-            for (int j = -1; j <= 1; j++) { float wy = Bell(fy - j); int yy = Mathf.Clamp(cy + j, 0, m.H - 1); for (int i = -1; i <= 1; i++) share[m.Surface[yy * m.W + Mathf.Clamp(cx + i, 0, m.W - 1)]] += wy * Bell(fx - i); }
-            int best = 0; float second = 0; for (int i = 1; i < Land.Length; i++) if (share[i] > share[best]) best = i; for (int i = 0; i < Land.Length; i++) if (i != best && share[i] > second) second = share[i]; lead = share[best] - second; return best;
+            int cx = (int)x, cy = (int)y; float fx = x - cx - 0.5f, fy = y - cy - 0.5f, v = 0; for (int j = -1; j <= 1; j++) { float wy = Bell(fy - j); int yy = Mathf.Clamp(cy + j, 0, m.H - 1); for (int i = -1; i <= 1; i++) { int s = m.Surface[yy * m.W + Mathf.Clamp(cx + i, 0, m.W - 1)]; if (s == (int)Surface.Road || s == (int)Surface.Deck) v += wy * Bell(fx - i); } } return v;
         }
-        static float Line(float h, float step, float perPixel) { float q = h / step; return Mathf.Clamp01(1.1f - Mathf.Abs(q - Mathf.Round(q)) * step / perPixel); }
-        public void Dispose() => UnityEngine.Object.Destroy(Texture);
+        static float Line(float h, float step, float pix) { float f = Mathf.Abs(Mathf.Repeat(h + step * 0.5f, step) - step * 0.5f); return Mathf.Clamp01(1.35f - f / pix); }
+        public void Dispose() { if (Texture != null) UnityEngine.Object.Destroy(Texture); }
     }
 
-    /// <summary>Shows a plan inside a chart frame with ladder borders, grid letters and a start flag.</summary>
-    public class UiPlan : VisualElement
+    /// <summary>The chalked plan on a page, drawn from the left like a hand would, with a cross where the crew starts.</summary>
+    public class ChalkPlan : SeaThing
     {
-        readonly VisualElement _img, _over; MapPlan _plan; Vector2? _start;
-        public UiPlan() { Ui.With(this, "plan"); _img = Ui.El("plan-img"); Add(_img); _over = Ui.Layer(); _over.generateVisualContent += Draw; _img.Add(_over); RegisterCallback<GeometryChangedEvent>(_ => Fit()); }
-        public void Set(MapPlan p, Vector2? start) { _plan = p; _start = start; if (p != null) _img.style.backgroundImage = new StyleBackground(p.Texture); Fit(); _over.Clear(); Grid(); }
-        void Fit()
+        readonly MapPlan _p; readonly float _s; readonly Vector2? _start; readonly SeaText _t = new SeaText(); readonly SeaPen.Brush _b = new SeaPen.Brush { Colour = SeaPaint.Amber }; float _on, _wait;
+        public ChalkPlan(MapPlan plan, float size, float wait) { _p = plan; _s = size; _wait = wait; _start = plan.Map.Points.TryGetValue("start", out var s) ? s : (Vector2?)null; Fix(size, size); style.rotate = new Rotate(-1.2f); _t.Set("Start", 40, SeaFace.Stencil); }
+        protected override void Shown() => _t.Set("Start", 40, SeaFace.Stencil);
+        protected override bool Step(float dt) { if (_on >= 1) return false; if ((_wait -= dt) > 0) return false; _on = Mathf.Min(1, _on + dt / 0.9f); return true; }
+        protected override void Paint(SeaPen pen)
         {
-            float w = contentRect.width, h = contentRect.height; if (_plan == null || !(w > 10) || !(h > 10)) return; float a = (float)_plan.Map.W / _plan.Map.H, iw = Mathf.Min(w, h * a), ih = iw / a;
-            if (Mathf.Abs(_img.resolvedStyle.width - iw) < 0.5f && Mathf.Abs(_img.resolvedStyle.height - ih) < 0.5f) return; _img.style.width = iw; _img.style.height = ih; _over.MarkDirtyRepaint();
-        }
-        void Grid()
-        {
-            if (_plan == null) return; const int n = 4;
-            for (int i = 0; i < n; i++) { var a = Ui.Text(((char)('A' + i)).ToString(), "grid-mark"); a.style.left = Length.Percent((i + 0.5f) * 100f / n); a.style.top = -26; _over.Add(a); var b = Ui.Text((i + 1).ToString(), "grid-mark"); b.style.top = Length.Percent((i + 0.5f) * 100f / n); b.style.left = -22; _over.Add(b); }
-            if (_start.HasValue) { var f = Ui.El("plan-start", Ui.El("plan-pole"), Ui.El("plan-pennant", Ui.Text("Start", "plan-start-text"))); f.style.left = Length.Percent(_start.Value.x / _plan.Map.W * 100); f.style.bottom = Length.Percent(_start.Value.y / _plan.Map.H * 100); _over.Add(f); }
-        }
-        void Draw(MeshGenerationContext m)
-        {
-            var p = m.painter2D; float w = _over.contentRect.width, h = _over.contentRect.height; if (!(w > 10)) return; const int n = 4; p.strokeColor = Ui.Alpha(Palette.Ink, 0.22f); p.lineWidth = 1.5f; p.BeginPath();
-            for (int i = 1; i < n; i++) { p.MoveTo(new Vector2(w * i / n, 0)); p.LineTo(new Vector2(w * i / n, h)); p.MoveTo(new Vector2(0, h * i / n)); p.LineTo(new Vector2(w, h * i / n)); } p.Stroke();
-            UiChartFrame.Ladder(p, new Rect(0, 0, w, h), 16, 7);
-            if (_start.HasValue) { var c = new Vector2(_start.Value.x / _plan.Map.W * w, h - _start.Value.y / _plan.Map.H * h); p.fillColor = Palette.Rust; p.BeginPath(); p.Arc(c, 7, 0, 360); p.ClosePath(); p.Fill(); p.strokeColor = Palette.Salt; p.lineWidth = 2.5f; p.Stroke(); }
-        }
-    }
-
-    /// <summary>Alternating black and white border of a nautical chart.</summary>
-    public static class UiChartFrame
-    {
-        public static void Ladder(Painter2D p, Rect r, int cells, float t)
-        {
-            Box(p, new Rect(r.x - t, r.y - t, r.width + 2 * t, r.height + 2 * t), Palette.Salt, true); int cy = Mathf.Max(4, Mathf.RoundToInt(cells * r.height / r.width));
-            for (int i = 0; i < cells; i += 2) { Box(p, new Rect(r.x + r.width * i / cells, r.y - t, r.width / cells, t), Palette.Ink, true); Box(p, new Rect(r.x + r.width * i / cells, r.yMax, r.width / cells, t), Palette.Ink, true); }
-            for (int i = 0; i < cy; i += 2) { Box(p, new Rect(r.x - t, r.y + r.height * i / cy, t, r.height / cy), Palette.Ink, true); Box(p, new Rect(r.xMax, r.y + r.height * i / cy, t, r.height / cy), Palette.Ink, true); }
-            p.strokeColor = Palette.Ink; p.lineWidth = 2; Box(p, r, Palette.Ink, false); Box(p, new Rect(r.x - t, r.y - t, r.width + 2 * t, r.height + 2 * t), Palette.Ink, false);
-        }
-        /// <summary>Frame pieces must not cover the picture, so the filled backing is drawn as four strips.</summary>
-        static void Box(Painter2D p, Rect r, Color c, bool fill)
-        {
-            if (fill && r.width > 40 && r.height > 40) { const float t = 7; Box(p, new Rect(r.x, r.y, r.width, t), c, true); Box(p, new Rect(r.x, r.yMax - t, r.width, t), c, true); Box(p, new Rect(r.x, r.y, t, r.height), c, true); Box(p, new Rect(r.xMax - t, r.y, t, r.height), c, true); return; }
-            p.fillColor = c; p.BeginPath(); p.MoveTo(r.min); p.LineTo(new Vector2(r.xMax, r.yMin)); p.LineTo(r.max); p.LineTo(new Vector2(r.xMin, r.yMax)); p.ClosePath(); if (fill) p.Fill(); else p.Stroke();
+            if (_on <= 0) return; float max = Mathf.Max(_p.Map.W, _p.Map.H), w = _s * _p.Map.W / max, h = _s * _p.Map.H / max, x = (_s - w) * 0.5f, y = (_s - h) * 0.5f; pen.Expose = 0.25f; pen.Image(_p.Texture, new Rect(0, 0, _on, 1), x, y, w * _on, h, 0, 0, 0); pen.Reset();
+            if (!_start.HasValue || _on < 1) return; float sx = x + _start.Value.x / _p.Map.W * w, sy = y + h - _start.Value.y / _p.Map.H * h; pen.Pool(sx, sy, 60, 60, new Color(0.02f, 0.02f, 0.02f), 0.55f); pen.Stroke(sx - 17, sy - 17, 48, 8, SeaPaint.Amber, 1, Mathf.PI * 0.25f); pen.Stroke(sx - 17, sy + 17, 48, 8, SeaPaint.Amber, 1, -Mathf.PI * 0.25f); pen.Text(_t, Mathf.Clamp(sx - _t.Width * 0.5f, 0, _s - _t.Width), sy > _s * 0.78f ? sy - 66 : sy + 22, _b);
         }
     }
 }

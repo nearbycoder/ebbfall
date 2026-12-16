@@ -32,8 +32,9 @@ Shader "Ebbfall/UnitSprite"
             #pragma multi_compile_instancing
 
             struct Attributes { COMMON_2D_INPUTS half4 color : COLOR; };
-            struct Varyings { COMMON_2D_LIT_OUTPUTS half4 color : COLOR; float2 world : TEXCOORD4; };
+            struct Varyings { COMMON_2D_LIT_OUTPUTS half4 color : COLOR; float3 world : TEXCOORD4; };
             #include "Packages/com.unity.render-pipelines.universal/Shaders/2D/Include/Lit2DCommon.hlsl"
+            #include "EbbFill.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color, _FlashColor, _TintColor, _WaterColor, _RimColor; float4 _Fx, _MainTex_TexelSize;
@@ -44,23 +45,26 @@ Shader "Ebbfall/UnitSprite"
                 SetUpSpriteInstanceProperties();
                 input.positionOS = UnityFlipSprite(input.positionOS, unity_SpriteProps.xy);
                 Varyings o = CommonLitVertex(input);
-                o.color = input.color * _Color * unity_SpriteColor; o.world = TransformObjectToWorld(input.positionOS).xy; return o;
+                o.color = input.color * _Color * unity_SpriteColor; o.world = float3(TransformObjectToWorld(input.positionOS).xy, UNITY_MATRIX_M._m03); return o;
             }
             half4 Frag(Varyings i) : SV_Target
             {
-                // Edge light in the team colour, strongest on the sunlit side. Goes in before lighting, so it dims at night like everything else.
+                // A breath of team colour on the sunlit rim, enough to lift a machine off the ground without drawing a line round it. Goes in before lighting, so it dims at night like everything else.
                 half4 main = i.color * SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv); float2 px = _MainTex_TexelSize.xy * 1.5;
-                half4 near = half4(SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv + float2(-px.x, px.y)).a, SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv + px).a, SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv - px).a, SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv + float2(px.x, -px.y)).a);
-                half edge = saturate(1 - near.x) + 0.3 * saturate(1 - min(near.y, min(near.z, near.w))); edge *= saturate(main.a * 4 - 3); // not on smoke stains and other soft edges
+                half near = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv + float2(-px.x, px.y)).a;
+                main.rgb = EbbFill(main.rgb, 0.75);
+                half edge = saturate(1 - near) * 0.55; edge *= saturate(main.a * 4 - 3); // not on smoke stains and other soft edges
                 main.rgb += _RimColor.rgb * (edge * _RimColor.a * (1 - 0.5 * main.rgb));
                 SurfaceData2D surface; InputData2D data; InitializeSurfaceData(main.rgb, main.a, half4(1, 1, 1, 1), half3(0, 0, 1), surface); InitializeInputData(i.uv, i.lightingUV, data); half4 c = CombinedShapeLightShared(surface, data);
                 // Tints recolour the machine but keep its light and shade, so it never turns into a flat cut-out.
                 c.rgb = lerp(c.rgb, _TintColor.rgb * (dot(c.rgb, half3(0.3, 0.59, 0.11)) * 1.55 + 0.08), _TintColor.a);
                 c.rgb = lerp(c.rgb, _FlashColor.rgb * 1.5, saturate(_Fx.x));
-                // Below the waterline the hull fades into the water colour; a thin bright line marks the surface.
-                float d = _Fx.y - i.world.y + sin(i.world.x * 9 + _Time.y * 3) * 0.035; half under = saturate(d * 7) * _Fx.z;
-                c.rgb = lerp(c.rgb, _WaterColor.rgb, under * 0.72); c.a *= 1 - saturate(d * 2.4) * _Fx.z;
-                c.rgb += saturate(1 - abs(d) * 16) * _Fx.z * 0.45;
+                // The sea meets the hull along the curve of its near side (half width in _Fx.w) and laps at it unevenly; what lies below sinks into the water colour.
+                float x = i.world.x, t = _Time.y, off = saturate(abs(x - i.world.z) / max(_Fx.w * 1.3, 0.2)); float lap = sin(x * 2.3 + t * 1.1) * 0.034 + sin(x * 5.3 - t * 1.7) * 0.022 + sin(x * 12.1 + t * 2.6) * 0.010;
+                float d = _Fx.y + _Fx.w * 0.62 * (1 - sqrt(1 - off * off)) - i.world.y + lap; half under = saturate(d * 5) * _Fx.z;
+                half3 wet = lerp(c.rgb, _WaterColor.rgb, 0.72); half lum = dot(c.rgb, half3(0.3, 0.59, 0.11)); c.rgb = lerp(c.rgb, wet, under); c.a *= 1 - saturate(d * 2.0) * _Fx.z;
+                c.rgb *= 1 - 0.30 * saturate(1 + d * 3.5) * (1 - under) * _Fx.z;       // the wet band above
+                half lace = saturate(0.35 + 0.8 * sin(x * 3.1 + t * 0.7) * sin(x * 7.7 - t * 1.3 + 1)); c.rgb = lerp(c.rgb, half3(0.62, 0.68, 0.67) * (0.35 + 1.6 * lum), smoothstep(0.075, 0.0, abs(d - 0.03)) * lace * 0.55 * _Fx.z);
                 return c;
             }
             ENDHLSL

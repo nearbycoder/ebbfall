@@ -1,0 +1,11 @@
+{
+ "id": "decal_tracks",
+ "ppu": 64,
+ "w": 6,
+ "h": 2.5,
+ "lift": 0.0,
+ "solid": null,
+ "hp": 0,
+ "states": [],
+ "flat": true
+}

@@ -27,8 +27,8 @@ namespace Ebbfall
                 new DialogueLine("nan", "Frightened people with numbers. They're usually right."),
             },
             Outro = new List<StoryPanel>(),
-            Squad = new[] { "kestrel", "bulwark", "lamprey", "anvil" }, SquadSize = 4, Required = new[] { "anvil" }, Unlocks = new[] { "sandpiper" }, DeckGunCharges = 2, ParTime = 600,
-            Ambience = new Ambience { GlobalLight = new Color(0.96f, 0.70f, 0.50f), LightIntensity = 0.80f, Tint = new Color(1f, 0.92f, 0.84f), Saturation = -2, Dust = 0.08f, Fog = 0.10f, HeadlightIntensity = 0.7f, Wind = new Vector2(1.0f, 0.3f), MusicId = "pilings", AmbientLoop = "amb_town" },
+            Squad = new[] { "kestrel", "bulwark", "lamprey", "anvil" }, SquadSize = 4, Required = new[] { "anvil" }, Unlocks = new[] { "sandpiper" }, DeckGunCharges = 2, ParTime = 430,
+            Ambience = new Ambience { GlobalLight = new Color(1f, 0.85f, 0.68f), LightIntensity = 1.0f, Tint = new Color(1f, 0.94f, 0.87f), Saturation = 2, Dust = 0.08f, Fog = 0.10f, HeadlightIntensity = 0, Wind = new Vector2(1.0f, 0.3f), MusicId = "pilings", AmbientLoop = "amb_town" },
             Create = () => new M04Pilings()
         };
     }

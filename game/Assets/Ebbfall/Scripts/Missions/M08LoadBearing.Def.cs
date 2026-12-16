@@ -30,8 +30,8 @@ namespace Ebbfall
             {
                 new StoryPanel("lyle_office", "She did not sound like a liar. She sounded like someone who had run out of columns."),
             },
-            Squad = new[] { "bulwark", "sandpiper", "anvil", "petrel" }, SquadSize = 4, Required = System.Array.Empty<string>(), Unlocks = System.Array.Empty<string>(), DeckGunCharges = 2, ParTime = 660,
-            Ambience = new Ambience { GlobalLight = new Color(0.80f, 0.84f, 0.88f), LightIntensity = 0.92f, Tint = new Color(0.97f, 0.99f, 1f), Saturation = -14, Dust = 0.06f, Fog = 0.10f, Wind = new Vector2(1.2f, -0.5f), MusicId = "causeway", AmbientLoop = "amb_machinery" },
+            Squad = new[] { "bulwark", "sandpiper", "anvil", "petrel" }, SquadSize = 4, Required = System.Array.Empty<string>(), Unlocks = System.Array.Empty<string>(), DeckGunCharges = 2, ParTime = 410,
+            Ambience = new Ambience { GlobalLight = new Color(0.76f, 0.84f, 0.94f), LightIntensity = 0.74f, HeadlightIntensity = 0.3f, Contrast = 13, Tint = new Color(0.97f, 0.99f, 1f), Saturation = -6, Dust = 0.04f, Fog = 0.10f, Wind = new Vector2(1.2f, -0.5f), MusicId = "causeway", AmbientLoop = "amb_machinery" },
             Create = () => new M08LoadBearing()
         };
     }

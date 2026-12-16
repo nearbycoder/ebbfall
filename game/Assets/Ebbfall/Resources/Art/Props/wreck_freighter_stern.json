@@ -1,0 +1,16 @@
+{
+ "id": "wreck_freighter_stern",
+ "ppu": 64,
+ "w": 22.375,
+ "h": 15.75,
+ "lift": -0.134,
+ "solid": {
+  "box": [
+   13.2,
+   6.8
+  ]
+ },
+ "hp": 0,
+ "states": [],
+ "flat": false
+}

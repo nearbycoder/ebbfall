@@ -8,7 +8,12 @@ namespace Ebbfall
     /// <summary>Everything known about one kind of prop: its json, pictures and footprint. Shared by all copies on the map.</summary>
     class PropArt
     {
-        public class Look { public Mesh Mesh; public Material Body, Shadow; public bool HasShadow; }
+        public class Look
+        {
+            public Mesh Mesh; public Material Body, Shadow; public bool HasShadow; Material _afloat; internal List<Object> Owner;
+            /// <summary>The same picture riding on the water with a hand's breadth of it under.</summary>
+            public Material Afloat() { if (_afloat != null) return _afloat; _afloat = new Material(Body); _afloat.SetFloat("_Float", 0.2f); Owner?.Add(_afloat); return _afloat; }
+        }
         public string Id; public float W = 2, H = 2, Lift, Hp, Height = 1; public bool Flat, Platform, Explodes, Missing; public int Variants = 1;
         public List<string> States = new List<string>(); public Rect[] Solid = new Rect[0]; public float Round;      // Round > 0: a single circle of that radius
         public readonly Dictionary<string, Rect[]> StateSolid = new Dictionary<string, Rect[]>();
@@ -46,7 +51,7 @@ namespace Ebbfall
         {
             if (_looks.TryGetValue(suffix, out var l)) return l; var tex = Missing ? Box() : Resources.Load<Texture2D>("Art/Props/" + Id + suffix);
             if (tex == null) { if (suffix != "") return _looks[suffix] = Picture(""); tex = Box(); }
-            l = new Look(); var shader = Shader.Find("Ebbfall/PropSprite"); l.Body = new Material(shader) { mainTexture = tex, name = Id + suffix }; l.Body.SetFloat("_Mode", Flat ? 2 : 0); if (Id.StartsWith("rock")) l.Body.SetFloat("_Sand", 1); if ((PropLamp.For(Id) != null || Id.StartsWith("auth_")) && suffix != "_off" && suffix != "_ruin") { l.Body.SetFloat("_Lamp", 1); l.Body.SetVector("_LampAt", PropLamp.Head(Id)); } if (suffix == "_float") l.Body.SetFloat("_Float", 1); _owned.Add(l.Body);
+            l = new Look { Owner = _owned }; var shader = Shader.Find("Ebbfall/PropSprite"); l.Body = new Material(shader) { mainTexture = tex, name = Id + suffix }; l.Body.SetFloat("_Mode", Flat ? 2 : 0); if (Id.StartsWith("rock") || Id == "wreck_crane") l.Body.SetFloat("_Sand", Id == "wreck_crane" ? 2 : 1); if ((PropLamp.For(Id) != null || Id.StartsWith("auth_")) && suffix != "_off" && suffix != "_ruin") { l.Body.SetFloat("_Lamp", 1); l.Body.SetVector("_LampAt", PropLamp.Head(Id)); } if (suffix == "_float") l.Body.SetFloat("_Float", 1); _owned.Add(l.Body);
             var sh = Missing || Flat ? null : Resources.Load<Texture2D>("Art/Props/" + Id + suffix + "_shadow"); if (sh != null) { l.Shadow = new Material(shader) { mainTexture = sh, name = Id + suffix + " shadow" }; l.Shadow.SetFloat("_Mode", 1); if (suffix == "_float") l.Shadow.SetFloat("_Float", 1); l.HasShadow = true; _owned.Add(l.Shadow); }
             l.Mesh = Quad(); return _looks[suffix] = l;
         }

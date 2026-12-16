@@ -93,7 +93,9 @@ namespace Ebbfall
             for (int i = 0; i < count; i++)
             {
                 int c = i % cols, r = i / cols;
-                s.Frames[i] = Sprite.Create(t, new Rect(c * px, t.height - (r + 1) * py, px, py), new Vector2(0.5f, 0.5f - lift / cell), px / cell, 0, SpriteMeshType.FullRect);
+                // The importer rounds odd sheet sizes to multiples of four, so the last column can overrun by a hair, and Sprite.Create refuses that.
+                float x = c * px, y = Mathf.Max(0, t.height - (r + 1) * py);
+                s.Frames[i] = Sprite.Create(t, new Rect(x, y, Mathf.Min(px, t.width - x), Mathf.Min(py, t.height - y)), new Vector2(0.5f, 0.5f - lift / cell), px / cell, 0, SpriteMeshType.FullRect);
             }
             return s;
         }

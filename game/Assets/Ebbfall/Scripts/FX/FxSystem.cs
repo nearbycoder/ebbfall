@@ -34,7 +34,7 @@ namespace Ebbfall
         {
             public float X, Y, Z, Vx, Vy, Vz;       // ground position plus height
             public float Age, Life, S0, S1, Aspect, Rot, Spin, Drag, Grav, Wind, Stretch;
-            public float Alpha, In, Out, Gain, Add, Lit, F0, F1, Slow;     // Slow > 0 lingers on the early frames
+            public float Alpha, In, Out, Gain, Add, Lit, F0, F1, Slow, Hot;     // Slow > 0 lingers on the early frames, Hot is extra glow that dies quickly
             public short Region; public byte Flags; public Color32 Tint;
         }
         const byte Bounce = 1, Linear = 2;
@@ -75,9 +75,9 @@ namespace Ebbfall
             {
                 var l = new GameObject("Pop").AddComponent<Light2D>(); l.transform.SetParent(transform, false); l.lightType = Light2D.LightType.Point; l.pointLightInnerAngle = l.pointLightOuterAngle = 360; l.pointLightInnerRadius = 0; l.falloffIntensity = 0.72f; l.shadowsEnabled = false; l.enabled = false; _lights[i].L = l;
             }
-            BuildRecipes(); GameEvents.UnitDestroyed += OnUnitDestroyed;
+            BuildRecipes(); GameEvents.UnitDestroyed += OnUnitDestroyed; GameEvents.UnitDamaged += OnUnitDamaged;
         }
-        void OnDestroy() { GameEvents.UnitDestroyed -= OnUnitDestroyed; Font.textureRebuilt -= OnFontRebuilt; if (_i == this) _i = null; Destroy(_low); Destroy(_air); Destroy(_marks); Destroy(_mat); Destroy(_decalMat); if (_textMat != null) Destroy(_textMat); }
+        void OnDestroy() { GameEvents.UnitDestroyed -= OnUnitDestroyed; GameEvents.UnitDamaged -= OnUnitDamaged; Font.textureRebuilt -= OnFontRebuilt; if (_i == this) _i = null; Destroy(_low); Destroy(_air); Destroy(_marks); Destroy(_mat); Destroy(_decalMat); if (_textMat != null) Destroy(_textMat); }
 
         Mesh Batch(string name, int verts, VertexAttributeDescriptor[] layout, Material mat, string layer, int order)
         {
@@ -133,7 +133,7 @@ namespace Ebbfall
 
         void Simulate(float dt)
         {
-            var map = World.I != null ? World.I.Map : null; Vector2 wind = World.I != null ? World.I.Ambience.Wind * 0.42f : Vector2.zero;
+            var map = World.I != null ? World.I.Map : null; Vector2 wind = World.I != null ? World.I.Ambience.Wind : Vector2.zero; float blow = wind.magnitude; if (blow > 0.01f) wind *= Mathf.Max(blow, 1.3f) / blow * 0.46f;      // smoke always leans a little
             for (int k = 0; k < 4; k++)
             {
                 var a = _p[k]; int n = _n[k], w = 0;
@@ -161,17 +161,19 @@ namespace Ebbfall
         int Write(int pool, Vert[] v, int at)
         {
             var a = _p[pool]; int n = _n[pool]; if (n == 0 || _regions.Count == 0) return at; var cam = CameraRig.I; Rect view = cam != null ? cam.View : new Rect(-1e5f, -1e5f, 2e5f, 2e5f);
+            // Smoke and dust thin out over the machine being driven: you must always be able to see your own rig.
+            var mine = pool == (int)Pool.Smoke && SquadController.I != null ? SquadController.I.Active : null; float ex = 0, ey = 0, er = 0; if (mine != null) { var e = mine.Pos; ex = e.x; ey = e.y + mine.Height * Proj.HeightToY; er = mine.Def.Radius + 0.4f; }
             for (int i = 0; i < n; i++)
             {
                 ref P p = ref a[i]; if (p.Age < 0) continue; float t = p.Age / p.Life; float e = (p.Flags & Linear) != 0 ? t : 1 - (1 - t) * (1 - t); float size = p.S0 + (p.S1 - p.S0) * e;
                 float y = p.Y + p.Z * Proj.HeightToY; if (p.X + size < view.xMin || p.X - size > view.xMax || y + size < view.yMin || y - size > view.yMax) continue;
-                float al = p.Alpha; if (t < p.In) al *= t / p.In; if (t > 1 - p.Out) { float q = (1 - t) / p.Out; al *= q * (2 - q); } if (al < 0.004f) continue;
+                float al = p.Alpha; if (t < p.In) al *= t / p.In; if (t > 1 - p.Out) { float q = (1 - t) / p.Out; al *= q * (2 - q); } if (er > 0) { float dx = p.X - ex, dy = y - ey, near = size * 0.42f + er, d2 = (dx * dx + dy * dy) / (near * near); if (d2 < 1) al *= 0.26f + 0.74f * d2; } if (al < 0.004f) continue;
                 var g = _regions[p.Region]; float cx = p.X, cy = y - g.lift * size, hx = size * 0.5f * p.Aspect, hy = size * 0.5f * g.h / g.w, c = 1, s = 0;
                 if (p.Stretch > 0) { float vx = p.Vx, vy = p.Vy + p.Vz * Proj.HeightToY, sp = Mathf.Sqrt(vx * vx + vy * vy); if (sp > 0.01f) { c = vx / sp; s = vy / sp; } hy = size * 0.5f; hx = hy + sp * p.Stretch * 0.5f; cy = y; }
                 else if (p.Rot != 0) { float r = p.Rot * Mathf.Deg2Rad; c = Mathf.Cos(r); s = Mathf.Sin(r); if (g.lift != 0) { float l = g.lift * size; cx = p.X + l * s; cy = y - l * c; } }
                 float f = p.F0 + (p.F1 - p.F0) * (p.Slow > 0 ? t * (1 - p.Slow * (1 - t)) : t); int fa, fb; float blend = 0;
                 if (g.loop) { f = p.F0 + p.Age * g.fps; fa = (int)f; blend = f - fa; fb = (fa + 1) % g.frames; fa %= g.frames; } else { fa = (int)f; fb = fa + 1 < g.frames && p.F1 != p.F0 ? fa + 1 : fa; blend = f - fa; }
-                var uv = g.Uv; int ua = fa * 4, ub = fb * 4; Color32 tint = p.Tint; tint.a = (byte)(Mathf.Clamp01(al) * 255); var k = new Color32((byte)(blend * 255), (byte)Mathf.Clamp(p.Gain * 31.875f, 0, 255), (byte)(p.Add * 255), (byte)(p.Lit * 255));
+                var uv = g.Uv; int ua = fa * 4, ub = fb * 4; Color32 tint = p.Tint; tint.a = (byte)(Mathf.Clamp01(al) * 255); float gain = p.Gain; if (p.Hot > 0) { float q = 1 - t; q *= q; q *= q; gain *= 1 + p.Hot * q * q; } var k = new Color32((byte)(blend * 255), (byte)Mathf.Clamp(gain * 31.875f, 0, 255), (byte)(p.Add * 255), (byte)(p.Lit * 255));
                 float ax = c * hx, ay = s * hx, bx = -s * hy, by = c * hy; ref Vert v0 = ref v[at], v1 = ref v[at + 1], v2 = ref v[at + 2], v3 = ref v[at + 3]; at += 4;
                 v0.Pos.x = cx - ax - bx; v0.Pos.y = cy - ay - by; v1.Pos.x = cx - ax + bx; v1.Pos.y = cy - ay + by; v2.Pos.x = cx + ax + bx; v2.Pos.y = cy + ay + by; v3.Pos.x = cx + ax - bx; v3.Pos.y = cy + ay - by;
                 v0.U0 = v1.U0 = uv[ua]; v0.V0 = v3.V0 = uv[ua + 1]; v2.U0 = v3.U0 = uv[ua + 2]; v1.V0 = v2.V0 = uv[ua + 3]; v0.U1 = v1.U1 = uv[ub]; v0.V1 = v3.V1 = uv[ub + 1]; v2.U1 = v3.U1 = uv[ub + 2]; v1.V1 = v2.V1 = uv[ub + 3];
@@ -215,7 +217,9 @@ namespace Ebbfall
         void FlushShake() { if (_autoShake > 0) { float a = _autoShake; _autoShake = 0; Shake(a, _autoShakeAt); } }
 
         static bool Calm => SaveSystem.Data.Settings.ReduceFlashes;
-        static int Quality => SaveSystem.Data.Settings.Quality;
+        static int Quality => Fidelity.Grade;
+        internal static int Grade => Fidelity.Grade;
+        internal static bool OutOfSight(Vector2 p, float margin) => !InView(p, margin);
         static bool InView(Vector2 p, float margin) { var c = CameraRig.I; if (c == null) return true; var v = c.View; return p.x > v.xMin - margin && p.x < v.xMax + margin && p.y > v.yMin - margin && p.y < v.yMax + margin; }
 
         // ---- floating text

@@ -1,0 +1,18 @@
+{
+ "id": "sluice_pin",
+ "ppu": 64,
+ "w": 5.5,
+ "h": 3.125,
+ "lift": 0.373,
+ "solid": {
+  "box": [
+   2.2,
+   1.0
+  ]
+ },
+ "hp": 420,
+ "states": [
+  "ruin"
+ ],
+ "flat": false
+}

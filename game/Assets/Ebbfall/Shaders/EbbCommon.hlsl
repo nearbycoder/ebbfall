@@ -40,6 +40,9 @@ half3 EbbLight(float2 screenUV)
     return l;
 }
 
+// Pale seabed throws light back up, so shaded walls facing us are never black. Opens the dark tones and leaves the bright ones alone.
+#include "EbbFill.hlsl"
+
 float4 EbbNoise(float2 p) { return SAMPLE_TEXTURE2D(_EbbNoise, sampler_EbbNoise, p); }
 float4 EbbField(float2 world) { return SAMPLE_TEXTURE2D_LOD(_EbbField, sampler_EbbField, world * _EbbMap.xy, 0); }
 float4 EbbShade(float2 world) { return SAMPLE_TEXTURE2D_LOD(_EbbShade, sampler_EbbShade, world * _EbbMap.xy, 0); }

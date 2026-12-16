@@ -1,0 +1,13 @@
+{
+ "id": "auth_dish",
+ "ppu": 64,
+ "w": 7.5,
+ "h": 7.0,
+ "lift": 0.278,
+ "solid": {
+  "circle": 1.35
+ },
+ "hp": 250,
+ "states": [],
+ "flat": false
+}

@@ -1,0 +1,17 @@
+{
+ "id": "boat_small",
+ "ppu": 64,
+ "w": 4.375,
+ "h": 2.75,
+ "lift": -0.01,
+ "solid": {
+  "box": [
+   2.9,
+   1.1
+  ]
+ },
+ "hp": 60,
+ "states": [],
+ "flat": false,
+ "variants": 2
+}

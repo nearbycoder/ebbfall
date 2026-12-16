@@ -1,0 +1,17 @@
+{
+ "id": "rock_c",
+ "ppu": 64,
+ "w": 7.875,
+ "h": 4.5,
+ "lift": 0.01,
+ "solid": {
+  "box": [
+   5.6,
+   2.2
+  ]
+ },
+ "hp": 0,
+ "states": [],
+ "flat": false,
+ "variants": 3
+}

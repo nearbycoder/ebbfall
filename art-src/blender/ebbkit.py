@@ -4,7 +4,7 @@ Every sprite in the game goes through this file so projection, light and sheet l
 
 Projection: orthographic camera looking north (+Y) and down at 55 degrees, image stretched vertically by 1/sin(55)
 so the ground plane maps 1:1 to the screen. A thing at ground (x, y) with height z is drawn at (x, y + 0.7002 z).
-Light: warm sun from the north-west (upper left), so shadows fall to the south-east.
+Light: hard low sun from the north-west (upper left) and a weak cold sky, so shadows fall sharp and deep to the south-east. Never change it per model.
 
 Model conventions: 1 Blender unit = 1 game unit (about a metre). Vehicles face +X, centred on the origin, wheels on z=0.
 
@@ -25,7 +25,7 @@ PAL = {k: srgb(v) for k, v in dict(ink='#14202B', deep='#0D1620', salt='#F1E9DA'
        foam='#8FD3C8', cobalt='#3E5BD9', ceramic='#E8EDF2', rubber='#23262A', steel='#7C858C', darksteel='#3A4248', rope='#B99A63', wood='#8A6A48', oxide='#8A4527').items()}
 
 # ---------------------------------------------------------------- scene
-def reset(samples=48, sun=2.9, sky=0.42):
+def reset(samples=48, sun=4.3, sky=0.34):
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
     s.render.engine = 'CYCLES'; p = bpy.context.preferences.addons['cycles'].preferences
     try:
@@ -33,11 +33,11 @@ def reset(samples=48, sun=2.9, sky=0.42):
         for d in p.devices: d.use = True
         s.cycles.device = 'GPU'
     except Exception: pass
-    s.cycles.samples = samples; s.cycles.use_denoising = True; s.cycles.max_bounces = 4; s.render.use_persistent_data = True
+    s.cycles.samples = samples; s.cycles.use_denoising = True; s.cycles.max_bounces = 5; s.render.use_persistent_data = True
     s.render.film_transparent = True; s.view_settings.view_transform = 'Standard'; s.view_settings.look = 'None'
     s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'; s.render.image_settings.compression = 15
-    w = bpy.data.worlds.new('W'); s.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (0.62, 0.74, 0.92, 1); bg.inputs[1].default_value = sky
-    l = bpy.data.lights.new('Sun', 'SUN'); l.energy = sun; l.angle = math.radians(2.5); l.color = (1.0, 0.93, 0.82); so = bpy.data.objects.new('Sun', l); s.collection.objects.link(so)
+    w = bpy.data.worlds.new('W'); s.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (0.50, 0.60, 0.74, 1); bg.inputs[1].default_value = sky
+    l = bpy.data.lights.new('Sun', 'SUN'); l.energy = sun; l.angle = math.radians(0.6); l.color = (1.0, 0.91, 0.78); so = bpy.data.objects.new('Sun', l); s.collection.objects.link(so)
     # travels toward +X -Y and down: upper-left light, lower-right shadow, 48 degrees high
     d = Vector((0.72, -0.69, -1.11)).normalized(); so.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
     c = bpy.data.cameras.new('Cam'); c.type = 'ORTHO'; c.clip_end = 400; co = bpy.data.objects.new('Cam', c); s.collection.objects.link(co); s.camera = co
