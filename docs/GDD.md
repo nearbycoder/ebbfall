@@ -122,19 +122,38 @@ Epilogue panels + credits.
 Ratings per mission: time, rigs lost, optional objective -> up to 3 "bells".
 Difficulties: **Calm**, **Choppy**, **Squall**.
 
-## 7. Art direction
+## 7. Art direction (v2: gritty and realistic)
 
-Two linked looks:
+**One sentence:** a documentary photograph of machines that have been kept alive for forty years by people who could not buy new ones.
 
-**In-game**: pre-rendered sprites from Blender. Sun-bleached, tactile, chunky toy-like machines with readable silhouettes. Strong key light
-from the **north-west (upper left)**, shadows fall to the **south-east**. Weathering: chipped paint, salt crust, rust streaks. Halyard rigs look
-repaired by hand (mismatched panels, ropes, fenders, lifebuoys, jerrycans, pennants). Authority machines look issued: rounded white ceramic
-shells, cobalt stripes, serial numbers, lamp strips.
+Benchmark: the Bulwark (`art-src/blender/rigs_bulwark.py`, sheet in `.work/grit/bulwark_prev.png`, on real ground in `.work/grit/ingame.png`). Everything must
+sit beside it without looking like it came from another game. If something could be a plastic toy, a mobile-game icon or a cartoon, it is wrong.
 
-**Interface and story art**: two-and-a-half-colour *harbour poster / risograph print*. Flat shapes, heavy shadow masses, halftone, slight misregistration,
-paper grain. Think tide tables, shipping forms, signal flags, chart contour lines.
+### Rules
+1. **Real scale.** A rig is about 3.6 units long but stands for a 7 m machine: one unit is two metres of real machine. Anything a person touches is half size: hatch radius
+   0.13, helmet 0.06, rope 0.012-0.02, rivet 0.008-0.012, handrail 0.007, plate 0.015-0.03 thick. Buildings and wrecks follow the same rule: a door is about 1.05 units tall.
+2. **Built, not moulded.** Flat plate, lap joints, weld beads, sheared edges, missing panels. No pillowy bevels (0.006-0.015 only), no rounded shells, no fat tubes, no smiling shapes.
+3. **Nothing is straight or clean.** Plates are dented, rails bent, loads lashed down badly. Paint is a failing skin over primer, rust and bare steel. Rust bleeds downward, soot sits
+   behind exhausts and muzzles, oil darkens seams, silt pools on flats, salt climbs the bottom third.
+4. **Colour is nearly gone.** Saturation stays low; hue survives as a tint under dirt. Candy stripes, bright accents and clean white are banned.
+5. **Hard low sun, weak cold sky.** Deep sharp shadows to the south-east. One light for the whole game (`ebbkit.reset`), one finish (`grit.grade`).
+6. **Readable first.** At game size (about 51 px per unit) the silhouette must name the machine, and the side must be obvious in a glance.
 
-### Palette
+### The two sides
+- **Halyard and the Freehold:** faded red lead, bilge green and dirty off-white over scavenged ship plate. Scrap armour, slat armour, tow wires, hawsers, stowage, jerrycans, bedrolls, tyres.
+  A mismatched panel or two per machine, never a patchwork quilt. Houses are grey driftwood, rusted corrugated iron, patched canvas and tar, lit by weak lamps.
+- **The Cordon Authority:** a water utility that became an army. Issued plant in chalky grey-white enamel, dulled cobalt bands, hazard stencils, plate numbers, inspection tags. Angular,
+  welded, heavy, better kept than ours but long in the field: water stains under every bolt, chipped corners, mud to the axles, soot, scraped cobalt. Buildings are stained concrete, grey
+  steel and wire. Menace comes from mass, repetition and paperwork, not from shine. Lamps are the only clean thing: cold blue-white.
+
+### People and story art
+Portraits and story panels are **rendered, lit and graded like film stills**, not posters: real anatomy, weathered skin, worn canvas and oilskin, one hard light, deep shadow, salt haze, shallow
+focus, fine grain. No halftone, no misregistration, no flat shapes. Every person is invented; never base a face on a real one.
+
+### Interface
+See `docs/UI.md`. Objects are photographic: verdigrised brass, scratched glass, frayed rope, sun-rotted flag cloth, stained paper, stencilled paint.
+
+### Palette (identity colours for paint, cloth and light at their cleanest; in the world they are always dirtied as above)
 | token | hex | use |
 |---|---|---|
 | ink | `#14202B` | text on paper, dark panels |
@@ -147,6 +166,9 @@ paper grain. Think tide tables, shipping forms, signal flags, chart contour line
 | foam | `#8FD3C8` | light water accent |
 | cobalt | `#3E5BD9` | the Authority |
 | ceramic | `#E8EDF2` | Authority armour |
+
+Worn versions used on models (see `LOW` in `art-src/blender/grit.py`): red lead `#82402C`, dark red `#5E3226`, dirty white `#9C9482`, bilge green `#3C5653`, steel `#6B6E6D`,
+Authority enamel `#A3A6A3`, Authority cobalt `#37466F`, concrete `#7C7A73`, driftwood `#6B5740`.
 
 Fonts (OFL, bundled): **Big Shoulders** (display), **Barlow** / **Barlow Condensed** (UI/body), **Spline Sans Mono** (readouts).
 

@@ -27,7 +27,7 @@ namespace Ebbfall
             w.ApplyAmbience(w.Ambience);
             return w;
         }
-        void OnDestroy() { if (I == this) I = null; }
+        void OnDestroy() { DisposeVisuals(); if (I == this) I = null; }
 
         public MapZone Zone(string name) => Map.Zones[name];
         public Vector2 Point(string name) => Map.Points[name];

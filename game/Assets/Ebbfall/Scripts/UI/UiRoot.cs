@@ -4,6 +4,7 @@ using UnityEngine.UIElements;
 namespace Ebbfall
 {
     /// <summary>Owns the UI Toolkit document. Screens are shown according to Game.State.</summary>
+    [DefaultExecutionOrder(500)]   // after the camera has moved, so world markers do not lag a frame
     public partial class UiRoot : MonoBehaviour
     {
         public static UiRoot I { get; private set; }

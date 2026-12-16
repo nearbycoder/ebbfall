@@ -56,7 +56,7 @@ namespace Ebbfall
         public Color GlobalLight = Color.white; public float LightIntensity = 1f;
         public Color Tint = Color.white;             // colour grade filter
         public float Saturation = 0, Contrast = 8, Bloom = 0.35f, Vignette = 0.22f;
-        public Color WaterShallow = Palette.Foam, WaterDeep = Palette.Tide;
+        public Color WaterShallow = new Color32(0x8E, 0x8B, 0x6E, 255), WaterDeep = new Color32(0x3C, 0x57, 0x50, 255);   // cold, silty estuary water: never a lagoon
         public Vector2 Wind = new Vector2(1.5f, -0.4f);
         public float Dust = 0.25f, Rain = 0, Fog = 0, Lightning = 0;   // 0..1
         public float HeadlightIntensity = 0;         // >0 turns unit headlights on

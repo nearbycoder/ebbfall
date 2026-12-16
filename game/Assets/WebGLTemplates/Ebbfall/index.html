@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0D1620">
+<title>{{{ PRODUCT_NAME }}}</title>
+<link rel="icon" type="image/png" href="TemplateData/favicon.png">
+<link rel="preload" as="font" type="font/woff2" href="TemplateData/BarlowCondensed-SemiBold.woff2" crossorigin>
+<style>
+@font-face { font-family: Ebb; src: url(TemplateData/BarlowCondensed-SemiBold.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: EbbMono; src: url(TemplateData/SplineSansMono-Medium.woff2) format("woff2"); font-display: swap; }
+html, body { margin: 0; height: 100%; background: #0D1620; color: #F1E9DA; overflow: hidden; overscroll-behavior: none; font: 22px/1.35 Ebb, "Arial Narrow", sans-serif; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #0D1620; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; }
+.cover { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0D1620; transition: opacity .55s ease, transform .7s cubic-bezier(.5, 0, .8, .4); z-index: 2; overflow: hidden; }
+.cover.gone { opacity: 0; transform: translateY(12%); pointer-events: none; }
+.word { width: clamp(min(300px, 88vw), 62vw, 760px); display: block; position: relative; z-index: 2; }
+.sea { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; transform: translateY(96%); transition: transform .5s ease-out; will-change: transform; }
+.sea svg { position: absolute; top: -26px; left: 0; width: 200%; height: 28px; display: block; animation: drift 9s linear infinite; }
+.sea .near { top: 8px; animation-duration: 14s; animation-direction: reverse; }
+.sea .back { position: absolute; inset: 0; background: #1E8C8A; }
+.sea .front { position: absolute; left: 0; right: 0; top: 34px; bottom: 0; background: #15666B; }
+@keyframes drift { to { transform: translateX(-50%); } }
+.staff { position: relative; z-index: 2; width: min(62vw, 760px); height: 30px; margin-top: 34px; border-bottom: 3px solid #F1E9DA; background: repeating-linear-gradient(90deg, #F1E9DA 0 2px, transparent 2px 5%) left bottom / 100% 11px no-repeat, repeating-linear-gradient(90deg, #F1E9DA 0 2px, transparent 2px 25%) left bottom / 100% 22px no-repeat; }
+.staff i { position: absolute; left: 0; bottom: 0; height: 12px; width: 100%; background: #D9532C; transform: scaleX(0); transform-origin: 0 50%; transition: transform .35s ease-out; }
+.line { position: relative; z-index: 2; width: min(62vw, 760px); display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; }
+.line b { font: 19px EbbMono, monospace; }
+.note { position: relative; z-index: 3; background: #F1E9DA; color: #14202B; max-width: 560px; margin: 28px 24px 0; padding: 26px 34px 28px; box-shadow: 9px 10px 0 rgba(0, 0, 0, .38); font-size: 24px; }
+.note h1 { font-size: 38px; line-height: 1.1; margin: 0 0 10px; color: #B53B18; }
+.note p { margin: 0 0 16px; }
+.note button { font: 26px Ebb, sans-serif; color: #F1E9DA; background: #D9532C; border: 0; padding: 8px 22px 10px; cursor: pointer; }
+.note button:focus-visible { outline: 4px solid #E0A33A; outline-offset: 3px; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .sea svg { animation: none; } .cover, .sea, .staff i { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="0" aria-label="{{{ PRODUCT_NAME }}}, a vehicle tactics game"></canvas>
+<div class="cover" id="cover">
+  <svg class="word" viewBox="0 0 2400 668" role="img" aria-label="Ebbfall"><defs><clipPath id="up"><path d="M-60 -60L-60 405C-24 409 13 415 50 415C86 414 123 411 159 410C196 410 232 408 269 405C305 402 342 403 378 407C415 412 451 414 488 413C524 412 561 412 597 412C634 411 670 405 707 403C744 401 780 406 816 410C853 413 890 412 926 412C963 412 999 414 1036 412C1072 409 1109 402 1145 402C1182 403 1218 408 1255 410C1291 412 1328 411 1364 413C1401 415 1437 415 1474 410C1510 406 1547 402 1584 404C1620 406 1656 408 1693 409C1730 410 1766 413 1803 415C1839 416 1876 412 1912 408C1949 404 1985 404 2022 405C2058 407 2095 406 2131 408C2168 410 2204 416 2241 416C2277 416 2314 409 2350 406C2387 404 2424 406 2460 406L2460 -60Z"/></clipPath><clipPath id="dn"><path d="M-60 437C-24 441 13 447 50 447C86 446 123 443 159 442C196 442 232 440 269 437C305 434 342 435 378 439C415 444 451 446 488 445C524 444 561 444 597 444C634 443 670 437 707 435C744 433 780 438 816 442C853 445 890 444 926 444C963 444 999 446 1036 444C1072 441 1109 434 1145 434C1182 435 1218 440 1255 442C1291 444 1328 443 1364 445C1401 447 1437 447 1474 442C1510 438 1547 434 1584 436C1620 438 1656 440 1693 441C1730 442 1766 445 1803 447C1839 448 1876 444 1912 440C1949 436 1985 436 2022 437C2058 439 2095 438 2131 440C2168 442 2204 448 2241 448C2277 448 2314 441 2350 438C2387 436 2424 438 2460 438L2460 668L-60 668Z"/></clipPath><mask id="rip" maskUnits="userSpaceOnUse" x="0" y="0" width="2400" height="668"><rect width="2400" height="668" fill="#fff"/><path d="M-277 476C-91 465 95 480 343 476C126 485 -91 473 -277 476ZM314 472C441 462 567 476 735 472C588 481 441 470 314 472ZM672 469C801 464 930 468 1101 469C951 473 801 471 672 469ZM1018 474C1106 468 1194 473 1311 474C1208 479 1106 476 1018 474ZM1291 471C1453 460 1615 475 1830 471C1642 480 1453 467 1291 471ZM1832 474C1977 470 2123 470 2316 474C2147 476 1977 478 1832 474ZM2341 475C2461 468 2580 474 2739 475C2600 480 2461 475 2341 475ZM-198 506C-84 499 30 504 181 506C48 511 -84 509 -198 506ZM176 510C322 504 467 505 661 510C491 512 322 515 176 510ZM587 508C685 506 783 501 915 508C800 509 685 516 587 508ZM866 506C957 493 1048 510 1169 506C1063 517 957 503 866 506ZM1130 513C1273 504 1417 513 1608 513C1441 521 1273 514 1130 513ZM1558 508C1669 505 1780 501 1928 508C1798 509 1669 516 1558 508ZM1907 506C2014 503 2122 499 2265 506C2139 507 2014 514 1907 506ZM2259 508C2432 501 2604 504 2834 508C2633 512 2432 512 2259 508ZM-178 547C8 545 194 537 441 547C225 546 8 558 -178 547ZM327 545C452 541 578 538 745 545C598 547 452 554 327 545ZM736 553C925 551 1114 543 1366 553C1145 553 925 564 736 553ZM1328 553C1519 542 1709 551 1964 553C1741 561 1519 555 1328 553ZM1998 547C2119 533 2239 550 2401 547C2260 559 2119 545 1998 547ZM2369 554C2469 552 2570 545 2704 554C2587 554 2469 565 2369 554ZM-31 585C107 575 246 580 430 585C269 591 107 590 -31 585ZM435 587C542 583 649 578 791 587C667 589 542 598 435 587ZM761 592C878 586 995 584 1152 592C1015 595 878 601 761 592ZM1164 587C1321 580 1477 580 1686 587C1503 592 1321 595 1164 587ZM1694 586C1845 573 1996 584 2197 586C2021 595 1845 588 1694 586ZM2150 589C2316 579 2482 584 2703 589C2509 595 2316 594 2150 589Z" fill="#000"/></mask></defs><g fill="#F1E9DA"><g clip-path="url(#up)"><g transform="translate(80 40) scale(0.9898)"><path d="M26 0H108V560H0V26ZM123 0H268V96L250 96H123ZM123 198H240V290H123ZM123 426H274V560H123Z" transform="translate(0.0 0)"/><path d="M26 0H108V560H0V26ZM123 0H221Q295 0 295 74V166Q295 240 221 240H123V158H198Q213 158 213 143V97Q213 82 198 82H123ZM123 230H225Q311 230 311 316V476Q311 560 227 560H123V432H201Q217 432 217 416V330Q217 314 201 314H123Z" transform="translate(318.0 0)"/><path d="M26 0H108V560H0V26ZM123 0H221Q295 0 295 74V166Q295 240 221 240H123V158H198Q213 158 213 143V97Q213 82 198 82H123ZM123 230H225Q311 230 311 316V476Q311 560 227 560H123V432H201Q217 432 217 416V330Q217 314 201 314H123Z" transform="translate(675.0 0)"/><path d="M26 0H108V560H0V26ZM123 0H262V96H123ZM123 198H236V290H123Z" transform="translate(1034.0 0)"/><path d="M112 0H161V150L137 270V350H128L92 560H0L98 26ZM176 0H225L239 26L337 560H245L209 350H200V270L176 150ZM137 264H200V350H137Z" transform="translate(1308.0 0)"/><path d="M26 0H108V560H0V26ZM123 426H268V560H123Z" transform="translate(1685.0 0)"/><path d="M26 0H108V560H0V26ZM123 426H268V560H123Z" transform="translate(1995.0 0)"/></g></g><g mask="url(#rip)"><g clip-path="url(#dn)"><path d="M106 422L187 422L189 433L189 438L181 462L180 468L181 474L183 479L194 497L197 503L197 508L195 514L192 520L176 538L174 544L174 549L177 555L199 579L201 585L200 591L197 596L179 614L175 620L173 626L68 633L72 627L90 609L93 603L94 597L92 591L87 585L70 567L67 561L66 555L69 548L85 530L89 524L91 518L90 512L87 505L76 487L74 481L73 475L76 462L83 444L83 438L80 422ZM195 468L271 468L347 469L357 487L360 493L361 500L360 506L356 512L342 530L339 536L338 542L341 548L359 566L363 572L365 578L364 585L360 591L342 609L338 615L337 621L339 627L258 624L188 625L189 619L194 613L212 595L215 589L216 582L213 576L208 570L190 552L188 546L189 540L193 534L208 516L211 510L212 504L210 498L196 474ZM420 422L502 422L501 433L497 445L496 458L500 470L510 488L511 494L510 500L507 507L494 525L490 531L489 537L491 543L495 550L512 568L515 574L515 580L513 586L496 604L491 610L488 616L488 622L491 628L496 634L448 634L384 630L381 624L381 618L384 612L406 589L408 583L408 577L405 571L388 552L384 546L382 540L383 534L386 528L401 510L403 504L404 498L403 492L393 474L389 462L390 450L395 431L395 422ZM516 422L703 422L698 439L698 445L701 456L709 474L711 480L710 485L708 491L692 514L691 520L692 525L697 533L711 548L714 555L712 561L708 568L678 590L668 599L657 613L652 618L644 622L633 625L620 627L512 633L506 627L503 621L503 615L506 609L528 584L530 578L530 572L526 566L509 547L505 541L504 535L506 528L520 510L523 503L525 497L525 491L520 478L602 476L607 474L609 470L605 451L605 446L609 428L610 422ZM774 422L855 422L852 439L852 445L861 469L862 475L862 482L856 494L848 506L845 512L844 518L845 524L849 530L865 548L868 554L869 560L866 566L862 572L844 590L841 596L841 602L844 608L849 614L866 632L755 625L738 607L735 601L734 595L737 589L754 571L759 565L762 559L762 554L758 548L742 530L738 524L737 518L738 513L741 507L750 495L756 484L756 478L755 472L745 448L744 443L745 437L748 422ZM870 422L1056 422L1054 434L1055 440L1061 457L1062 469L1060 475L1047 498L1046 504L1047 510L1050 516L1066 536L1069 543L1067 551L1060 558L1037 577L1033 583L1030 589L1030 594L1031 612L1028 618L1021 624L1006 630L987 632L934 634L882 632L859 608L856 602L856 596L859 590L877 572L882 565L884 559L883 553L879 547L863 528L860 522L859 516L861 509L873 491L876 484L877 478L956 478L964 475L967 472L969 467L968 462L960 440L960 434L963 422ZM1129 422L1210 422L1210 433L1215 450L1216 462L1214 468L1202 491L1201 497L1202 503L1205 508L1219 526L1222 532L1223 538L1221 543L1217 549L1200 567L1197 573L1197 579L1200 584L1204 590L1222 608L1224 614L1224 620L1221 626L1162 624L1117 624L1117 618L1115 612L1093 588L1090 582L1090 576L1093 570L1110 553L1115 547L1117 541L1116 536L1112 530L1098 512L1095 507L1094 501L1095 495L1105 478L1110 466L1109 454L1102 437L1102 431L1104 422ZM1486 422L1534 422L1496 422L1497 444L1496 450L1479 480L1478 486L1478 492L1481 498L1491 515L1492 521L1492 527L1488 533L1483 539L1464 557L1461 563L1461 569L1463 575L1478 593L1482 599L1483 605L1481 611L1477 617L1464 629L1416 632L1378 634L1389 622L1391 616L1391 610L1388 604L1373 586L1370 581L1370 575L1372 569L1376 562L1396 544L1400 538L1402 532L1401 526L1389 502L1387 496L1388 490L1390 484L1401 466L1407 453L1408 441L1406 429L1406 423L1407 422ZM1549 422L1676 422L1677 423L1683 441L1683 447L1678 464L1678 476L1680 482L1683 488L1698 505L1701 511L1702 517L1701 523L1698 529L1684 547L1683 553L1684 559L1688 565L1709 583L1714 588L1717 594L1717 600L1714 606L1699 624L1696 630L1608 624L1623 607L1626 601L1627 595L1625 589L1620 583L1599 565L1595 559L1593 553L1594 548L1608 530L1612 524L1613 519L1612 513L1609 507L1594 490L1590 484L1588 478L1588 473L1589 467L1594 450L1595 444L1594 438L1588 422ZM1774 422L1855 422L1857 433L1856 439L1850 457L1848 470L1852 482L1863 500L1865 506L1865 512L1862 518L1858 524L1843 542L1841 548L1842 555L1846 561L1864 579L1867 585L1869 591L1867 597L1863 603L1846 620L1842 626L1841 632L1785 634L1735 632L1738 626L1756 608L1760 602L1762 597L1761 591L1757 585L1739 566L1735 560L1734 554L1736 548L1752 530L1756 524L1758 517L1758 511L1756 505L1745 487L1742 481L1741 474L1743 462L1750 444L1751 438L1748 422ZM1863 470L2009 468L2020 486L2022 492L2022 498L2021 504L2017 509L2003 527L2000 533L2001 539L2004 545L2022 563L2026 569L2027 575L2025 581L2021 587L2003 605L2000 612L2000 618L2002 624L1951 625L1856 631L1856 625L1860 619L1878 601L1882 595L1884 589L1882 582L1878 576L1860 558L1856 551L1857 545L1860 539L1875 520L1878 514L1880 508L1879 502L1865 477ZM2080 422L2162 422L2161 433L2157 445L2157 457L2158 463L2167 481L2170 487L2170 493L2169 499L2166 505L2153 523L2150 529L2150 535L2152 541L2156 548L2173 566L2175 572L2175 578L2172 584L2154 601L2150 607L2148 613L2148 619L2152 625L2157 631L2045 624L2042 618L2041 612L2043 606L2047 600L2065 582L2068 576L2068 570L2066 565L2061 559L2049 547L2044 541L2042 536L2043 530L2046 524L2060 506L2063 501L2064 495L2063 489L2051 466L2049 460L2050 448L2055 431L2055 422ZM2177 471L2253 471L2324 470L2328 483L2328 489L2326 495L2313 514L2310 520L2308 526L2310 532L2314 538L2331 557L2334 563L2333 570L2330 576L2312 594L2308 600L2306 606L2307 612L2312 618L2324 631L2272 633L2209 633L2173 632L2167 626L2163 620L2163 614L2165 607L2187 583L2190 577L2190 571L2187 564L2169 546L2166 539L2164 533L2166 527L2183 502L2185 496L2185 489L2183 483Z"/></g></g></g><path d="M8 429C44 432 80 430 116 428C152 426 189 426 225 424C261 422 297 417 333 419C369 421 405 428 442 429C478 431 514 428 550 428C586 428 622 427 658 423C694 420 730 417 766 420C803 423 839 428 875 428C911 429 947 429 983 429C1019 430 1056 426 1092 422C1128 418 1164 418 1200 422C1236 425 1272 426 1308 427C1344 428 1381 431 1417 430C1453 430 1489 423 1525 420C1561 417 1597 421 1634 423C1670 425 1706 425 1742 427C1778 429 1814 433 1850 430C1886 428 1922 421 1958 420C1995 419 2031 422 2067 423C2103 423 2139 424 2175 428C2211 431 2248 433 2284 429C2320 426 2356 421 2392 421" fill="none" stroke="#F1E9DA" stroke-width="7" stroke-linecap="round"/></svg>
+  <div class="staff" id="staff"><i id="fill"></i></div>
+  <div class="line" id="line"><span id="say" aria-live="polite">Opening the sluices</span><b id="pct">0%</b></div>
+  <div class="note" id="note" hidden><h1 id="noteTitle"></h1><p id="noteBody"></p><button id="noteGo"></button></div>
+  <div class="sea" id="sea"><svg viewBox="0 0 2400 28" preserveAspectRatio="none"><path fill="#1E8C8A" d="M0 28V14Q75 0 150 14T300 14T450 14T600 14T750 14T900 14T1050 14T1200 14T1350 14T1500 14T1650 14T1800 14T1950 14T2100 14T2250 14T2400 14V28Z"/><path fill="none" stroke="#8FD3C8" stroke-width="3.5" d="M0 14Q75 0 150 14T300 14T450 14T600 14T750 14T900 14T1050 14T1200 14T1350 14T1500 14T1650 14T1800 14T1950 14T2100 14T2250 14T2400 14"/></svg><div class="back"></div><svg class="near" viewBox="0 0 2400 28" preserveAspectRatio="none"><path fill="#15666B" d="M0 28V14Q100 2 200 14T400 14T600 14T800 14T1000 14T1200 14T1400 14T1600 14T1800 14T2000 14T2200 14T2400 14V28Z"/></svg><div class="front"></div></div>
+</div>
+<noscript><div class="cover"><div class="note"><h1>JavaScript is off</h1><p>Ebbfall runs in the page itself and needs JavaScript to start.</p></div></div></noscript>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); }, canvas = $("unity-canvas"), cover = $("cover"), word = document.querySelector(".word"), shown = 0, running = false;
+
+  function progress(p) {
+    shown = Math.max(shown, p); $("fill").style.transform = "scaleX(" + shown + ")"; $("pct").textContent = Math.round(shown * 100) + "%"; // The tide comes in with the download and stops at the waterline drawn through the logo.
+    var mark = word.getBoundingClientRect(), high = (mark.top + mark.height * 0.636 + 14) / Math.max(1, window.innerHeight) * 100; $("sea").style.transform = "translateY(" + (96 - shown * (96 - high)) + "%)";
+    $("say").textContent = shown < 0.3 ? "Opening the sluices" : shown < 0.6 ? "Waking the crew" : shown < 0.9 ? "Loading the car deck" : "Nearly afloat";
+  }
+  function note(title, body, label, act) {
+    $("staff").hidden = $("line").hidden = true; $("noteTitle").textContent = title; $("noteBody").textContent = body; var b = $("noteGo"); b.hidden = !label; b.textContent = label || ""; b.onclick = act || null; $("note").hidden = false; cover.classList.remove("gone"); if (label) b.focus();
+  }
+  function failed(message) { console.error(message); if (running) return; note("That did not float", "The game could not start in this browser. Try reloading, or use a recent desktop Chrome, Edge, Firefox or Safari.", "Reload", function () { location.reload(); }); }
+
+  function webgl2() { try { var c = document.createElement("canvas"), gl = c.getContext("webgl2"); if (!gl) return false; var lose = gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext(); return true; } catch (e) { return false; } }
+  function handheld() { var m = window.matchMedia; return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (m && m("(pointer: coarse)").matches && !m("(any-pointer: fine)").matches); }
+
+  // The page must never scroll, open a menu or navigate away because of a key the game uses.
+  var held = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Space: 1, Tab: 1, PageUp: 1, PageDown: 1, Home: 1, End: 1, Backspace: 1, Quote: 1, Slash: 1 };
+  window.addEventListener("keydown", function (e) { if (running && held[e.code] && !e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault(); }, { passive: false });
+  window.addEventListener("contextmenu", function (e) { if (running || e.target === canvas) e.preventDefault(); });
+  canvas.addEventListener("wheel", function (e) { e.preventDefault(); }, { passive: false });
+  canvas.addEventListener("auxclick", function (e) { e.preventDefault(); });
+  ["pointerdown", "mousedown"].forEach(function (n) { canvas.addEventListener(n, function () { window.focus(); canvas.focus({ preventScroll: true }); }); });
+  canvas.addEventListener("dragstart", function (e) { e.preventDefault(); });
+
+  function start() {
+    $("note").hidden = true; $("staff").hidden = $("line").hidden = false; progress(0.02);
+    // A 4K or retina window is rendered at up to 1440 lines: sharper than that costs frames and cannot be seen.
+    var ratio = window.devicePixelRatio || 1; ratio = Math.max(Math.min(1, ratio), Math.min(ratio, 1440 / Math.max(1, window.innerHeight)));
+    var config = {
+      arguments: [],
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+      workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+      symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      autoSyncPersistentDataPath: true,
+      devicePixelRatio: ratio,
+      showBanner: function (message, type) { if (type === "error") failed(message); else console.warn(message); }
+    };
+    var script = document.createElement("script"); script.src = "Build/{{{ LOADER_FILENAME }}}"; script.onerror = function () { failed("Loader did not download"); };
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (p) { progress(0.02 + p * 0.98); }).then(function (game) { running = true; window.ebbfall = game; progress(1); cover.classList.add("gone"); setTimeout(function () { cover.remove(); }, 900); canvas.focus({ preventScroll: true }); }).catch(failed);
+    };
+    document.body.appendChild(script);
+  }
+
+  if (!webgl2()) note("No WebGL 2 here", "Ebbfall draws with WebGL 2, which this browser does not offer or has switched off. Recent desktop versions of Chrome, Edge, Firefox and Safari all have it.", "", null);
+  else if (handheld()) note("Better on a desk", "Ebbfall is played with a keyboard and mouse, or a gamepad. It is a large download and has no touch controls. Come back on a computer, or plug in a pad and carry on.", "Load it anyway", start);
+  else start();
+})();
+</script>
+</body>
+</html>

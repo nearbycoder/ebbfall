@@ -11,6 +11,7 @@ namespace Ebbfall.EditorTools
             if (!assetPath.StartsWith("Assets/Ebbfall/Resources/")) return;
             var t = (TextureImporter)assetImporter; t.textureType = TextureImporterType.Default; t.mipmapEnabled = false; t.alphaIsTransparency = true; t.sRGBTexture = true; t.wrapMode = TextureWrapMode.Clamp; t.filterMode = FilterMode.Bilinear; t.npotScale = TextureImporterNPOTScale.None; t.maxTextureSize = 4096; t.textureCompression = TextureImporterCompression.Compressed; t.isReadable = false;
             bool crunch = true;
+            if (assetPath.Contains("/Art/Portraits/")) { t.mipmapEnabled = true; t.mipMapBias = -0.4f; }
             if (assetPath.Contains("/Art/Units/") || assetPath.Contains("/Art/Props/")) { t.mipmapEnabled = true; t.mipMapBias = -0.6f; t.streamingMipmaps = false; }
             if (assetPath.Contains("/Art/Ground/")) { t.mipmapEnabled = true; t.wrapMode = TextureWrapMode.Repeat; t.anisoLevel = 1; t.npotScale = TextureImporterNPOTScale.ToNearest; if (assetPath.Contains("_n.") || assetPath.Contains("_mask.")) t.sRGBTexture = false; }
             if (assetPath.Contains("/Art/Icons/") || assetPath.Contains("/UI/")) { crunch = false; t.textureCompression = TextureImporterCompression.CompressedHQ; t.mipmapEnabled = assetPath.Contains("/Art/Icons/"); }

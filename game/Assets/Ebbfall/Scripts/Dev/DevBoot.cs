@@ -13,6 +13,7 @@ namespace Ebbfall.Dev
     ///   -autopilot [-god]                       let the Autopilot play (god: squad cannot die)
     ///   -shotdir DIR -shotevery S               save PNGs of game + UI every S game seconds
     ///   -seconds S                              quit after S game seconds
+    ///   -nohud                                  leave the interface out of the PNGs
     ///   -res 1920x1080   -fps 60                virtual resolution and fixed step (runs as fast as it can)
     /// Writes a one-line JSON summary to stdout prefixed with "DEVRESULT" and exits 0, or 2 if exceptions were logged.
     /// </summary>
@@ -86,8 +87,8 @@ namespace Ebbfall.Dev
             yield return new WaitForEndOfFrame();
             var cmd = new CommandBuffer();
             var mat = new Material(Shader.Find("Hidden/Ebbfall/Composite"));
-            mat.SetTexture("_UiTex", _uiRt);
-            if (CameraRig.I != null) cmd.Blit(_camRt, _out, mat); else { cmd.SetRenderTarget(_out); cmd.ClearRenderTarget(false, true, Palette.Deep); cmd.SetGlobalFloat("_x", 0); cmd.Blit(_uiRt, _out, mat, 1); }
+            mat.SetTexture("_UiTex", Has("-nohud") ? (Texture)Texture2D.blackTexture : _uiRt);
+            if (CameraRig.I != null) cmd.Blit(_camRt, _out, mat, 0); else { cmd.SetRenderTarget(_out); cmd.ClearRenderTarget(false, true, Palette.Deep); cmd.SetGlobalFloat("_x", 0); cmd.Blit(_uiRt, _out, mat, 1); }
             Graphics.ExecuteCommandBuffer(cmd); cmd.Release();
             var prev = RenderTexture.active; RenderTexture.active = _out; _read.ReadPixels(new Rect(0, 0, _w, _h), 0, 0); _read.Apply(); RenderTexture.active = prev;
             File.WriteAllBytes(Path.Combine(_dir, $"shot_{_shots++:000}.png"), _read.EncodeToPNG()); Destroy(mat);

@@ -16,6 +16,7 @@ namespace Ebbfall
         public readonly float[] Height;      // (W+1)*(H+1) vertices
         public readonly byte[] Surface;      // W*H cells, see Surface enum
         public readonly byte[] Blocked;      // W*H cells: number of solid props covering the cell
+        public readonly byte[] Tall;         // W*H cells: height in quarter units of the tallest sight-blocking prop
         public float WaterLevel = -10f;
         public readonly List<PropPlacement> Props = new List<PropPlacement>();
         public readonly Dictionary<string, MapZone> Zones = new Dictionary<string, MapZone>();
@@ -30,7 +31,7 @@ namespace Ebbfall
         public MapData(int w, int h, int seed)
         {
             W = w; H = h; Seed = seed;
-            Height = new float[(w + 1) * (h + 1)]; Surface = new byte[w * h]; Blocked = new byte[w * h];
+            Height = new float[(w + 1) * (h + 1)]; Surface = new byte[w * h]; Blocked = new byte[w * h]; Tall = new byte[w * h];
         }
 
         public bool InBounds(int x, int y) => x >= 0 && y >= 0 && x < W && y < H;
