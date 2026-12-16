@@ -1,0 +1,29 @@
+# Unity
+game/[Ll]ibrary/
+game/[Tt]emp/
+game/[Oo]bj/
+game/[Bb]uild*/
+game/[Ll]ogs/
+game/[Uu]ser[Ss]ettings/
+game/*.csproj
+game/*.sln
+game/*.slnx
+game/.vs/
+game/.vscode/
+game/.idea/
+*.pidb
+*.unityproj
+*.booproj
+
+# Outputs
+/dist/
+/shots/
+/.work/
+
+# Tools
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+*.blend1
+.DS_Store
