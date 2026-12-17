@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EBBFALL: forty-one years ago the sea left</title>
+<meta name="description" content="EBBFALL is a free, open-source vehicle-tactics game set on the bed of a vanished sea. Lead a squad of salvage rigs through ten missions. Play it in your browser.">
+<meta name="theme-color" content="#14110d">
+<meta property="og:title" content="EBBFALL">
+<meta property="og:description" content="Forty-one years ago the sea left. Now it is coming back. A free, open-source vehicle-tactics game you can play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://nearbycoder.github.io/ebbfall/">
+<meta property="og:image" content="https://nearbycoder.github.io/ebbfall/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A rusted ship stranded on a dry seabed, with a tank and a buggy parked in front of it">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.png"><link rel="apple-touch-icon" href="img/icon.png">
+<link rel="preload" href="fonts/BigShouldersDisplay-Black.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#get">Skip to play and downloads</a>
+
+<main id="page">
+  <div id="ground" aria-hidden="true"></div>
+
+  <header id="hero">
+    <picture aria-hidden="true"><source media="(min-aspect-ratio: 2/1)" srcset="img/title_key_wide.webp"><img id="key" src="img/title_key.webp" alt="" fetchpriority="high"></picture>
+    <div class="hero-in">
+      <h1>Ebbfall</h1>
+      <p class="tag">Forty-one years ago the sea left.<br>Now it is coming back.</p>
+      <div class="flags">
+        <a class="flag" data-cloth="play" href="play/"><span>Play now</span></a>
+        <a class="flag lesser" data-cloth="get" href="#get"><span>Download</span></a>
+      </div>
+      <p class="fine">Free, in your browser. No account, no ads, nothing to buy.</p>
+    </div>
+    <p class="drive" aria-hidden="true"><b>Scroll</b> to drive. <b>Click</b> to shoot the page.</p>
+  </header>
+
+  <section class="mark" id="story" style="--s:17.5">
+    <h2>It went out in one season</h2>
+    <p>Boats leaned over in the mud, and people moved into them. Now there are towns on the seabed, and water costs whatever the Cordon Authority says it costs.</p>
+    <p>You lead Halyard Company: six patched-up salvage rigs, hauling for people who can't pay much. Drive one, swap to another in a blink, and the rest fight beside you.</p>
+  </section>
+
+  <p class="aside" style="--s:33.2">Pick a rig. Click it and it's yours.</p>
+
+  <section class="mark rig" data-rig="kestrel" style="--s:36.6"><h2>Kestrel</h2><p>Scout buggy. The fastest thing on the flats, and it knows it. Twin autocannon, two rockets, and a dash that goes straight through anything lighter.</p></section>
+  <section class="mark rig left" data-rig="bulwark" style="--s:45.4"><h2>Bulwark</h2><p>Was a tug once. Now it's a heavy crawler with a 90 mm gun. Put its front to the trouble, brace, and let them waste their afternoon.</p></section>
+  <section class="mark rig" data-rig="lamprey" style="--s:54.4"><h2>Lamprey</h2><p>Engineer. Welds your squad back together in the middle of a fight, lays mines, and has an arc torch for people who come too close.</p></section>
+  <section class="mark rig left" data-rig="sandpiper" style="--s:63.4"><h2>Sandpiper</h2><p>Hovercraft. Salt, mud or open water, it doesn't mind. When the sea starts coming back, it's the best friend you have.</p></section>
+  <section class="mark rig" data-rig="anvil" style="--s:72.4"><h2>Anvil</h2><p>Siege truck. Digs in, goes deaf, and drops mortar shells on things it can't even see. Keep someone between it and everyone else.</p></section>
+  <section class="mark rig left" data-rig="petrel" style="--s:81"><h2>Petrel</h2><p>Gyrocopter. Built from a crop sprayer, two wardrobes and an argument. Flies beautifully.</p></section>
+
+  <section class="mark" id="toll" style="--s:98">
+    <h2>Please have your papers ready</h2>
+    <p>The Authority sells the water. Its machines are named after paperwork: Bailiffs, Assessors, Auditors, a gunship called Summons. They will thank you for your patience while they shell you.</p>
+    <p>Smoke their sight, flank their toll guns, steal the dark from their searchlights, or call down your own ferry's deck gun.</p>
+  </section>
+
+  <section class="mark left" id="marrow" style="--s:131.4">
+    <h2>Old Marrow has never been switched off</h2>
+    <p>It's digging up the floor of the world, and the next thing on its plate is a town. Break its legs, then its heart. It falls slowly. Stand back.</p>
+  </section>
+
+  <section class="mark wide" id="missions" style="--s:143">
+    <h2>Ten missions down to the tide</h2>
+    <p>A salt storm with four tankers. A night raid through searchlights. A dogfight over the pumping canyons. And a flood that really does cover the map, so the road you came in on is a lake by the time you leave.</p>
+    <div class="reels" role="group" aria-label="Choose a reel">
+      <button type="button" data-reel="storm" aria-pressed="true">The storm</button>
+      <button type="button" data-reel="night" aria-pressed="false">The lights</button>
+      <button type="button" data-reel="sky" aria-pressed="false">The sky</button>
+      <button type="button" data-reel="marrow" aria-pressed="false">The digger</button>
+      <button type="button" data-reel="flood" aria-pressed="false">The flood</button>
+    </div>
+    <div class="house"><img class="shade" src="img/sail_shadow.webp" alt="" loading="lazy"><img class="canvas" src="img/sail.webp" alt="" loading="lazy"><video class="film" muted loop playsinline preload="none" aria-label="A clip of the game"></video></div>
+  </section>
+
+  <section class="mark wide" id="get" style="--s:173.4">
+    <h2>Free. All of it.</h2>
+    <p>The game, the code, the models, the music and the maps are open source under the MIT licence. Play it, pull it apart, ship your own.</p>
+    <ul class="gets">
+      <li><a class="paint" href="play/">Play in the browser</a><span>Mouse and keys, Xbox controller, or touch</span></li>
+      <li><a class="paint" data-dl="mac" href="https://github.com/nearbycoder/ebbfall/releases/latest">Mac</a><span>Apple silicon</span></li>
+      <li><a class="paint" data-dl="windows" href="https://github.com/nearbycoder/ebbfall/releases/latest">Windows</a><span>64-bit</span></li>
+      <li><a class="paint" data-dl="linux" href="https://github.com/nearbycoder/ebbfall/releases/latest">Linux</a><span>64-bit</span></li>
+      <li><a class="paint" href="https://github.com/nearbycoder/ebbfall">Source on GitHub</a><span>Made in Unity 7</span></li>
+    </ul>
+  </section>
+
+  <footer id="sea">
+    <canvas id="water" aria-hidden="true"></canvas>
+    <div class="sea-in">
+      <p class="last">It came in at walking pace.</p>
+      <a class="flag" data-cloth="play" href="play/"><span>Play now</span></a>
+      <p class="legal">EBBFALL is an original game, released under the <a href="https://github.com/nearbycoder/ebbfall/blob/main/LICENSE">MIT licence</a>. Every machine on this page is the real game art, on real game ground.<br>Type: Big Shoulders and Barlow, under the Open Font License. Human base meshes: Blender Studio, CC0.</p>
+    </div>
+  </footer>
+</main>
+
+<canvas id="field" aria-hidden="true"></canvas>
+<a class="flag pennant" data-cloth="play" href="play/" hidden><span>Play now</span></a>
+<div id="dispatch" aria-hidden="true"><b>Cordon Dispatch</b><span></span></div>
+<script src="main.js" type="module"></script>
+</body>
+</html>
