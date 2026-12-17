@@ -66,7 +66,7 @@ h1 { margin: 0 0 .10em -.03em; font: normal clamp(70px, min(14.2vw, 30vh), 330px
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); }, canvas = $("unity-canvas"), cover = $("cover"), running = false, stopped = false;
-  var PACK = {"data":[["f7443392358554fb.gzp",12351347,12582912],["bdb253c3df2ca481.gzp",12480976,12582912],["2924719a1841908f.gzp",12217045,12582912],["116bd28688da04bc.gzp",7263082,12582912],["a6991f09a8f80a0f.gzp",6693129,12582912],["908d744528531b01.gzp",5330333,12582912],["f3cccb188300e2c2.gzp",1389111,4616949]],"phone":[["16114801229ef651.gzp",12004702,12582912],["7728f4513b3eb91a.gzp",12160987,12582912],["a537e006a003b44f.gzp",12106082,12582912],["f4ec1222e2a6ebc1.gzp",11228813,12582912],["ef442ba24a35bfdc.gzp",6443415,12582912],["0db2b6ea9d57d569.gzp",6723475,12582912],["7113b0bc24fc62f1.gzp",4805358,12582912],["cd208b65c4c74eff.gzp",549512,1664133]],"code":[["54e2a5be98db1861.gzp",8985775,25303570]]};                       // filled in by Editor/WebPack.cs: {data: [[file, gzipped bytes, raw bytes], ...], phone: the same with pictures for phones, code: [...]}
+  var PACK = {"data":[["4688285b38aa4146.gzp",12351300,12582912],["4df9b4298c068694.gzp",12481069,12582912],["62b7a1682751af50.gzp",12217333,12582912],["08e9be5b9d61291d.gzp",7263077,12582912],["ffeed303b644b3e3.gzp",6693194,12582912],["cb1f47f15250a9fd.gzp",5331328,12582912],["cc4fa5529dec84c5.gzp",1399052,4642897]],"phone":[["7d93ed270c92607b.gzp",12004415,12582912],["d39a93968c525200.gzp",12160940,12582912],["757e54b54810d973.gzp",12106117,12582912],["e614e515e0983207.gzp",11228786,12582912],["94c9960399b1b8d9.gzp",6443307,12582912],["4814541a7e900c44.gzp",6724093,12582912],["e190070dd4933b46.gzp",4804118,12582912],["3f2f97e38dd4c3d3.gzp",557329,1690065]],"code":[["fcba1dccb24ba91f.gzp",9018016,25401027]]};                       // filled in by Editor/WebPack.cs: {data: [[file, gzipped bytes, raw bytes], ...], phone: the same with pictures for phones, code: [...]}
   // Developer flags for tests, e.g. ?dev=-mission+sandbox+-stage+7+-profile. ?pack=phone or ?pack=desk overrules the choice of pictures.
   var flags = /[?&]dev=([^&]*)/.exec(location.search), wish = /[?&]pack=(phone|desk)/.exec(location.search); flags = flags ? decodeURIComponent(flags[1].replace(/\+/g, " ")).split(" ") : [];
   var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -243,19 +243,19 @@ h1 { margin: 0 0 .10em -.03em; font: normal clamp(70px, min(14.2vw, 30vh), 330px
     var config = {
       arguments: flags,
       dataUrl: PACK ? "Build/ebb.data" : "Build/web.data",
-      frameworkUrl: "Build/web.framework.js?f8cb0e17",
+      frameworkUrl: "Build/web.framework.js?43020f66",
       codeUrl: PACK ? "Build/ebb.wasm" : "Build/web.wasm",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Halyard Company",
       productName: "Ebbfall",
-      productVersion: "1.0.0",
+      productVersion: "1.0.1",
       autoSyncPersistentDataPath: true,
       devicePixelRatio: ratio,
       showBanner: function (message, type) { if (type === "error") failed(message); else console.warn(message); }
     };
     shelf().then(function (s) {
       store = s; if (PACK) serve();
-      var script = document.createElement("script"); script.src = "Build/web.loader.js?31ca041b"; script.onerror = function () { failed("Loader did not download"); };
+      var script = document.createElement("script"); script.src = "Build/web.loader.js?426c550a"; script.onerror = function () { failed("Loader did not download"); };
       script.onload = function () {
         var creep = setInterval(function () { if (!PACK || got >= size) boot = Math.max(boot, boot + (0.9 - boot) * 0.06); }, 100);      // the engine reports nothing while it starts
         createUnityInstance(canvas, config, function (p) { if (!PACK) boot = p; }).then(function (game) {
