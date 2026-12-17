@@ -8,7 +8,7 @@ namespace Ebbfall
     {
         public static readonly MissionDef Definition = new MissionDef
         {
-            Id = "m04", Number = 4, Act = 1, Title = "Pilings", Subtitle = "The town that would not leave", Location = "Pilings", Time = "Dusk", ChartPos = new Vector2(0.6f, 0.36f),
+            Id = "m04", Number = 4, Act = 1, Title = "Pilings", Subtitle = "The town that would not leave", Location = "Below the town", Time = "Dusk", ChartPos = new Vector2(0.6f, 0.36f),
             Intro = new List<StoryPanel>
             {
                 new StoryPanel("pilings", "Pilings has been asked to leave eleven times. It is still considering its reply."),
@@ -27,7 +27,7 @@ namespace Ebbfall
                 new DialogueLine("nan", "Frightened people with numbers. They're usually right."),
             },
             Outro = new List<StoryPanel>(),
-            Squad = new[] { "kestrel", "bulwark", "lamprey", "anvil" }, SquadSize = 4, Required = new[] { "anvil" }, Unlocks = new[] { "sandpiper" }, DeckGunCharges = 2, ParTime = 430,
+            Squad = new[] { "kestrel", "bulwark", "lamprey", "anvil" }, SquadSize = 4, Required = new[] { "anvil" }, Unlocks = new[] { "sandpiper" }, DeckGunCharges = 2, ParTime = 510,
             Ambience = new Ambience { GlobalLight = new Color(1f, 0.85f, 0.68f), LightIntensity = 1.0f, Tint = new Color(1f, 0.94f, 0.87f), Saturation = 2, Dust = 0.08f, Fog = 0.10f, HeadlightIntensity = 0, Wind = new Vector2(1.0f, 0.3f), MusicId = "pilings", AmbientLoop = "amb_town" },
             Create = () => new M04Pilings()
         };

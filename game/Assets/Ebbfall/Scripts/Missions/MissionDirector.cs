@@ -26,6 +26,20 @@ namespace Ebbfall
         public string[] SquadIds { get; private set; } = Array.Empty<string>();
         readonly Queue<DialogueLine> _queue = new Queue<DialogueLine>();
 
+        /// <summary>The place nearest to want where a rig can stand without its hull lying over one that is there already. Starts near a wall or the edge of a map used to pile the squad up.</summary>
+        static Vector2 Space(Vector2 start, Vector2 want, float heading, UnitDef def)
+        {
+            var nav = World.I.Nav; Vector2 first = nav.NearestWalkable(want, def.Move, def.Radius); bool Free(Vector2 p) { foreach (var r in SquadController.I.Rigs) { float need = r.Def.Radius + def.Radius + 1.1f; if ((r.Position - p).sqrMagnitude < need * need) return false; } return true; }
+            // By road, not in a straight line: the far side of a low wall is a long drive away, and a rig left there misses the first half of the mission.
+            var road = new List<Vector2>(); bool Near(Vector2 p) { if (!nav.FindPath(p, start, def.Move, def.Radius, road)) return false; float far = 0; Vector2 at = p; foreach (var q in road) { far += (q - at).magnitude; at = q; } return far < (start - p).magnitude + 3; }
+            if (Free(first)) return first;
+            for (int ring = 1; ring <= 4; ring++) for (int k = 0; k < 12; k++)
+            {
+                var p = want + Proj.Dir(heading + 180 + (k % 2 == 0 ? k : -k - 1) * 15) * (ring * 1.7f); if (nav.IsWalkable(p, def.Move, def.Radius) && Free(p) && Near(p)) return p;
+            }
+            return first;
+        }
+
         public static MissionDirector Begin(MissionDef def, string[] squad, int stage = 0, float elapsed = 0, int salvage = 0)
         {
             var go = new GameObject("Mission"); var d = go.AddComponent<MissionDirector>(); I = d;
@@ -38,7 +52,7 @@ namespace Ebbfall
             for (int i = 0; i < squad.Length; i++)
             {
                 if (d.Script.HoldBack(stage, squad[i])) continue; var def2 = UnitCatalog.Get(squad[i]); var off = Proj.Dir(h + 180) * (i * 2.6f) + Proj.Dir(h + 90) * ((i % 2 == 0 ? 1 : -1) * (i == 0 ? 0 : 1.8f));
-                SquadController.I.AddRig(squad[i], World.I.Nav.NearestWalkable(start + off, def2.Move, def2.Radius), h);
+                SquadController.I.AddRig(squad[i], Space(start, start + off, h, def2), h);
             }
             SquadController.I.SetDeckGunCharges(def.DeckGunCharges);
             CameraRig.I.SnapTo(start);

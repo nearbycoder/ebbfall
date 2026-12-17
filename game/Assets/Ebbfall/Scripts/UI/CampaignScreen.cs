@@ -39,7 +39,7 @@ namespace Ebbfall
         }
         float _rise;
         static float Roughness(Difficulty d) => d == Difficulty.Calm ? 0.08f : d == Difficulty.Choppy ? 0.42f : 1;
-        static string Weather => "Sea: " + UiData.DifficultyNames[(int)Save.Difficulty].ToLowerInvariant();
+        static string Weather => "Difficulty: " + UiData.DifficultyNames[(int)Save.Difficulty].ToLowerInvariant();
 
         void Put(ChartThing t, VisualElement e, Vector2 site, float wide, float tall)
         {
@@ -52,7 +52,7 @@ namespace Ebbfall
         {
             if (t == null || _at == t || _going != null) return; _at = t; if (t.Mission != null || t.Key == "garage") _last = t.Key; _chart.Lantern = t.Site; _chart.Reach = t.Reach; _turn = now ? 1 : 0;
             bool done = t.Record != null; _over.Text = t.Over; _name.Text = t.Name; float big = Mathf.Min(168, Host.Size.y * 0.156f), room = _chart.ToPage(ChartSites.Light).x - 116 * _chart.Scale - 98; _name.Size = big; if (_name.TextWidth > room) _name.Size = big * room / _name.TextWidth; _sub.Text = t.Sub; bool next = t.Bottle != null && !done; _best.Text = done ? "Best time " + Ui.Clock(t.Record.BestTime) : next ? "Next job" : ""; _bells.Won = done ? t.Record.Bells : 0; Ui.Show(_bells, done);
-            float y = Host.Size.y * 0.060f; _over.At(104, y); _name.At(98, y + _over.TextHeight - 14); y += _over.TextHeight - 14 + _name.TextHeight - 10; _sub.At(104, y); y += _sub.TextHeight + 10; _bells.At(104, y); _best.At(done ? 104 + _bells.Width + 26 : 104, y + (done ? 10 : 0)); _hints?.Say(0, t.Key == "garage" ? "Go aboard" : t.Key == "tidewatch" ? "Keep watch" : done ? "Run it again" : "Open the note");
+            float y = Host.Size.y * 0.060f; _over.At(104, y); _name.At(98, y + _over.TextHeight - 14); y += _over.TextHeight - 14 + _name.TextHeight - 10 + _name.Tail; _sub.At(104, y); y += _sub.TextHeight + 10; _bells.At(104, y); _best.At(done ? 104 + _bells.Width + 26 : 104, y + (done ? 10 : 0)); _hints?.Say(0, t.Key == "garage" ? "Go aboard" : t.Key == "tidewatch" ? "Keep watch" : done ? "Run it again" : "Open the note");
         }
 
         /// <summary>An arrow or stick push on the chart. The jobs follow the twine, so left and right walk along it; anything else is the nearest thing that really lies that way.</summary>
@@ -93,9 +93,9 @@ namespace Ebbfall
             }
             if (_swept) _twine.Grown = Mathf.MoveTowards(_twine.Grown, 1, dt * 0.55f);
             foreach (var t in _things) if (t.Inner != null && (t.Bottle != null || t.Key == "garage")) { float s = t.Site.x * 0.013f, a = (2 + 6 * _chart.Rough) * m * (t.Bottle != null ? 1 : 0.45f); Ui.Move(t.Inner, Mathf.Sin(_t * 0.7f + s) * a, Mathf.Cos(_t * 0.9f + s * 1.7f) * a); }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 2; i++)      // one out over the gates, one over the twine: never across a name
             {
-                var g = _gulls[i]; float a = _t * (0.16f + i * 0.05f) + i * 2.4f; Vector2 c = _chart.ToPage(i == 0 ? ChartSites.Light + new Vector2(120, -40) : new Vector2(1180, 560)); g.Target = c + new Vector2(Mathf.Cos(a) * (230 + i * 190), Mathf.Sin(a * 1.3f) * (110 + i * 90)); g.Circle = 46; var ms = UnityEngine.InputSystem.Mouse.current; if (_scare[i] > 0) { _scare[i] -= dt; g.Target += new Vector2(520 * (i == 0 ? 1 : -1), -420); g.Circle = 0; }
+                var g = _gulls[i]; float a = _t * (0.16f + i * 0.05f) + i * 2.4f; Vector2 c = _chart.ToPage(i == 0 ? ChartSites.Light + new Vector2(420, -150) : new Vector2(1150, 660)); g.Target = c + new Vector2(Mathf.Cos(a) * (190 + i * 230), Mathf.Sin(a * 1.3f) * (70 + i * 70)) * _chart.Scale; g.Circle = 46; var ms = UnityEngine.InputSystem.Mouse.current; if (_scare[i] > 0) { _scare[i] -= dt; g.Target += new Vector2(520 * (i == 0 ? 1 : -1), -420); g.Circle = 0; }
                 else if (ms != null && PlayerInput.Device == InputDeviceKind.Keyboard && ms.delta.ReadValue().sqrMagnitude > 2) { Vector2 q = RuntimePanelUtils.ScreenToPanel(Root.panel, new Vector2(ms.position.ReadValue().x, Screen.height - ms.position.ReadValue().y)); if ((q - g.Where).sqrMagnitude < 70 * 70) { _scare[i] = 1.6f; AudioDirector.PlayUi("ui_hover", 0.5f); } }
             }
             if (_going != null && _go < 100) { _go += dt; if (_go > (_sheet != null ? 1.55f : 1.1f)) { _go = 100; Game.I.OpenBriefing(_going); } }

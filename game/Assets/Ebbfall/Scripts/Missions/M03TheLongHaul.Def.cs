@@ -28,7 +28,7 @@ namespace Ebbfall
                 new DialogueLine("nan", "I put the kettle on when I saw your lights. I'd like to fill it now."),
             },
             Outro = new List<StoryPanel>(),
-            Squad = new[] { "kestrel", "bulwark", "lamprey" }, SquadSize = 3, Required = new[] { "lamprey" }, Unlocks = new[] { "anvil" }, DeckGunCharges = 1, ParTime = 330,
+            Squad = new[] { "kestrel", "bulwark", "lamprey" }, SquadSize = 3, Required = new[] { "lamprey" }, Unlocks = new[] { "anvil" }, DeckGunCharges = 1, ParTime = 360,
             Ambience = new Ambience { GlobalLight = new Color(1f, 0.90f, 0.76f), LightIntensity = 1.1f, Tint = new Color(1f, 0.97f, 0.90f), Saturation = 2, Contrast = 12, Dust = 0.26f, Wind = new Vector2(3.2f, -2.5f), MusicId = "storm", AmbientLoop = "amb_storm" },
             Create = () => new M03TheLongHaul()
         };

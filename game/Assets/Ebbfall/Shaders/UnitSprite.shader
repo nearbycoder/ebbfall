@@ -58,7 +58,7 @@ Shader "Ebbfall/UnitSprite"
                 SurfaceData2D surface; InputData2D data; InitializeSurfaceData(main.rgb, main.a, half4(1, 1, 1, 1), half3(0, 0, 1), surface); InitializeInputData(i.uv, i.lightingUV, data); half4 c = CombinedShapeLightShared(surface, data);
                 // Tints recolour the machine but keep its light and shade, so it never turns into a flat cut-out.
                 c.rgb = lerp(c.rgb, _TintColor.rgb * (dot(c.rgb, half3(0.3, 0.59, 0.11)) * 1.55 + 0.08), _TintColor.a);
-                c.rgb = lerp(c.rgb, _FlashColor.rgb * 1.5, saturate(_Fx.x));
+                c.rgb = lerp(c.rgb, _FlashColor.rgb * (dot(c.rgb, half3(0.3, 0.59, 0.11)) * 2.6 + 0.3), saturate(_Fx.x));
                 // The sea meets the hull along the curve of its near side (half width in _Fx.w) and laps at it unevenly; what lies below sinks into the water colour.
                 float x = i.world.x, t = _Time.y, off = saturate(abs(x - i.world.z) / max(_Fx.w * 1.3, 0.2)); float lap = sin(x * 2.3 + t * 1.1) * 0.034 + sin(x * 5.3 - t * 1.7) * 0.022 + sin(x * 12.1 + t * 2.6) * 0.010;
                 float d = _Fx.y + _Fx.w * 0.62 * (1 - sqrt(1 - off * off)) - i.world.y + lap; half under = saturate(d * 5) * _Fx.z;

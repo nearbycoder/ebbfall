@@ -32,8 +32,17 @@ namespace Ebbfall
             else if (order == SquadOrder.FreeFire && fight && (Unit.Pos - lead.Pos).sqrMagnitude < 26 * 26) Hunt(dt);
             else if (fight && (lead.Pos - Unit.Pos).sqrMagnitude < 15 * 15) CombatStation(lead, dt);
             else Follow(lead, slot, dt);
-            GiveWay(lead, dt); if (fight && !scripted) { AimAndFire(dt); } else if (!Unit.Control.HasAim) { Unit.Control.HasAim = Unit.Def.HasTurret; Unit.Control.AimPoint = Unit.Pos + Proj.Dir(Unit.Heading + Mathf.Sin(Time.time * 0.4f + Seed * 9) * 25) * 10; }
-            if (!WeaponsFree) { Unit.Control.Primary = Unit.Control.Secondary = false; } UseKit(lead, fight, order);
+            GiveWay(lead, dt); if (fight && !scripted) { AimAndFire(dt); } else if (!scripted && Assist()) { } else if (!Unit.Control.HasAim) { Unit.Control.HasAim = Unit.Def.HasTurret; Unit.Control.AimPoint = Unit.Pos + Proj.Dir(Unit.Heading + Mathf.Sin(Time.time * 0.4f + Seed * 9) * 25) * 10; }
+            SecondGun(lead, fight); if (!WeaponsFree) { Unit.Control.Primary = Unit.Control.Secondary = false; } UseKit(lead, fight, order);
+        }
+
+        static Prop _aid; static float _aidTill;
+        /// <summary>For missions with a building to bring down: call it every frame, and while the player is shooting at the building the squad helps. Without it they leave buildings alone.</summary>
+        public static void HelpWith(Prop p) { var l = Leader; if (p == null || p.Destroyed || l == null || Time.time - l.LastFiredAt > 1.5f) return; Vector2 to = p.Position - l.Pos; float d = to.magnitude; if (d > 3 && (d > l.PrimaryRange + 3 || Mathf.Abs(Mathf.DeltaAngle(Proj.Heading(l.Control.AimPoint - l.Pos), Proj.Heading(to))) > 14)) return; _aid = p; _aidTill = Time.time + 3; }
+        bool Assist()
+        {
+            if (_aid == null || _aid.Destroyed || Time.time > _aidTill || Unit.Primary == null) return false; Vector2 to = _aid.Position - Unit.Pos; float d = to.magnitude; if (d > Unit.PrimaryRange * 0.95f || d < Unit.Primary.Def.MinRange) return false;
+            Unit.Control.HasAim = true; Unit.Control.AimPoint = _aid.Position; if (Unit.Control.Move.sqrMagnitude < 0.05f) Unit.FaceHeading = Proj.Heading(to); Unit.Control.Primary = Mathf.Abs(Mathf.DeltaAngle(Unit.GunHeading, Proj.Heading(to))) < 7; return true;
         }
 
         // ---- movement ----
@@ -45,7 +54,9 @@ namespace Ebbfall
         Vector2 Slot(Unit lead)
         {
             int i = Index(lead); float gap = lead.Def.Radius + Unit.Def.Radius; Vector2 off = i == 0 ? new Vector2(-2.6f - gap, gap * 0.5f + 1.5f) : i == 1 ? new Vector2(-2.6f - gap, -gap * 0.5f - 1.5f) : new Vector2(-6.4f - gap, i % 2 == 0 ? 0.4f : -2); Vector2 p = lead.Pos + Unit.Rot(off, _leadHeading);
-            if (Standable(p) && Perception.LineClear(lead.Pos, p)) return p; int k = _trail.Count - 1 - (i + 1) * 3; return _trail.Count > 0 ? _trail[Mathf.Clamp(k, 0, _trail.Count - 1)] : lead.Pos;
+            if (Standable(p) && Perception.LineClear(lead.Pos, p)) return p; int k = _trail.Count - 1 - (i + 1) * 3; Vector2 q = _trail.Count > 0 ? _trail[Mathf.Clamp(k, 0, _trail.Count - 1)] : lead.Pos;
+            // No room beside the leader and it has not gone anywhere yet: whoever is close enough waits where it is, or the whole squad climbs onto the leader's spot.
+            gap += 1.2f; return k < 0 && (q - lead.Pos).sqrMagnitude < gap * gap && (Unit.Pos - lead.Pos).sqrMagnitude < 100 ? Unit.Pos : q;
         }
         void Follow(Unit lead, Vector2 slot, float dt)
         {
@@ -56,13 +67,14 @@ namespace Ebbfall
         }
         void CombatStation(Unit lead, float dt)
         {
-            Vector2 t = Target.Pos, axis = (t - lead.Pos).normalized, side = new Vector2(-axis.y, axis.x); float ahead, range = Unit.PrimaryRange; switch (Unit.Def.Id) { case "bulwark": ahead = 2; break; case "kestrel": ahead = 1; break; case "lamprey": ahead = 0.5f; break; case "anvil": ahead = -5; break; default: ahead = -0.5f; break; }
+            Vector2 t = Target.Pos, axis = (t - lead.Pos).normalized, side = new Vector2(-axis.y, axis.x); float ahead, range = Unit.PrimaryRange; switch (Unit.Def.Id) { case "bulwark": ahead = 2; break; case "kestrel": ahead = 1; break; case "lamprey": ahead = 0.5f; break; case "anvil": ahead = -5; break; default: ahead = -0.5f; break; } if (Unit.Hp01 < 0.4f) ahead -= 5;
+            if (MustMoveUp && Unit.Hp01 > 0.4f && (t - lead.Pos).sqrMagnitude < 324) { Go(t, 4, dt); _fightGoal = Unit.Pos; _shift = 2; return; }
             _shift -= dt; if (_shift < 0) { _shift = Random.Range(3f, 6f); int n = Index(lead); _fightGoal = lead.Pos + axis * (ahead - n / 2 * 2.5f) + side * (n % 2 == 0 ? 1 : -1) * (4.6f + n / 2 * 3.6f + Random.Range(-0.6f, 0.9f)); if (Unit.Def.Id == "lamprey") _fightGoal = Vector2.MoveTowards(_fightGoal, t, Mathf.Max(0, (t - _fightGoal).magnitude - range * 0.8f) * 0.7f); if (!Standable(_fightGoal)) _fightGoal = World.I.Nav.NearestWalkable(_fightGoal, Unit.Def.Move, Unit.Def.Radius, 6); }
             if ((_fightGoal - lead.Pos).sqrMagnitude > 100) _shift = 0; Station(_fightGoal, 1.8f, dt); if (Unit.Control.Move.sqrMagnitude < 0.05f) Unit.FaceHeading = Proj.Heading(t - Unit.Pos);
         }
         void Hunt(float dt)
         {
-            _shift -= dt; Vector2 t = Target.Pos, from = Unit.Pos - t; float r = Mathf.Clamp(Unit.PrimaryRange * (Unit.Def.Id == "anvil" ? 0.8f : 0.68f), Unit.Primary.Def.MinRange + 2, 22); if (_shift < 0 || (_fightGoal - t).magnitude > Unit.PrimaryRange) { _shift = Random.Range(1.2f, 2.6f); float a = Proj.Heading(from) + _side * (Unit.Def.Speed > 7 ? 45 : 18); _fightGoal = t + Proj.Dir(a) * r; if (!Standable(_fightGoal)) { _side = -_side; _fightGoal = World.I.Nav.NearestWalkable(_fightGoal, Unit.Def.Move, Unit.Def.Radius, 8); } } if (!Sees) Go(LastKnown, 4, dt); else Station(_fightGoal, 1.5f, dt); if (Unit.Control.Move.sqrMagnitude < 0.05f) Unit.FaceHeading = Proj.Heading(-from);
+            _shift -= dt; Vector2 t = Target.Pos, from = Unit.Pos - t; float r = Mathf.Clamp(Unit.PrimaryRange * (Unit.Def.Id == "anvil" ? 0.8f : 0.68f), Unit.Primary.Def.MinRange + 2, 22); if (_shift < 0 || (_fightGoal - t).magnitude > Unit.PrimaryRange) { _shift = Random.Range(1.2f, 2.6f); float a = Proj.Heading(from) + _side * (Unit.Def.Speed > 7 ? 45 : 18); _fightGoal = t + Proj.Dir(a) * r; if (!Standable(_fightGoal)) { _side = -_side; _fightGoal = World.I.Nav.NearestWalkable(_fightGoal, Unit.Def.Move, Unit.Def.Radius, 8); } } if (!Sees || MustMoveUp) Go(LastKnown, 4, dt); else Station(_fightGoal, 1.5f, dt); if (Unit.Control.Move.sqrMagnitude < 0.05f) Unit.FaceHeading = Proj.Heading(-from);
         }
         /// <summary>Clear the lane the player, or a convoy truck, is driving down before they have to push.</summary>
         void GiveWay(Unit lead, float dt)
@@ -77,9 +89,29 @@ namespace Ebbfall
         }
 
         // ---- abilities and secondaries ----
+        /// <summary>Mines, smoke and bombs are not for firing at whatever is in range: decided here every frame, dug in or not.</summary>
+        void SecondGun(Unit lead, bool fight)
+        {
+            var s = Unit.Secondary; if (s == null || Target == null) return; float d = (Target.Pos - Unit.Pos).magnitude; switch (s.Def.Projectile)
+            {
+                case ProjectileKind.Mine: Unit.Control.Secondary = fight && d < 9 && !Target.IsAir && (Target.Parent != null || Target.Def.IsBoss || Time.time - Unit.LastHitAt < 2); break;
+                case ProjectileKind.Smoke: Screen(lead, fight, s); break;
+                case ProjectileKind.Bomb: Unit.Control.Secondary = fight && d < 2.5f && !Target.IsAir; break;
+            }
+        }
+        /// <summary>
+        /// Smoke goes down in front of whoever is being hurt, the leader first, and not on the thing that is doing it: the enemy loses
+        /// sight of them, and a boss stays in plain view for everybody who has to shoot it. Never against a boss in pieces: smoke blinds both sides, and there is a clock running.
+        /// </summary>
+        void Screen(Unit lead, bool fight, WeaponSlot s)
+        {
+            Unit.Control.Secondary = false; if (!fight || !WeaponsFree || s.Cool > 0.02f || Target.Parent != null) return; bool boss = Target.Def.IsBoss; bool Hurt(Unit u, float below) => u.Hp01 < below && Time.time - u.LastHitAt < 2; var who = Hurt(lead, boss ? 0.92f : 0.5f) ? lead : Hurt(Unit, boss ? 0.92f : 0.5f) ? Unit : null; if (who == null) return;
+            Vector2 to = Target.Pos - who.Pos; float gap = to.magnitude; if (gap < (boss ? 9 : 5)) return; Vector2 at = who.Pos + to / gap * Mathf.Min(5, gap * 0.5f), from = at - Unit.Pos; float d = from.magnitude; if (d < s.Def.MinRange || d > s.Def.Range) return;
+            Unit.Control.AimPoint = at; Unit.Control.Primary = false; Unit.Control.Secondary = Mathf.Abs(Mathf.DeltaAngle(Unit.GunHeading, Proj.Heading(from))) < 8;
+        }
         void UseKit(Unit lead, bool fight, SquadOrder order)
         {
-            if (Unit.DugIn) { bool leave = !fight && order != SquadOrder.Hold || (lead.Pos - Unit.Pos).sqrMagnitude > 400 && order != SquadOrder.Hold; if (leave && _ability <= 0) { Unit.Control.Ability = true; _ability = 1.5f; } return; }
+            if (Unit.DugIn) { bool leave = Unit.Hp01 < 0.4f && Time.time - Unit.LastHitAt < 1 || !fight && order != SquadOrder.Hold || (lead.Pos - Unit.Pos).sqrMagnitude > 400 && order != SquadOrder.Hold; if (leave && _ability <= 0) { Unit.Control.Ability = true; _ability = 1.5f; } return; }
             if (_ability > 0 || Unit.AbilityReadyIn > 0) return; bool hit = Time.time - Unit.LastHitAt < 0.8f, use = false;
             switch (Unit.Def.Ability)
             {
@@ -88,10 +120,9 @@ namespace Ebbfall
                 case "skip": use = Unit.MissilesInbound > 0 && MissileClose() || hit && Unit.Hp01 < 0.4f; break;
                 case "updraft": use = Unit.MissilesInbound > 0 || hit && Unit.Hp01 < 0.45f; break;
                 case "weld": { float need = 0; var all = Unit.All; for (int i = 0; i < all.Count; i++) if (all[i].Team == Unit.Team && (all[i].Pos - Unit.Pos).sqrMagnitude < 60) need += 1 - all[i].Hp01; use = need > 0.55f; break; }
-                case "dig_in": use = fight && Target != null && (Target.Pos - Unit.Pos).magnitude < Unit.PrimaryRange * 1.25f && (Target.Pos - Unit.Pos).magnitude > 8 && (lead.Pos - Unit.Pos).sqrMagnitude < 200 && lead.Velocity.sqrMagnitude < 9; break;
+                case "dig_in": use = fight && Unit.Hp01 > 0.5f && Target != null && (Target.Pos - Unit.Pos).magnitude < Unit.PrimaryRange * 1.25f && (Target.Pos - Unit.Pos).magnitude > 8 && (lead.Pos - Unit.Pos).sqrMagnitude < 200 && lead.Velocity.sqrMagnitude < 9; break;
             }
             if (use) { Unit.Control.Ability = true; _ability = 1; }
-            if (fight && Unit.Secondary != null && Target != null) { float d = (Target.Pos - Unit.Pos).magnitude; if (Unit.Secondary.Def.Projectile == ProjectileKind.Mine) Unit.Control.Secondary = d < 9 && hit && !Target.IsAir; else if (Unit.Secondary.Def.Projectile == ProjectileKind.Smoke) Unit.Control.Secondary = lead.Hp01 < 0.4f && Time.time - lead.LastHitAt < 1; else if (Unit.Secondary.Def.Projectile == ProjectileKind.Bomb) Unit.Control.Secondary = d < 2.5f && !Target.IsAir; }
         }
         bool MissileClose() => Unit.MissilesInbound > 0 && Seed * 0.6f + 0.4f > Random.value;
     }

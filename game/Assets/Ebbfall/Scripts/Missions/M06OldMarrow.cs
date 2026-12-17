@@ -9,16 +9,16 @@ namespace Ebbfall
     {
         public override IEnumerator[] Stages() => new[] { Descent(), Crawlers(), Drag(), Heart() };
         public override float StartHeading(int stage) => stage == 0 ? 178 : 60;
-        Unit _boss, _pump; MarrowBrain _m; int _houses; bool _ending; readonly List<Topple> _down = new List<Topple>();
+        Unit _boss, _pump; MarrowBrain _m; int _houses; bool _ending, _named; readonly List<Topple> _down = new List<Topple>();
         static int _lostHouses; Vector2 Entry(string z) => World.Zone(z).Center;
 
         public override void Prepare(int stage)
         {
             if (stage == 0) _lostHouses = 0; bool west = stage == 0 || stage == 3; Vector2 at = stage == 0 ? V(72, 38.6f) : stage == 1 ? V(56, 45) : stage == 2 ? V(62, 59) : V(62, 79);
-            _boss = Enemy("old_marrow", at, west ? 180 : 0, "boss"); _m = (MarrowBrain)_boss.Brain; _boss.MaxHp = _boss.Hp = _boss.Def.MaxHp * (Balance.Level == Difficulty.Calm ? 1.8f : Balance.Level == Difficulty.Squall ? 2.6f : 2.5f); _m.LegBroken += LegGone; _m.BeltBroken += () => Chatter("jory", "Conveyor's gone! It's dragging its own dirt!"); _ = Dig.Here;
+            _boss = Enemy("old_marrow", at, west ? 180 : 0, "boss"); _m = (MarrowBrain)_boss.Brain; _boss.MaxHp = _boss.Hp = _boss.Def.MaxHp * (Balance.Level == Difficulty.Calm ? 1.8f : Balance.Level == Difficulty.Squall ? 2.5f : 2.4f); _m.LegBroken += LegGone; _m.BeltBroken += () => Chatter("jory", "Conveyor's gone! It's dragging its own dirt!"); _ = Dig.Here;
             if (stage > 0) Trench(stage == 1 ? V(81, 37) : V(81, 37), V(50, 39)); if (stage > 1) { Trench(V(50, 45), V(74, 47)); Trench(V(67, 48), V(67, 59)); } if (stage > 2) Trench(V(56.6f, 60), V(56.6f, 78));
             if (stage == 2) _m.Break(1, 3); if (stage == 3) { _m.OpenWhen = Beneath; _m.Break(0, 1, 2, 3); }
-            GameEvents.RaiseBossChanged("Old Marrow", "It has never been switched off");
+            if (_named = stage > 0) GameEvents.RaiseBossChanged("Old Marrow", "It has never been switched off");
             var house = World.Tagged("pump")[0]; house.Hp = 1e6f; _pump = Unit.Spawn("marrow_leg", house.Position, 90, Team.Halyard, "pump"); if (_pump.Brain != null) { Object.Destroy(_pump.Brain); _pump.Brain = null; } _pump.Label = "Pump house"; _pump.MaxHp = _pump.Hp = 1000; _pump.BodyRadius = 2.9f; _pump.OnDestroyed += (_, d) => PumpLost(house);
             foreach (var h in World.Tagged("house").ToArray()) { h.Hp = 260; h.OnDestroyed += _ => { if (_ending) return; _lostHouses++; FailGoal("town"); Chatter("nan", "That was somebody's kitchen."); }; } foreach (var g in World.Tagged("gantry")) { g.Hp = 330; var it = g; g.OnDestroyed += _ => Drop(it); }
             Goal("town", "Lose no building in Pilings", () => new Vector2[0], 0, true); if (_lostHouses > 0) FailGoal("town");
@@ -30,6 +30,25 @@ namespace Ebbfall
         public override void Tick()
         {
             Waves.SaveSmoke(); var cam = CameraRig.I; var a = Squad.Active; if (cam == null || a == null) return; bool near = _boss != null && _boss.Alive && (a.Position - _boss.Position).sqrMagnitude < 30 * 30; cam.BaseSize = Mathf.MoveTowards(cam.BaseSize, near ? _m.Haul != null ? 13.8f : 12.8f : 10.5f, Time.deltaTime * 0.9f);
+            // Lean toward it, so the fight is with a machine and not with the edge of the screen. It stands under the bunting otherwise: up needs more than sideways.
+            Vector2 to = near && !_ending ? _boss.Position + V(0, 1.5f) - a.Position : default; cam.Lean = Vector2.MoveTowards(cam.Lean, V(Mathf.Clamp(to.x * 0.42f, -8, 8), Mathf.Clamp(to.y * 0.5f, -5.6f, 7)), Time.deltaTime * 7); Glow();
+        }
+        // ---- its lamps: it has worked three shifts a day for forty-one years, and lights its own way ----
+        UnityEngine.Rendering.Universal.Light2D _flood; readonly List<SpriteRenderer> _bulbs = new List<SpriteRenderer>(); float _lit;
+        static readonly Vector3[] Bulbs = { new Vector3(0.5f, 5.1f, 1.5f), new Vector3(3.4f, 0.1f, 1), new Vector3(5.2f, 2.6f, 0.9f), new Vector3(-3.5f, 2.9f, 0.9f), new Vector3(-7.4f, 1.1f, 0.9f), new Vector3(-1.9f, 0.3f, 0.8f) };
+        void Glow()
+        {
+            if (_boss == null || !_boss.Alive || _ending) { if (_flood != null) { _lit = Mathf.MoveTowards(_lit, 0, Time.deltaTime * 2.2f); Shine(_flood.transform.position, 1); if (_lit <= 0) { Object.Destroy(_flood.gameObject); foreach (var b in _bulbs) Object.Destroy(b.gameObject); _bulbs.Clear(); _flood = null; } } return; }
+            if (_flood == null)
+            {
+                _flood = new GameObject("marrow lamps").AddComponent<UnityEngine.Rendering.Universal.Light2D>(); _flood.transform.SetParent(World.transform, false); _flood.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point; _flood.color = new Color(1, 0.84f, 0.62f); _flood.pointLightInnerRadius = 3.5f; _flood.pointLightOuterRadius = 12; _flood.falloffIntensity = 0.55f; _flood.shadowsEnabled = false;
+                foreach (var b in Bulbs) { var r = Proc.Renderer("lamp", World.transform, Proc.Glow, Proc.Additive, Layers.Air, 20); r.transform.localScale = Vector3.one * b.z; _bulbs.Add(r); }
+            }
+            _lit = Mathf.MoveTowards(_lit, _m.Dazed ? Mathf.PerlinNoise(Time.time * 9, 3) * 0.7f : 1, Time.deltaTime * 5); Shine(_boss.Position, _m.West ? -1 : 1);
+        }
+        void Shine(Vector2 at, int side)
+        {
+            if (!_ending) _flood.transform.position = at + V(0, 0.6f); _flood.intensity = 1.15f * _lit; for (int i = 0; i < _bulbs.Count; i++) { if (!_ending) _bulbs[i].transform.position = at + V(Bulbs[i].x * side, Bulbs[i].y); _bulbs[i].color = new Color(1, 0.8f, 0.5f, 0.75f * _lit * (i == 0 ? 0.55f + 0.45f * Mathf.Sin(Time.time * 3.2f) : 1)); }
         }
         void Trench(Vector2 a, Vector2 z) { float l = (z - a).magnitude; for (float d = 0; d <= l; d += 1.2f) Dig.Here.Bite(Vector2.Lerp(a, z, d / l), 2.1f, 0.8f); }
         void Pickets()
@@ -63,12 +82,12 @@ namespace Ebbfall
         IEnumerator Crawlers()
         {
             _m.Working = false; _m.Gait = 1; if (_boss.Brain.Target == null) _boss.Brain.Alert(Squad.Active.Position); Goal("legs", "Break Old Marrow's four crawlers", LegMarks, 4); Chatter("ilse", "It's noticed you. I don't think it's noticed anybody in forty-one years."); if (Squad.Active != null && (Squad.Active.Position.x - _boss.Position.x) * (_m.West ? -1 : 1) < 0) _m.Turn(); _m.Chase = Hunt;
-            yield return Wait(4); Chatter("brakka", "Legs first."); float brood = 13, guard = 24; int calls = 0; while (_m.LegsLeft > 2)
+            yield return Wait(3.2f); if (!_named) { _named = true; GameEvents.RaiseBossChanged("Old Marrow", "It has never been switched off"); } yield return Wait(0.8f); Chatter("brakka", "Legs first."); float brood = 13, guard = 24; int calls = 0; while (_m.LegsLeft > 2)
             {
-                brood -= Time.deltaTime; guard -= Time.deltaTime; if (brood <= 0) { brood = 21 * Balance.Pace; if (Count("brood") < 4) _m.Hatch(Balance.Level == Difficulty.Squall ? 4 : Balance.Level == Difficulty.Calm ? 2 : 3); if (calls++ == 0) Chatter("jory", "It's got drones in its stomach!"); }
+                brood -= Time.deltaTime; guard -= Time.deltaTime; if (brood <= 0) { brood = 21 * Balance.Pace; if (Count("brood") < 4) _m.Hatch(Balance.Level == Difficulty.Calm ? 2 : 3); if (calls++ == 0) Chatter("jory", "It's got drones in its stomach!"); }
                 if (guard <= 0) { guard = 34 * Balance.Pace; if (Count("relief") < 3) Relief1(); } yield return null;
             }
-            Checkpoint(2, "Two crawlers down");
+            Checkpoint(2, "Two crawlers down"); PatchUp();
         }
         static int Count(string tag) { int n = 0; foreach (var u in Unit.All) if (u.Tag == tag && u.Alive) n++; return n; }
         void Relief1() { bool east = Squad.Active == null || Squad.Active.Position.x < Pit.x; Vector2 at = east ? V(101, 35) : V(20, 60), to = east ? V(80, 49) : V(50, 59); if (Waves.Seen(at, 2)) return; for (int i = 0; i < 2; i++) { var u = Enemy(i == 1 && Balance.Level != Difficulty.Calm ? "assessor" : "bailiff", World.Nav.NearestWalkable(at + V(0, i * 3), MoveKind.Tracked, 1.4f), east ? 200 : 60, "relief"); u.Brain.SetOrder(Order.AttackMove(to)); } }
@@ -85,11 +104,11 @@ namespace Ebbfall
             Chatter("ilse", "It's lost interest in you. It's hungry. Pilings is right at the top of that ramp."); _m.Haul = Climb(); Run(Look.Toward(V(62, 84), 0.5f, 14, 5)); yield return Wait(3.4f); if (_m.LegsLeft > 0) { _m.OpenBelt(Balance.Level == Difficulty.Calm ? 600 : 850); foreach (var l in _m.Legs) if (l != null) l.DamageTakenMultiplier = Balance.Level == Difficulty.Calm ? 0.7f : 0.5f; _m.BeltBroken += () => { foreach (var l in _m.Legs) if (l != null) l.DamageTakenMultiplier = 1; }; } Chatter("jory", "The belt's open at the back! Shoot the belt!"); float brood = 14, home = 0, warn = 0; bool crane = false, near = false;
             while (_m.LegsLeft > 0)
             {
-                float dt = Time.deltaTime; if ((brood -= dt) <= 0) { brood = 20 * Balance.Pace; if (Count("brood") < 4) _m.Hatch(Balance.Level == Difficulty.Squall ? 4 : 2); } float y = _boss.Position.y; if (!crane && y > 66) { crane = true; if (World.Tagged("gantry").Count > 0) Chatter("oda", "Those cranes over the cut aren't bolted to much. I'd wait until it's underneath."); }
+                float dt = Time.deltaTime; if ((brood -= dt) <= 0) { brood = 20 * Balance.Pace; if (Count("brood") < 4) _m.Hatch(Balance.Level == Difficulty.Squall ? 3 : 2); } float y = _boss.Position.y; if (!crane && y > 66) { crane = true; if (World.Tagged("gantry").Count > 0) Chatter("oda", "Those cranes over the cut aren't bolted to much. I'd wait until it's underneath."); }
                 foreach (var t in _down) if (t != null && t.Down && Vector2.Distance(Vector2.Lerp(t.Foot, t.Tip, 0.6f), _boss.Position) < 6.4f) { _m.Daze(5); t.Clear(); _down.Remove(t); Chatter("jory", "It's eating the crane."); break; }
-                if (!near && y > 88) { near = true; Chatter("nan", "It's at the top of the street."); foreach (var q in new List<People.Person>(People.Here.All)) { q.Speed = Random.Range(2.8f, 3.8f); q.Delay = Random.Range(0.05f, 1.2f); People.Here.Walk(q, x => People.Here.Remove(x), V(q.At.x + (q.At.x - 57) * 0.5f, 117)); } } if ((home -= dt) <= 0) { home = 0.5f; Vector2 w = _m.Wheel; float d = Vector2.Distance(w, PumpHouse); if (d < 5.2f) { _pump.TakeDamage(new DamageInfo { Amount = Balance.Level == Difficulty.Squall ? 23 : 19, Kind = DamageKind.Script, Source = _boss, Point = PumpHouse }); Fx.Play("debris_wood", PumpHouse, 90, 1.4f, 1); Fx.Play("sparks", PumpHouse, 90, 1.4f, 1); Fx.Shake(0.3f, PumpHouse); if ((warn -= 0.5f) <= 0) { warn = 9; GameEvents.RaiseToast("It is eating the pump house", ToastKind.Bad); } } } yield return null;
+                if (!near && y > 88) { near = true; Chatter("nan", "It's at the top of the street."); foreach (var q in new List<People.Person>(People.Here.All)) { q.Speed = Random.Range(2.8f, 3.8f); q.Delay = Random.Range(0.05f, 1.2f); People.Here.Walk(q, x => People.Here.Remove(x), V(q.At.x + (q.At.x - 57) * 0.5f, 117)); } } if ((home -= dt) <= 0) { home = 0.5f; Vector2 w = _m.Wheel; float d = Vector2.Distance(w, PumpHouse); if (d < 5.2f) { _pump.TakeDamage(new DamageInfo { Amount = Balance.Level == Difficulty.Squall ? 23 : 14, Kind = DamageKind.Script, Source = _boss, Point = PumpHouse }); Fx.Play("debris_wood", PumpHouse, 90, 1.4f, 1); Fx.Play("sparks", PumpHouse, 90, 1.4f, 1); Fx.Shake(0.3f, PumpHouse); if ((warn -= 0.5f) <= 0) { warn = 9; GameEvents.RaiseToast("It is eating the pump house", ToastKind.Bad); } } } yield return null;
             }
-            Complete("pump"); Checkpoint(3, "On its belly");
+            while (!_pump.Alive) yield return null; Complete("pump"); Checkpoint(3, "On its belly"); PatchUp(0.5f);
         }
         IEnumerable<Vector2> Slow() { foreach (var g in World.Tagged("gantry")) if (!g.Destroyed && Mathf.Abs(_boss.Position.y - g.Position.y) < 5.5f) yield return g.Position; }
         void Drop(Prop g)
@@ -110,7 +129,7 @@ namespace Ebbfall
             _m.Chase = null; _m.OpenWhen = Beneath; _pump.Invulnerable = true; foreach (var g in World.Tagged("gantry")) g.Hp = 1e6f; GameEvents.RaiseBossChanged("Old Marrow", "On its belly, still digging"); Complete("legs"); Goal("boom", "Get under the boom, into the cut", () => new[] { Boom }); yield return Wait(0.8f); Chatter("ilse", "The heart's behind a shutter. It only opens on the digging side.");
             var ring = Mark(); float brood = 9; while (!_m.CoreOpen) { if ((brood -= Time.deltaTime) <= 0) { brood = 18 * Balance.Pace; if (Count("brood") < 3) _m.Hatch(2); } ring.transform.position = Boom; yield return null; }
             Object.Destroy(ring.gameObject); Complete("boom"); Goal("heart", "Stop its heart", () => new[] { _m.Core }); Chatter("brakka", "There. Put it out."); bool fell = false; _m.Falling += () => fell = true; brood = 12;
-            while (!fell && _boss != null && _boss.Alive) { if ((brood -= Time.deltaTime) <= 0) { brood = 17 * Balance.Pace; if (Count("brood") < 4) _m.Hatch(Balance.Level == Difficulty.Squall ? 4 : 2); } yield return null; }
+            while (!fell && _boss != null && _boss.Alive) { if ((brood -= Time.deltaTime) <= 0) { brood = 17 * Balance.Pace; if (Count("brood") < 4) _m.Hatch(Balance.Level == Difficulty.Squall ? 3 : 2); } yield return null; }
             _ending = true; Complete("heart"); if (_lostHouses == 0 && World.Tagged("house").Count > 0) Complete("town"); yield return Fall(); yield return Wait(3.4f); HandBack();
         }
         SpriteRenderer Mark() { var r = Proc.Renderer("boom mark", World.transform, Proc.Ring(0.045f, 18, 0.6f), Proc.Unlit, Layers.Decal, 870); r.transform.localScale = new Vector3(6.4f, 6.4f, 1); r.color = new Color(1, 0.72f, 0.28f, 0.75f); return r; }

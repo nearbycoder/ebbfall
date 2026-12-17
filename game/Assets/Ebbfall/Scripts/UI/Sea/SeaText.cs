@@ -95,6 +95,11 @@ namespace Ebbfall
         public SeaWord Printed(Color? colour = null) { Brush.Stain = 0; Brush.Wear = 0.55f; Brush.Print = true; Brush.Colour = colour ?? SeaPaint.Print; Touch(); return this; }
         public float TextWidth => _t.Width; public float TextHeight => _t.Height; public int Lines => _t.Lines; public int Length => _t.Count;
 
+        /// <summary>Room to leave under a big word before the next line, so that the tail of a g or a y does not run into it.</summary>
+        public float Tail => _text.IndexOfAny(Tails) >= 0 ? _size * 0.13f : 0; static readonly char[] Tails = { 'g', 'j', 'p', 'q', 'y', 'Q' };
+
+        /// <summary>Bring the lines of a wrapped text to about the same length, without adding one, so no word is left alone on the last.</summary>
+        public SeaWord Even() { int n = Lines; if (_wrap <= 0 || n < 2) return this; float good = _wrap, least = _wrap * 0.5f; for (float r = _wrap - 14; r > least; r -= 14) { Wrap = r; if (Lines > n) break; good = r; } Wrap = good; return this; }
         /// <summary>Write the text letter by letter.</summary>
         public void Type(string text, float perSecond = 46) { _text = text ?? ""; Layout(); _shown = 0; _cps = perSecond; Touch(); }
         public void Finish() { if (Done) return; _shown = 1e6f; Touch(); }

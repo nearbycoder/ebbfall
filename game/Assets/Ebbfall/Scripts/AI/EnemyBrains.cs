@@ -121,15 +121,15 @@ namespace Ebbfall
         /// <summary>Raised when this lamp is the one that gives the alarm.</summary>
         public static event System.Action<SearchlightBrain, Unit> Caught;
         float _aim, _base, _lostT, _pause, _power = 1, _click, _flare; int _dir = 1; Light2D _light; SpriteRenderer _beam, _lens; Unit _caught; float _beamLen;
-        const int Rays = 19, Rings = 4; Mesh _fan; MeshRenderer _fanR; LineRenderer _wire; readonly Vector3[] _v = new Vector3[Rays * Rings]; readonly Color[] _c = new Color[Rays * Rings]; readonly float[] _far = new float[Rays]; int _beat; float _open;
-        static readonly float[] RingAt = { 0.03f, 0.3f, 0.66f, 1 };
+        const int Rays = 19, Rings = 5; Mesh _fan; MeshRenderer _fanR; LineRenderer _wire; readonly Vector3[] _v = new Vector3[Rays * Rings]; readonly Color[] _c = new Color[Rays * Rings]; readonly float[] _far = new float[Rays]; int _beat; float _open;
+        static readonly float[] RingAt = { 0.03f, 0.3f, 0.66f };
         protected override void OnAttach()
         {
             _base = _aim = Unit.Heading; _dir = Seed < 0.5f ? 1 : -1; Reach = _beamLen = Unit.Def.SightRange; _open = _beamLen; _beat = Seed < 0.5f ? 0 : 1; var go = new GameObject("beam"); go.transform.SetParent(transform, false); _light = go.AddComponent<Light2D>(); _light.lightType = Light2D.LightType.Point; _light.pointLightInnerAngle = HalfAngle * 1.5f; _light.pointLightOuterAngle = HalfAngle * 2.5f; _light.falloffIntensity = 0.35f; _light.shadowsEnabled = false;
             _beam = Proc.Renderer("cone", transform, Cone, Proc.Additive, Layers.Overlay, -5); _lens = Proc.Renderer("lens", transform, Proc.Glow, Proc.Additive, Layers.Overlay, -4);
             _fan = new Mesh { name = "Beam" }; _fan.MarkDynamic(); var uv = new Vector2[_v.Length]; for (int i = 0; i < uv.Length; i++) uv[i] = new Vector2(0.5f, 0.5f); var t = new int[(Rays - 1) * (Rings - 1) * 6]; int n = 0; for (int r = 0; r < Rings - 1; r++) for (int i = 0; i < Rays - 1; i++) { int a = r * Rays + i; t[n++] = a; t[n++] = a + Rays; t[n++] = a + 1; t[n++] = a + 1; t[n++] = a + Rays; t[n++] = a + Rays + 1; }
             _fan.vertices = _v; _fan.uv = uv; _fan.triangles = t; _fan.bounds = new Bounds(Vector3.zero, Vector3.one * 90); if (_fanMat == null) _fanMat = new Material(Proc.Additive) { mainTexture = Proc.Pixel.texture, name = "Beam" };
-            var f = new GameObject("fan"); f.transform.SetParent(transform, false); f.AddComponent<MeshFilter>().sharedMesh = _fan; _fanR = f.AddComponent<MeshRenderer>(); _fanR.sharedMaterial = _fanMat; _fanR.sortingLayerName = Layers.Decal; _fanR.sortingOrder = 950;
+            var f = new GameObject("fan"); f.transform.SetParent(transform, false); f.AddComponent<MeshFilter>().sharedMesh = _fan; _fanR = f.AddComponent<MeshRenderer>(); _fanR.sharedMaterial = _fanMat; _fanR.sortingLayerName = Layers.Decal; _fanR.sortingOrder = World.OverWater + 50;
             _wire = new GameObject("wire").AddComponent<LineRenderer>(); _wire.transform.SetParent(transform, false); _wire.sharedMaterial = _fanMat; _wire.positionCount = 2; _wire.useWorldSpace = true; _wire.sortingLayerName = Layers.Overlay; _wire.sortingOrder = -3; _wire.enabled = false;
         }
         static Material _fanMat; void OnDestroy() { if (_fan != null) Destroy(_fan); }
@@ -173,13 +173,17 @@ namespace Ebbfall
             float s = 1.5f + 1.4f * Suspicion + 3 * _flare; _lens.transform.localPosition = top; _lens.transform.localScale = new Vector3(s, s, 1); b.a = p * (0.6f + 0.4f * Suspicion); _lens.color = b;
             bool wire = _caught != null && Suspicion > 0.02f || _flare > 0.25f && Target != null; _wire.enabled = wire; if (!wire) return; var t = _caught != null ? _caught : Target; if (t == null) { _wire.enabled = false; return; } var lin = c.linear; lin.a = Mathf.Clamp01(0.25f + Suspicion * 0.75f) * p; _wire.startColor = lin; _wire.endColor = lin; _wire.startWidth = 0.05f; _wire.endWidth = 0.06f + 0.14f * Suspicion; _wire.SetPosition(0, (Vector2)transform.position + top); _wire.SetPosition(1, Proj.Lift(t.Pos, 0.6f + t.Height));
         }
+        Vector2 Ray(float h, int i) => Proj.Dir(h + (i == 0 ? -1.06f : i == Rays - 1 ? 1.06f : Mathf.Lerp(-1, 1, (i - 1) / (Rays - 3f))) * HalfAngle);
         /// <summary>The lit ground, ray by ray, stopping at whatever stands in the way.</summary>
         void Fan(Vector2 me, float h, Color c, float a)
         {
-            float sum = 0; var nav = World.I?.Nav; for (int i = 0; i < Rays; i++)
+            float sum = 0; var nav = World.I?.Nav; for (int i = 0; i < Rays; i++) { float far = _beamLen; if (nav != null && nav.Raycast(me, me + Ray(h, i) * _beamLen, out var hit)) far = Mathf.Max(1.2f, (hit - me).magnitude + 0.4f); _far[i] = far; if (i >= 5 && i < Rays - 5) sum += far; }
+            // What stands in the way is known cell by cell. Light does not end in squares: round the steps off, and let the last yard fade.
+            for (int pass = 0; pass < 2; pass++) { float last = _far[0]; for (int i = 1; i < Rays - 1; i++) { float was = _far[i]; _far[i] = Mathf.Min(was + 0.5f, (last + 2 * was + _far[i + 1]) * 0.25f); last = was; } _far[0] = _far[1]; _far[Rays - 1] = _far[Rays - 2]; }
+            for (int i = 0; i < Rays; i++)
             {
-                float k = i == 0 ? -1.06f : i == Rays - 1 ? 1.06f : Mathf.Lerp(-1, 1, (i - 1) / (Rays - 3f)); Vector2 d = Proj.Dir(h + k * HalfAngle); float far = _beamLen; if (nav != null && nav.Raycast(me, me + d * _beamLen, out var hit)) far = Mathf.Max(1.2f, (hit - me).magnitude + 0.4f); _far[i] = far; if (i >= 5 && i < Rays - 5) sum += far; bool rim = i == 0 || i == Rays - 1; float edge = i == 1 || i == Rays - 2 ? 1.7f : 1;
-                for (int r = 0; r < Rings; r++) { float at = far * RingAt[r], q = at / _beamLen; int v = r * Rays + i; _v[v] = new Vector3(d.x * at, d.y * at + 0.02f, 0); c.a = rim ? 0 : a * edge * Mathf.Lerp(1.25f, 0.7f, q) * (r == Rings - 1 && far >= _beamLen ? 0.55f : 1); _c[v] = c; }
+                Vector2 d = Ray(h, i); float far = _far[i], edge = i == 1 || i == Rays - 2 ? 1.7f : 1; bool rim = i == 0 || i == Rays - 1;
+                for (int r = 0; r < Rings; r++) { float at = r < 3 ? far * RingAt[r] : r == 3 ? Mathf.Max(far * 0.72f, far - 1.1f) : far + 0.35f; int v = r * Rays + i; _v[v] = new Vector3(d.x * at, d.y * at + 0.02f, 0); c.a = rim || r == 4 ? 0 : a * edge * Mathf.Lerp(1.25f, 0.7f, at / _beamLen); _c[v] = c; }
             }
             _open = Mathf.Lerp(_open, sum / (Rays - 10), 0.35f); _fan.SetVertices(_v); _fan.SetColors(_c);
         }

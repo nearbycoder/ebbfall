@@ -19,7 +19,11 @@ namespace Ebbfall
             public readonly int[][] Region = new int[Classes][]; public bool Ready;
         }
         const int Classes = 5; const int ClearScale = 16; const float MaxClear = 8;
-        /// <summary>Clearance a path needs per size class. Slightly under the true radius: hulls are not circles.</summary>
+        /// <summary>
+        /// Clearance a path needs per size class. Slightly under the true radius: hulls are not circles. The smallest class is the one
+        /// the half-unit steps of the grid cannot measure: 0.5 is a cell beside a wall, which is fine, and also a slot one cell wide,
+        /// which the hull (0.56 each side) does not fit. Slots are therefore shut separately, see Slot and Wide.
+        /// </summary>
         static readonly float[] Need = { 0.5f, 1.1f, 1.5f, 3.0f, 4.6f };
         static int ClassOf(float r) => r <= 0.92f ? 0 : r <= 1.52f ? 1 : r <= 2.1f ? 2 : r <= 3.6f ? 3 : 4;
 
@@ -91,8 +95,15 @@ namespace Ebbfall
                 if (l.Pass[i] == 0) { l.Clear[i] = 0; continue; }
                 float ax = Mathf.Max(0, _dx[i] - 0.5f), ay = Mathf.Max(0, _dy[i] - 0.5f);
                 l.Clear[i] = (byte)Mathf.Min(255, Mathf.Min(MaxClear, Mathf.Sqrt(ax * ax + ay * ay)) * ClearScale);
+                if (l.Clear[i] < ClearScale && Slot(l, x, y)) l.Clear[i] = ClearScale / 2 - 1;
             }
         }
+        bool Open(Layer l, int x, int y) => x >= 0 && y >= 0 && x < _w && y < _h && l.Pass[y * _w + x] != 0;
+        bool Square(Layer l, int x, int y) => Open(l, x, y) && Open(l, x + 1, y) && Open(l, x, y + 1) && Open(l, x + 1, y + 1);
+        /// <summary>Not part of any open two by two square: too tight for every hull there is.</summary>
+        bool Slot(Layer l, int x, int y) => !Square(l, x, y) && !Square(l, x - 1, y) && !Square(l, x, y - 1) && !Square(l, x - 1, y - 1);
+        /// <summary>Room for the smallest hull on the step from a cell to the next one right (or up): two open cells abreast on the same side.</summary>
+        bool Wide(Layer l, int x, int y, bool up) => up ? Square(l, x, y) || Square(l, x - 1, y) : Square(l, x, y) || Square(l, x, y - 1);
         void Relax(int i, int from, int ox, int oy)
         {
             int nx = _dx[from] + ox, ny = _dy[from] + oy, cx = _dx[i], cy = _dy[i];
@@ -111,10 +122,10 @@ namespace Ebbfall
                 while (head < tail)
                 {
                     int i = _queue[head++], x = i % _w, y = i / _w;
-                    if (x > 0 && r[i - 1] == 0 && l.Clear[i - 1] >= need) { r[i - 1] = id; _queue[tail++] = i - 1; }
-                    if (x < _w - 1 && r[i + 1] == 0 && l.Clear[i + 1] >= need) { r[i + 1] = id; _queue[tail++] = i + 1; }
-                    if (y > 0 && r[i - _w] == 0 && l.Clear[i - _w] >= need) { r[i - _w] = id; _queue[tail++] = i - _w; }
-                    if (y < _h - 1 && r[i + _w] == 0 && l.Clear[i + _w] >= need) { r[i + _w] = id; _queue[tail++] = i + _w; }
+                    if (x > 0 && r[i - 1] == 0 && l.Clear[i - 1] >= need && (cls > 0 || Wide(l, x - 1, y, false))) { r[i - 1] = id; _queue[tail++] = i - 1; }
+                    if (x < _w - 1 && r[i + 1] == 0 && l.Clear[i + 1] >= need && (cls > 0 || Wide(l, x, y, false))) { r[i + 1] = id; _queue[tail++] = i + 1; }
+                    if (y > 0 && r[i - _w] == 0 && l.Clear[i - _w] >= need && (cls > 0 || Wide(l, x, y - 1, true))) { r[i - _w] = id; _queue[tail++] = i - _w; }
+                    if (y < _h - 1 && r[i + _w] == 0 && l.Clear[i + _w] >= need && (cls > 0 || Wide(l, x, y, true))) { r[i + _w] = id; _queue[tail++] = i + _w; }
                 }
             }
             return l.Region[cls] = r;
@@ -139,7 +150,7 @@ namespace Ebbfall
             var l = For(kind); int need = (int)(Need[ClassOf(radius)] * ClearScale);
             if (_map.InBounds(p) && l.Clear[Cell(p)] >= need) return p;
             int c = NearestCell(l, p, need, maxSearch, null, 0); if (c >= 0) return Centre(c);
-            c = NearestCell(l, p, ClearScale / 2, maxSearch, null, 0);      // nothing roomy: anywhere passable will do
+            c = NearestCell(l, p, 1, maxSearch, null, 0);      // nothing roomy: anywhere passable will do
             return c >= 0 ? Centre(c) : p;
         }
 
@@ -209,7 +220,7 @@ namespace Ebbfall
             _run++; _heapCount = 0; int gx = goal % _w, gy = goal / _w; float min = kind == MoveKind.Wheeled ? 0.75f : 0.88f;
             float H(int i) { int dx = Mathf.Abs(i % _w - gx), dy = Mathf.Abs(i / _w - gy); return (Mathf.Max(dx, dy) + 0.4142f * Mathf.Min(dx, dy)) * min * 1.08f; }
             _g[start] = 0; _f[start] = H(start); _stamp[start] = _run; _parent[start] = start; _cost[start] = 1; Push(start);
-            int best = start; float bestH = _f[start]; int budget = NodeBudget;
+            int best = start; float bestH = _f[start]; int budget = NodeBudget; bool small = need <= ClearScale / 2;
             while (_heapCount > 0 && budget-- > 0)
             {
                 int i = Pop(); if (_closed[i] == _run) continue; _closed[i] = _run; if (i == goal) return goal;
@@ -219,7 +230,7 @@ namespace Ebbfall
                 {
                     int ox = Dx[d], oy = Dy[d], nx = x + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= _w || ny >= _h) continue;
                     int j = ny * _w + nx; if (_closed[j] == _run || l.Clear[j] < need) continue;
-                    if (d >= 4 && (l.Clear[y * _w + nx] < need || l.Clear[ny * _w + x] < need)) continue;   // no cutting corners
+                    if (d >= 4 ? l.Clear[y * _w + nx] < need || l.Clear[ny * _w + x] < need : small && !Wide(l, Mathf.Min(x, nx), Mathf.Min(y, ny), ox == 0)) continue;   // no cutting corners, no squeezing through slots
                     if (_stamp[j] != _run) { _stamp[j] = _run; _g[j] = float.MaxValue; _cost[j] = CellCost(j, kind, l, need); }
                     float g = _g[i] + (d >= 4 ? 1.4142f : 1f) * 0.5f * (_cost[i] + _cost[j]); if (g >= _g[j]) continue;
                     _g[j] = g; _f[j] = g + H(j); _parent[j] = i; Push(j);
@@ -266,7 +277,7 @@ namespace Ebbfall
         bool LineCost(Layer l, Vector2 a, Vector2 b, MoveKind kind, int need, out float cost)
         {
             cost = 0; Vector2 d = b - a; float len = d.magnitude; if (len < 1e-3f) return true;
-            if (need <= ClearScale / 2) { var side = new Vector2(-d.y, d.x) / len * 0.32f; if (!LinePass(l, a + side, b + side) || !LinePass(l, a - side, b - side)) return false; }   // small hulls: leave room at corners
+            if (need <= ClearScale / 2) { var side = new Vector2(-d.y, d.x) / len * 0.46f; if (!LinePass(l, a + side, b + side) || !LinePass(l, a - side, b - side)) return false; }   // small hulls: leave room at corners
             int x = Mathf.Clamp((int)a.x, 0, _w - 1), y = Mathf.Clamp((int)a.y, 0, _h - 1), sx = d.x > 0 ? 1 : -1, sy = d.y > 0 ? 1 : -1, guard = _w + _h; float t = 0;
             float tx = d.x == 0 ? float.MaxValue : ((sx > 0 ? x + 1 : x) - a.x) / d.x, ty = d.y == 0 ? float.MaxValue : ((sy > 0 ? y + 1 : y) - a.y) / d.y, ax = d.x == 0 ? float.MaxValue : Mathf.Abs(1 / d.x), ay = d.y == 0 ? float.MaxValue : Mathf.Abs(1 / d.y);
             while (guard-- > 0)

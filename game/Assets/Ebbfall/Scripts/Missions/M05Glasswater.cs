@@ -32,8 +32,8 @@ namespace Ebbfall
             Tower("west", V(25.4f, 63), 205, 50, 18, 1, 15); Tower("west", V(8.8f, 54), 5, 46, 17, -1, 15); Tower("west", V(35.4f, 79.4f), 155, 44, 17, 1, 14); Tower("yard", V(71, 92), 218, 40, 15, 1, 16);
             // Round the lake.
             _round.Add(Tower("lake", V(107.4f, 49), 180, 42, 13, 1, 14)); _round.Add(Tower("lake", V(106.6f, 75), 214, 34, 13, -1, 15)); _round.Add(Tower("lake", V(49.5f, 81.4f), 262, 44, 13, 1, 13)); _round.Add(Tower("lake", V(81, 81.4f), 278, 44, 13, -1, 13));
-            if (stage < 2) Patrol("bailiff", "sub", V(73, 17), V(86, 17)); if (stage < 4) { Patrol("bailiff", "west", V(19.5f, 42), V(19, 53), V(20.5f, 61.5f), V(19, 53)); Patrol("bailiff", "yard", V(49, 91), V(62.5f, 92), V(66, 87.5f), V(50, 85.8f)); Patrol("usher", "lake", V(50, 72), V(33, 68), V(32, 54), V(48, 47), V(57, 47), V(48, 52)); Patrol("usher", "lake", V(88, 74), V(103, 70), V(102, 54), V(88, 48), V(82, 52)); }
-            if (stage > 2) Slide(1); Lay.Salvage(stage, V(110, 30), 25); Lay.Salvage(stage, V(8.6f, 73.4f), 30); Lay.Salvage(stage, V(79.4f, 91.4f), 35); Lay.Salvage(stage, V(36.4f, 36), 20); Lay.Salvage(stage, V(99.6f, 62), 25); Lay.Salvage(stage, V(95.4f, 24), 20);
+            if (stage < 2) Patrol("bailiff", "sub", V(73, 17), V(86, 17)); if (stage < 4) { Patrol("bailiff", "west", V(19.5f, 42), V(19, 53), V(20.5f, 61.5f), V(19, 53)); Patrol("bailiff", "yard", V(49, 91), V(62.5f, 92), V(66, 87.5f), V(50, 85.8f)); Patrol("usher", "lake", V(50, 72), V(37.5f, 69), V(36, 54), V(48, 47), V(57, 47), V(48, 52)); Patrol("usher", "lake", V(88, 74), V(103, 70), V(102, 54), V(88, 48), V(82, 52)); }
+            if (stage > 2) Slide(1); Lay.Salvage(stage, V(110, 30), 45); Lay.Salvage(stage, V(8.6f, 73.4f), 50); Lay.Salvage(stage, V(79.4f, 91.4f), 60); Lay.Salvage(stage, V(36.4f, 36), 35); Lay.Salvage(stage, V(99.6f, 62), 45); Lay.Salvage(stage, V(95.4f, 24), 35);
             if (stage < 3 || _wasQuiet) { Goal("quiet", "Raise no alarm before the dome", () => new Vector2[0], 0, true); if (stage > 2) Complete("quiet"); else if (!_wasQuiet) FailGoal("quiet"); }
             else { Goal("quiet", "Raise no alarm before the dome", () => new Vector2[0], 0, true); FailGoal("quiet"); }
         }
@@ -71,9 +71,9 @@ namespace Ebbfall
         {
             if (_stage == 4 || Director.Over) return; if (on)
             {
-                _alarms++; if (!_aboard) { _wasQuiet = false; FailGoal("quiet"); } if (_alarms == 1) { Chatter("jory", "They've seen us! Get out of the light!"); Chatter("oda", "Break away and go dark. They've never had any patience."); } else if (_alarms == 3) Chatter("dispatch", "Attention. Somebody is out there again. Please stop."); Run(Hunt());
+                _alarms++; if (!_aboard) { _wasQuiet = false; FailGoal("quiet"); } if (_alarms == 1) Cue("jory", "They've seen us! Get out of the light!", "oda", "Break away and go dark. They've never had any patience."); else if (_alarms == 3) Aside("dispatch", "Attention. Somebody is out there again. Please stop."); Run(Hunt());
             }
-            else { foreach (var u in _hunters) if (u != null && u.Alive) { Waves.Here.AddSide("home" + _hunters.IndexOf(u), V(-9, -9), V(0, 0), new Vector2[0], u.Brain.Home); u.Brain.SetOrder(Order.Retreat(Post(u.Position, u.Def.Move == MoveKind.Hover))); } if (_alarms == 1) Chatter("jory", "They've lost us. I think they've actually lost us."); }
+            else { foreach (var u in _hunters) if (u != null && u.Alive) { Waves.Here.AddSide("home" + _hunters.IndexOf(u), V(-9, -9), V(0, 0), new Vector2[0], u.Brain.Home); u.Brain.SetOrder(Order.Retreat(Post(u.Position, u.Def.Move == MoveKind.Hover))); } if (_alarms == 1) Aside("jory", "They've lost us. I think they've actually lost us."); }
         }
         internal IEnumerator Flare(Unit by)
         {
@@ -85,7 +85,7 @@ namespace Ebbfall
         {
             yield return Wait(1.6f); var a = Squad.Active; if (a == null || !Perception.AlarmOn) yield break; _hunters.RemoveAll(u => u == null || !u.Alive); int most = Balance.Level == Difficulty.Calm ? 1 : Balance.Level == Difficulty.Squall ? 4 : 2; bool wet = World.Map.DepthAt(a.Position) > 0.35f; int n = Mathf.Min(wet ? 1 : 2, most - _hunters.Count);
             for (int i = 0; i < n; i++) { var u = Enemy(wet ? "usher" : "bailiff", Post(a.Position, wet) + Random.insideUnitCircle * 2, 0, "hunter"); u.Brain.SetOrder(Order.AttackMove(Perception.AlarmPoint)); _hunters.Add(u); yield return Wait(0.8f); }
-            yield return Wait(Balance.Level == Difficulty.Squall ? 12 : 20); if (Perception.AlarmOn && _stage < 4) { foreach (var u in _hunters) if (u != null && u.Alive) u.Brain.SetOrder(Order.AttackMove(Perception.AlarmPoint)); Run(Hunt()); }
+            yield return Wait(Balance.Level == Difficulty.Squall ? 13 : 20); if (Perception.AlarmOn && _stage < 4) { foreach (var u in _hunters) if (u != null && u.Alive) u.Brain.SetOrder(Order.AttackMove(Perception.AlarmPoint)); Run(Hunt()); }
         }
         /// <summary>The closest place out of sight that machines of this kind can come from.</summary>
         static Vector2 Post(Vector2 near, bool wet) { var l = wet ? LakePosts : LandPosts; Vector2 best = l[0]; float bd = 1e9f; foreach (var p in l) { float d = (p - near).magnitude; if (d < 20 || Waves.Seen(p, 3)) continue; if (d < bd) { bd = d; best = p; } } return best; }
@@ -114,28 +114,29 @@ namespace Ebbfall
         IEnumerator Water()
         {
             _stage = 1; var car = Car; if (!Afloat) yield break; var boat = Boat; if (Squad.Active != boat) Squad.SetActive(boat); if (car != boat) Park(car, V(33.4f, 28.4f)); Goal("cross", "Take the " + boat.Def.Name + " across the water", At("isle"));
-            Run(Look.Toward(Dome, 0.45f, 15, 6)); yield return Wait(0.8f); Chatter("jory", "Water's all yours, Marshal. I'll be in the weeds."); yield return Until(() => !Afloat || Squad.Active != null && Squad.Active.Position.y > 37); if (!Perception.AlarmOn) { Chatter("jory", "It's so still. You could walk on it."); Chatter("oda", "Don't."); }
+            Run(Look.Toward(Dome, 0.45f, 15, 6)); yield return Wait(0.5f); if (!Perception.AlarmOn) Aside("jory", "It's so still. You could walk on it.", "oda", "Don't.");   // the crossing takes seven seconds: room for one joke
             yield return Until(() => !Afloat || SquadIn("isle")); Complete("cross"); Checkpoint(2, "The islet");
         }
         IEnumerator Gate()
         {
-            _stage = 2; var h = Hook.At(Winch, 2.8f, 3.4f); h.Cable(V(57.6f, 88.6f), 1.2f); Goal("gate", "Open the causeway gate from inside the yard", At("winch")); var boat = Boat; var car = Car; if (boat != car && (boat.Position - V(61.4f, 53.6f)).magnitude > 12) Put(boat, V(61.4f, 53.8f), 80); foreach (var r in Squad.Rigs) if (r != Squad.Active) Park(r, r.Position);
-            Chatter("ilse", "Don't knock, there's a guard. My door is on the same circuit as the causeway gate. The winch is in the yard."); yield return Wait(1.6f); if (car != boat && car != null) { Squad.SetActive(car); Chatter("jory", "Going round. Nobody look at me."); } yield return h.Wait();
-            Complete("gate"); yield return OpenGate(); Goal("dome", "Meet Dr Quennell at the dome", At("isle")); var who = People.Here.Add(V(63.4f, 56.4f), People.Crewman, 270); who.Waving = true; yield return Wait(0.5f); Chatter("jory", "That's the front door open. All of it.");
+            _stage = 2; var h = Hook.At(Winch, 2.8f, 3.4f); h.Cable(V(57.6f, 88.6f), 1.2f); var boat = Boat; var car = Car; if (boat != null && car != null && boat != car && (boat.Position - V(61.4f, 53.6f)).magnitude > 12) Put(boat, V(61.4f, 53.8f), 80); foreach (var r in Squad.Rigs) if (r != Squad.Active) Park(r, r.Position);
+            // She explains through the door first; then the picture goes to the rig that has to do it, and the job with it.
+            yield return Say("ilse", "Don't knock, there's a guard. My door is on the same circuit as the causeway gate. The winch is in the yard."); Goal("gate", "Open the causeway gate from the yard", At("winch")); if (car != boat && car != null && car.Alive) { Squad.SetActive(car); Chatter("jory", "Going round. Nobody look at me."); } yield return h.Wait();
+            Complete("gate"); Cue("jory", "That's the front door open. All of it."); yield return OpenGate(); Goal("dome", "Meet Dr Quennell at the dome", At("isle")); var who = People.Here.Add(V(63.4f, 56.4f), People.Crewman, 270); who.Waving = true;
             yield return Until(() => SquadIn("isle")); Complete("dome"); Vector2 seat = Squad.Active.Position; People.Here.Walk(who, p => People.Here.Remove(p), Vector2.MoveTowards(seat, who.At, 1.4f)); _aboard = true; if (_wasQuiet) Complete("quiet"); yield return Say("ilse", "You're Halyard? You're smaller than your fines suggest."); Checkpoint(3, "The tide charts");
         }
         IEnumerator Charts()
         {
             _stage = 3; _aboard = true; _night.DomeOpen = true; var boat = Boat; var car = Car; if (boat != car && Squad.Active != null && (boat.Position - car.Position).magnitude > 20) Put(boat == Squad.Active ? car : boat, V(59.6f, 55), 90); foreach (var r in Squad.Rigs) if (r != Squad.Active) Park(r, r.Position);
             Chatter("ilse", "I'm not leaving without the tide charts. Two huts. Twice a day for forty-one years, I won't have them get damp."); int n = 0;
-            var a = Hook.At(World.Zone("tidehut").Center, 2.8f, 3); var b = Hook.At(World.Zone("gauge").Center, 2.8f, 3); a.Cable(TideHut + V(-0.4f, 1.6f), 0.8f); b.Cable(Gauge + V(0, 1.8f), 0.8f); Goal("charts", "Recover the tide charts", () => Hooks(a, b), 2);
+            var a = Hook.At(World.Zone("tidehut").Center, 2.8f, 3); var b = Hook.At(World.Zone("gauge").Center, 2.8f, 3); a.Cable(TideHut + V(-0.4f, 1.6f), 0.8f); b.Cable(Gauge + V(0, 1.8f), 0.8f); Goal("charts", "Recover the tide charts", () => Hooks(a, b), 2);   // east hut first, so the second one is as far from the way out as it can be
             while (n < 2)
             {
                 int d = (a.Done ? 1 : 0) + (b.Done ? 1 : 0); if (d != n) { n = d; Progress("charts", n); if (n == 1) { Chatter("ilse", "Careful. That one's the winter of the long surge."); Run(Quietly()); } } yield return null;
             }
             yield return Say("ilse", "That's all of them. Now I'd like to leave very quickly."); Checkpoint(4, "Out");
         }
-        static IEnumerable<Vector2> Hooks(Hook a, Hook b) { if (!a.Done) yield return a.Position; if (!b.Done) yield return b.Position; }
+        static IEnumerable<Vector2> Hooks(Hook a, Hook b) { if (!a.Done) yield return a.Position; else if (!b.Done) yield return b.Position; }
         /// <summary>She waits until the rig is under way again and nobody is shooting.</summary>
         IEnumerator Quietly()
         {
@@ -145,20 +146,24 @@ namespace Ebbfall
 
         IEnumerator Run()
         {
-            _stage = 4; _aboard = _night.DomeOpen = true; _hunters.RemoveAll(u => u == null || !u.Alive); Perception.AlarmCalmTime = 1e5f; float whole = Balance.Level == Difficulty.Calm ? 1 : Balance.Level == Difficulty.Squall ? 0.6f : 0.85f;
-            foreach (var r in Squad.Rigs) if (r.Hp01 < whole - 0.05f) { r.Heal(r.MaxHp * whole - r.Hp); if (r == Squad.Active) Fx.Play("sparks", r.Position, 90, 1.2f, 0.8f); } yield return Wait(0.4f); if (Boat != Squad.Active && World.Nav != null && (Boat.Position - Squad.Active.Position).magnitude < 16) Squad.SetActive(Boat);
-            Chatter("dispatch", "Good evening! A registered hydrologist has left her post. All lamps, please."); yield return Wait(1.2f); AudioDirector.PlayUi("alarm"); Perception.ForceStealth = false; Perception.RaiseAlarm(Squad.Active.Position, 300); Goal("out", "Get Dr Quennell out", At("out"));
+            _stage = 4; _aboard = _night.DomeOpen = true; _hunters.RemoveAll(u => u == null || !u.Alive); Perception.AlarmCalmTime = 1e5f; float whole = Balance.Level == Difficulty.Squall ? 0.88f : 1;
+            foreach (var r in Squad.Rigs) if (r.Hp01 < whole - 0.05f) { r.Heal(r.MaxHp * whole - r.Hp); if (r == Squad.Active) Fx.Play("sparks", r.Position, 90, 1.2f, 0.8f); } yield return Wait(0.4f); if (Squad.Active == null) yield break; if (Boat != Squad.Active && World.Nav != null && (Boat.Position - Squad.Active.Position).magnitude < 16) Squad.SetActive(Boat);
+            Chatter("dispatch", "Good evening! A registered hydrologist has left her post. All lamps, please."); yield return Wait(1.2f); if (Squad.Active == null) yield break; AudioDirector.PlayUi("alarm"); Perception.ForceStealth = false; Perception.RaiseAlarm(Squad.Active.Position, 300); Goal("out", "Get Dr Quennell out", At("out"));
             System.Func<Vector2?> us = () => Squad != null && Squad.Active != null ? Squad.Active.Position : (Vector2?)null; foreach (var u in Unit.All) if (u.Brain is SearchlightBrain s && !s.Dark) { s.Track = us; s.Reach = 38; }
             foreach (var r in Squad.Rigs) if (r != Squad.Active) Park(r, Out); int wave = 0, more = Balance.Level == Difficulty.Calm ? 0 : Balance.Level == Difficulty.Squall ? 2 : 1; float shells = 3.5f, next = 2; bool cover = false, thanked = false; float t = 0;
             while (!SquadIn("out"))
             {
                 float dt = Time.deltaTime; t += dt; var a = Squad.Active; if (a == null) { yield return null; continue; } bool wet = World.Map.DepthAt(a.Position) > 0.35f; float left = (a.Position - Out).magnitude;
-                if ((shells -= dt) <= 0) { shells = Balance.Level == Difficulty.Calm ? 6 : Balance.Level == Difficulty.Squall ? 3.4f : 4.8f; Vector2 at = a.Position + a.Velocity * 1.9f + Random.insideUnitCircle * 3.5f; Battle.Barrage(at, Team.Authority, 2 + more, 3.6f, 1.5f); }
+                if ((shells -= dt) <= 0) { shells = Balance.Level == Difficulty.Calm ? 6 : Balance.Level == Difficulty.Squall ? 3.6f : 5.4f; Vector2 at = a.Position + a.Velocity * 1.9f + Random.insideUnitCircle * 3.5f; Battle.Barrage(at, Team.Authority, 2 + more, 3.6f, 1.5f); }
                 if ((next -= dt) <= 0 && wave < 5 && left > 24) { next = 7; Chase(wave++, wet, more); } if (!thanked && t > 9) { thanked = true; Chatter("ilse", "Is it always like this?"); Chatter("jory", "No. Usually there's a boat in the way."); }
                 if (!cover && left < 27) { cover = true; Chatter("oda", "I see you. Heads down."); Vector2 back = (a.Position - Out).normalized; Battle.Barrage(a.Position + back * 9, Team.Halyard, 5, 5, 1.1f, 0); Run(Cover(back)); }
                 yield return null;
             }
-            Complete("out"); foreach (var u in Unit.All) { if (u.Team == Team.Authority) u.HoldFire = true; if (u.Tag == "squad") u.Invulnerable = true; } yield return Wait(0.6f); yield return Say("oda", "Welcome aboard, Doctor. There's soup."); yield return Wait(0.8f);
+            Complete("out"); foreach (var u in Unit.All) { if (u.Team == Team.Authority) { u.HoldFire = true; if (u.Brain is SearchlightBrain s) { s.Track = null; s.Reach = 15; } else u.Brain?.SetOrder(Order.Retreat(u.Brain.Home)); } if (u.Tag == "squad") u.Invulnerable = true; } Perception.StandDown();
+            // The rigs roll to a stop side by side in the middle of the picture, and the lamps lose them.
+            var cam = CameraRig.I; var bot = Squad.ControlOverride; Squad.InputEnabled = false; PlayerInput.Flush(); if (cam != null) { cam.Focus = Out + V(-2, 0.5f); cam.FocusSize = 9.5f; } foreach (var r in Squad.Rigs) if (r != Squad.Active) Park(r, Out + V(1.8f, 4.4f));
+            Squad.ControlOverride = u => { Vector2 d = Out + V(-1.4f, 1.6f) - u.Position; return new UnitControl { Move = d.sqrMagnitude > 1.4f ? d.normalized * Mathf.Min(0.7f, d.magnitude * 0.3f) : Vector2.zero, HasAim = true, AimPoint = u.Position + u.Forward * 10 }; };
+            yield return Wait(0.6f); yield return Say("oda", "Welcome aboard, Doctor. There's soup."); yield return Wait(0.8f); Squad.ControlOverride = bot; Squad.InputEnabled = true;
         }
         IEnumerator Cover(Vector2 back) { for (int i = 0; i < 3; i++) { yield return Wait(1.7f); if (Squad.Active == null) yield break; var foe = Unit.Nearest(Squad.Active.Position, 24, u => u.Team == Team.Authority && !u.IsAir && u.Def.Move != MoveKind.Static); Battle.Barrage(foe != null ? foe.Position + foe.Velocity : Squad.Active.Position + back * 11, Team.Halyard, 4, 4, 0.9f, 0); } }
         void Chase(int wave, bool wet, int more)

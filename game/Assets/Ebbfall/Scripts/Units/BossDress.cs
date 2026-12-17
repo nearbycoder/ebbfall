@@ -31,8 +31,8 @@ namespace Ebbfall
             {
                 bool on = (_broken >> i & 1) != 0 && !Open; if (_legs[i].enabled != on) _legs[i].enabled = on; if (!on) continue; int n = _legs.Length; _legs[i].sprite = _art.LegsBroken.Frames[i + (west ? n : 0)]; _legs[i].transform.localPosition = at + At(_art.Legs[i], face); _legs[i].sortingOrder = order + 1;
             }
-            // Torn plating burns until the end.
-            if (!Open) return; _fire -= dt; if (_fire > 0) return; _fire = 0.11f; Vector3 p = _art.Fires != null && _art.Fires.Length > 0 ? _art.Fires[Random.Range(0, _art.Fires.Length)] : new Vector3(Random.Range(-2f, 2f), Random.Range(-1f, 1f), 3); Fx.Play(Random.value < 0.5f ? "damage_fire" : "damage_smoke", _u.Pos + Unit.Rot(p, _art.Hull.Count <= 2 ? face : _u.Heading), 0, 1.3f, p.z);
+            // Torn plating burns until the end. Old Marrow lies in one place for minutes with its heart to be shot at: flames, and only a thread of smoke.
+            if (!Open) return; _fire -= dt; if (_fire > 0) return; bool marrow = _legs != null; _fire = marrow ? 0.24f : 0.11f; Vector3 p = _art.Fires != null && _art.Fires.Length > 0 ? _art.Fires[Random.Range(0, _art.Fires.Length)] : new Vector3(Random.Range(-2f, 2f), Random.Range(-1f, 1f), 3); Fx.Play(Random.value < (marrow ? 0.85f : 0.5f) ? "damage_fire" : "damage_smoke", _u.Pos + Unit.Rot(p, _art.Hull.Count <= 2 ? face : _u.Heading), 0, marrow ? 0.85f : 1.3f, p.z);
         }
         static Vector3 At(Vector3 p, float face) { var r = Unit.Rot(p, face); return new Vector3(r.x, r.y + p.z * Proj.HeightToY, 0); }
     }

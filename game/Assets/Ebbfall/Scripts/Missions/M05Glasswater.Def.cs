@@ -30,7 +30,7 @@ namespace Ebbfall
             {
                 new StoryPanel("chart", "Forty-one years of tides, measured twice a day, behind a wall. None of it had stopped."),
             },
-            Squad = new[] { "sandpiper", "kestrel" }, SquadSize = 2, Required = new[] { "sandpiper" }, Unlocks = System.Array.Empty<string>(), DeckGunCharges = 0, ParTime = 240,
+            Squad = new[] { "sandpiper", "kestrel" }, SquadSize = 2, Required = new[] { "sandpiper" }, Unlocks = System.Array.Empty<string>(), DeckGunCharges = 0, ParTime = 270,
             Ambience = new Ambience { GlobalLight = new Color(0.36f, 0.46f, 0.62f), LightIntensity = 0.54f, Tint = new Color(0.90f, 0.97f, 1f), Saturation = -4, Dust = 0, Fog = 0.18f, HeadlightIntensity = 0.8f, Wind = new Vector2(0.3f, 0.1f), MusicId = "night", AmbientLoop = "amb_night" },
             Create = () => new M05Glasswater()
         };

@@ -6,7 +6,7 @@ namespace Ebbfall.Dev
 {
     /// <summary>
     /// Measured checks of the combat rules on a live battlefield (sandbox -stage 10): damage per second against the catalog, drowning,
-    /// armour, smoke, locks, mines, abilities, cliffs, upgrades. Each prints "CHECK ok" or "CHECK FAIL" with what it measured.
+    /// armour, smoke, locks, mines, low cover, abilities, cliffs, upgrades. Each prints "CHECK ok" or "CHECK FAIL" with what it measured.
     /// </summary>
     public class CombatChecks
     {
@@ -89,6 +89,18 @@ namespace Ebbfall.Dev
                 var c = Make("bailiff", _a, h, Team.Authority); Battle.PlaceMine(_a + _dir * 8, Team.Halyard); yield return Sec(0.9f); float t = 0; while (c.Alive && c.Hp >= c.MaxHp && t < 4) { c.Control = new UnitControl { Move = _dir }; t += Time.deltaTime; yield return null; } Check("mine", !c.Alive || c.Hp < c.MaxHp * 0.6f, c.Alive ? $"armoured car at {c.Hp:0}/{c.MaxHp:0}" : "armoured car destroyed"); yield return Clean();
                 var foes = new[] { Make("assessor", _a + _dir * 8, h, Team.Authority), Make("bailiff", _a + _dir * 11, h, Team.Authority), Make("assessor", _a + _dir * 5, h, Team.Authority) }; Battle.Barrage(_a + _dir * 8, Team.Halyard); yield return Sec(4.8f); int dead = 0; float left = 0; foreach (var f in foes) if (!f.Alive) dead++; else left += f.Hp01; Check("deck gun", dead >= 2, $"{dead} of 3 destroyed, the rest at {left * 100:0}%"); yield return Clean();
                 var rig = SquadController.I.Active; int s0 = MissionDirector.I.Salvage; if (rig != null) { Battle.I.Pickups.Drop(rig.Position + new Vector2(3, 0), 40); yield return Sec(2.5f); Check("pickups", MissionDirector.I.Salvage - s0 >= 40, $"salvage +{MissionDirector.I.Salvage - s0}"); }
+            }
+            // ---- low cover: seen over, not shot over. Whoever has it in front of them walks round it.
+            {
+                Vector2 mid = _a + _dir * 8, side = new Vector2(-_dir.y, _dir.x); for (int i = -2; i <= 2; i++) W.SpawnProp(Mathf.Abs(_dir.x) > Mathf.Abs(_dir.y) ? "auth_pipe_v" : "auth_pipe_h", mid + side * i * 1.5f, 0, "check_pipe"); W.PropsChanged(); yield return null; yield return null;
+                var t = Make("kestrel", _a + _dir * 10.5f, h + 90, Team.Halyard); t.Hp = t.MaxHp = 1e6f; t.Invulnerable = false; var b = Unit.Spawn("bailiff", _a + _dir * 1.5f, h, Team.Authority, "check"); _mine.Add(b); bool sees = Perception.LineClear(b.Pos, t.Pos), shut = Perception.Short(b, t); b.Brain.Alert(t.Pos); b.Brain.SetOrder(Order.AttackMove(t.Pos)); float s = 0, hp = t.Hp; while (t.Hp >= hp && s < 14) { t.Velocity = Vector2.zero; s += Time.deltaTime; yield return null; }
+                Check("low cover", sees && shut && t.Hp < hp, $"seen over the pipe {sees}, shots stopped {shut}, first hit after {s:0.0}s from {Vector2.Distance(b.Position, t.Position):0.0} units"); Lay.Gone("check_pipe"); yield return null; yield return Clean();
+            }
+            // ---- the welder cuts buildings, and what is lying about can be sent home without a fuss
+            {
+                var p = W.SpawnProp("auth_crate", _a + _dir * 4, 0, "check_prop"); p.Hp = 200; W.PropsChanged(); yield return null; var l = Make("lamprey", _a, h, Team.Halyard); l.IsPlayerControlled = true; float t = 0; while (!p.Destroyed && t < 8) { l.Control = new UnitControl { HasAim = true, AimPoint = _a + _dir * 4, Primary = true }; t += Time.deltaTime; yield return null; }
+                Check("welder on scenery", p.Destroyed, $"200 points of crate cut through in {t:0.0}s"); l.IsPlayerControlled = false; Lay.Gone("check_prop"); yield return Clean();
+                int s0 = MissionDirector.I.Salvage; Battle.I.Pickups.Drop(_a + _dir * 12, 70); yield return Sec(0.2f); int sum = Battle.I.Pickups.SendHome(), again = Battle.I.Pickups.SendHome(); yield return Sec(1.5f); Check("salvage sent home", sum >= 70 && again == 0 && MissionDirector.I.Salvage - s0 == sum, $"{sum} booked, {again} the second time, salvage +{MissionDirector.I.Salvage - s0}");
             }
             // ---- cliffs and solid props hold, whoever is pushing
             {

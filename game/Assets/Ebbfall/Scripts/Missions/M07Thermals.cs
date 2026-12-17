@@ -21,7 +21,7 @@ namespace Ebbfall
             _gates = GatesView.Create(); _masts = new Site[6]; var s = Sites.Here;
             for (int i = 0; i < 6; i++)
             {
-                int k = i; _masts[i] = s.Add("mast" + i, "mast" + i).Lamps("lamps" + i).Powers("battery" + i).Spread(14).Then(_ => MastDown(k)); s.Wires(new[] { Mast(i) + V(0, 0.4f), Battery[i] }, 4.6f, "mast" + i, 0.28f, 1.9f);
+                int k = i; _masts[i] = s.Add("mast" + i, "mast" + i).Lamps("lamps" + i).Powers("battery" + i).Toughness(430).Spread(14).Then(_ => MastDown(k)); s.Wires(new[] { Mast(i) + V(0, 0.4f), Battery[i] }, 4.6f, "mast" + i, 0.28f, 1.9f);
             }
             if (stage > 1) for (int i = 0; i < Needed; i++) { s.Fall(_masts[i], true); _down++; }
             if (stage > 1) World.SetWater(Slurry - 0.22f * _down);
@@ -30,7 +30,7 @@ namespace Ebbfall
         /// <summary>Things left lying about for anyone who goes and looks: on the far mesas, under the arch, in the bones.</summary>
         static readonly Vector3[] Caches = { new Vector3(17, 110, 20), new Vector3(121, 66, 12), new Vector3(47, 75, 12), new Vector3(123, 121, 24), new Vector3(14, 156, 12), new Vector3(12, 186, 20), new Vector3(98, 27, 12) };
         /// <summary>Nothing flies into the haze behind the ridge: the air there turns you round.</summary>
-        public override void Tick() { if (Squad == null) return; foreach (var r in Squad.Rigs) if (r.IsAir && r.Position.y > 191) { var p = r.Position; p.y = Mathf.MoveTowards(p.y, 191, (p.y - 191) * 3 * Time.deltaTime); r.Position = p; if (r.Velocity.y > 0) r.Velocity = new Vector2(r.Velocity.x, r.Velocity.y * Mathf.Exp(-6 * Time.deltaTime)); } }
+        public override void Tick() { if (Squad == null) return; foreach (var m in _masts) if (!m.Down) SquadmateBrain.HelpWith(m.Parts[0]); foreach (var r in Squad.Rigs) if (r.IsAir && r.Position.y > 191) { var p = r.Position; p.y = Mathf.MoveTowards(p.y, 191, (p.y - 191) * 3 * Time.deltaTime); r.Position = p; if (r.Velocity.y > 0) r.Velocity = new Vector2(r.Velocity.x, r.Velocity.y * Mathf.Exp(-6 * Time.deltaTime)); } }
         public override IEnumerator[] Stages() => new[] { Fly(), Pumps(), Crew(), Sky(), Ridge() };
 
         // ------------------------------------------------------------------ 1. the joy of it
@@ -39,11 +39,11 @@ namespace Ebbfall
             // Five columns of warm air lead round the south rim to the mouth of the canyon. Nothing here shoots.
             var sky = CanyonSky.I; const int Rides = 5; IEnumerable<Vector2> next() { for (int i = 0; i < Rides; i++) if (!sky.Columns[i].Felt) return new[] { sky.Columns[i].At }; return World.Zone("mouth") is var z ? new[] { z.Center } : null; }
             Goal("fly", "Ride the warm air north", next, Rides); foreach (var c in Rising) if (System.Array.IndexOf(Rising, c) < Rides) Battle.Ensure().Pickups.Drop(V(c.x, c.y), 8); yield return Wait(1.2f);
-            Chatter("oda", "Strip's clear. It stops before the ground does."); Chatter("jory", "We'll take the road. You look very small from here.");
+            Chatter("oda", "Strip's clear. It stops before the ground does.");
             int ridden = 0; bool gulls = false; while (!SquadIn("mouth"))
             {
-                var a = Squad.Active; int n = 0; for (int i = 0; i < Rides; i++) if (sky.Columns[i].Felt) n++; if (n != ridden) { ridden = n; Progress("fly", Mathf.Min(n, Rides - 1)); if (n == 1) Chatter("ilse", "That's a thermal. Warm rock, rising air. Let it carry you."); if (n == 4) Chatter("oda", "Forty metres of nothing under you. Measured."); }
-                if (a != null && !gulls && (a.Position - V(83, 40)).sqrMagnitude < 81) { gulls = true; Chatter("nan", "Mind the gulls. They were here first."); } yield return null;
+                var a = Squad.Active; int n = 0; for (int i = 0; i < Rides; i++) if (sky.Columns[i].Felt) n++; if (n != ridden) { ridden = n; Progress("fly", Mathf.Min(n, Rides - 1)); if (n == 1) Cue("ilse", "That's a thermal. Warm rock, rising air. Let it carry you."); if (n == 2) Aside("jory", "We'll take the road. You look very small from here."); if (n == 4) Aside("oda", "Forty metres of nothing under you. Measured."); }
+                if (a != null && !gulls && (a.Position - V(83, 40)).sqrMagnitude < 81) { gulls = true; Aside("nan", "Mind the gulls. They were here first."); } yield return null;
             }
             Complete("fly"); Checkpoint(1, "The canyon mouth");
         }
@@ -51,32 +51,38 @@ namespace Ebbfall
         // ------------------------------------------------------------------ 2. six masts, any order
         IEnumerator Pumps()
         {
-            Goal("masts", "Bring down the pumping masts", StandingMasts, Needed); Goal("all", "Bring down all six masts", StandingMasts, 6, true);
+            Goal("masts", "Bring down the pumping masts", StandingMasts, Needed); Extra();
             Unit Gun(string id, Vector2 p, string tag, float h = 270) => Enemy(id, World.Nav.NearestWalkable(p, MoveKind.Tracked, 1.4f), h, tag);
             for (int i = 0; i < 6; i++) Gun("tariff", Battery[i], "battery" + i);
-            Guard(0, "bailiff", "bailiff"); Guard(1, "assessor", "bailiff"); Guard(2, "notary", "notary", "notary"); Guard(3, "assessor", "bailiff", "bailiff"); Guard(4, "notary", "notary", "notary", "assessor"); Guard(5, "collector", "bailiff", "bailiff");
+            Guard(0, null, "bailiff", "bailiff"); Guard(1, null, "assessor", "bailiff"); Guard(2, null, "notary", "notary", "notary"); Guard(3, null, "assessor", "bailiff", "bailiff"); Guard(4, "bailiff", "notary", "notary", "notary", "assessor"); Guard(5, "assessor", "collector", "bailiff", "bailiff");
             Gun("tollgun", Spot(100, -3.5f), "guard3"); Gun("tollgun", Spot(136, -4), "guard5");
             for (int i = 0; i < 3; i++) { var u = Enemy("usher", Spot(62 + i * 34, 3.6f), 90, "usher"); u.Brain.SetOrder(Order.Patrol(Spot(50 + i * 34, 3.6f), Spot(72 + i * 34, 3.6f))); }
             SpawnJory(V(27, 66)); Run(FollowAlong());
-            Chatter("ilse", "Each mast powers its own battery. Follow the cables. Cut either end."); Chatter("oda", "Six masts. Four stops the slurry. Six makes a point.");
-            bool rim = false; while (_down < Needed)
+            Cue("ilse", "Each mast feeds the battery above it. Drop the mast and the battery goes quiet.", "oda", "Six masts. Four stops the slurry. Six makes a point.");
+            bool rim = false, rack = false; while (_down < Needed)
             {
+                if (!rack && _down < 2 && Squad.Active != null && Squad.Active.Def.Id == "petrel" && Director.LinesWaiting == 0) foreach (var m in _masts) if (!m.Down && m.Hp01 < 0.92f) { rack = true; Chatter("jory", "Fly right over it and let the bombs go. That's what the rack's for."); break; }
                 if (!rim && Squad.Active != null && Squad.Active.MissilesInbound > 0) { rim = true; Chatter("brakka", "Stay below the rim."); } yield return null;
             }
             float calm = 0; while (calm < 2.2f) { calm = Squad.Active != null && Time.time - Squad.Active.LastHitAt > 3 && Squad.Active.MissilesInbound == 0 && Unit.Nearest(Squad.Active.Position, 15, u => u.Team == Team.Authority && !u.Def.Id.StartsWith("tariff")) == null ? calm + Time.deltaTime : 0; if ((_wait += Time.deltaTime) > 14) break; yield return null; }
-            Checkpoint(2, "Slurry's stopped"); PatchUp();
+            Checkpoint(2, "Slurry's stopped"); Mend(0.35f);
         }
-        float _wait;
+        float _wait; static bool Hard => Balance.Level == Difficulty.Squall;
+        /// <summary>The breather after a checkpoint. On Squall there is less time to weld.</summary>
+        void Mend(float share) => PatchUp(Hard ? share * 0.5f : share);
+        /// <summary>The favour: all six. It is put up again after a retry, and keeps quiet while somebody is down or the gunships are in.</summary>
+        void Extra() { if (Director.Find("all") != null) return; Goal("all", "Bring down all six masts", () => Director.Stage == 2 || Director.Stage == 3 ? System.Array.Empty<Vector2>() : StandingMasts(), 6, true); Progress("all", _down); }
         IEnumerable<Vector2> StandingMasts() { var l = new List<Vector2>(); foreach (var m in _masts) if (!m.Down) l.Add(m.At); return l; }
-        void Guard(int mast, params string[] ids) { var l = Group("guard" + mast, null, Mast(mast) + V(MastAt[mast].y > 0 ? 5 : -5, -4), 4, ids); foreach (var u in l) u.Brain.SetOrder(Order.Guard(u.Position, 12)); }
+        /// <summary>Who stands by a mast; `more` only turns out on Squall.</summary>
+        void Guard(int mast, string more, params string[] ids) { if (Hard && more != null) { System.Array.Resize(ref ids, ids.Length + 1); ids[ids.Length - 1] = more; } var l = Group("guard" + mast, null, Mast(mast) + V(MastAt[mast].y > 0 ? 5 : -5, -4), 4, ids); foreach (var u in l) u.Brain.SetOrder(Order.Guard(u.Position, 12)); }
         void MastDown(int i)
         {
             _down++; Progress("masts", _down); Progress("all", _down); Tide.Here.Rise(Slurry - 0.22f * _down, 9); Fx.Play("splash_big", Mast(i) + V(MastAt[i].y > 0 ? -4 : 4, 0), 0, 2); if (Director.Stage != 1) return;
             switch (_down)
             {
                 case 1: Chatter("dispatch", "A mast has reported a shortfall. Please remain where you are and be recovered."); break;
-                case 2: Chatter("ilse", "Pressure's falling. Somebody at the wall is tapping a dial."); PatchUp(0.2f); Run(Answer(3, "notary", "notary")); break;
-                case 3: Chatter("jory", "I can see bones in the river. Big ones. Can we keep one?"); Run(Answer(5, "notary", "notary", "bailiff")); break;
+                case 2: Chatter("ilse", "Pressure's falling. Somebody at the wall is tapping a dial."); PatchUp(0.2f); Run(Answer(3, Hard ? new[] { "notary", "notary", "notary" } : new[] { "notary", "notary" })); break;
+                case 3: Chatter("jory", "I can see bones in the river. Big ones. Can we keep one?"); Run(Answer(5, Hard ? new[] { "notary", "notary", "bailiff", "bailiff" } : new[] { "notary", "notary", "bailiff" })); break;
             }
         }
         /// <summary>The garrison sends something down the canyon from the far end.</summary>
@@ -95,7 +101,7 @@ namespace Ebbfall
         // ------------------------------------------------------------------ 3. four seconds
         IEnumerator Crew()
         {
-            if (_jory == null || !_jory.Alive) SpawnJory(Mesa + V(-5, -5)); else if ((_jory.Position - Mesa).sqrMagnitude > 900) _jory.Position = World.Nav.NearestWalkable(V(29, 138), MoveKind.Wheeled, 1);
+            Extra();             if (_jory == null || !_jory.Alive) SpawnJory(Mesa + V(-5, -5)); else if ((_jory.Position - Mesa).sqrMagnitude > 900) _jory.Position = World.Nav.NearestWalkable(V(29, 138), MoveKind.Wheeled, 1);
             _jory.Brain.SetOrder(Order.MoveTo(Mesa)); float t = 0; while ((_jory.Position - Mesa).sqrMagnitude > 5 && (t += Time.deltaTime) < 9) yield return null;
             yield return Say("jory", "I can see the whole canyon from up here. There's one battery we never counted. It's"); foreach (var r in Squad.Rigs) r.Invulnerable = true;
             CameraRig.I.Focus = Mesa; CameraRig.I.FocusSize = 10; Squad.InputEnabled = false; yield return Wait(0.5f); AudioDirector.SetIntensity(0); AudioDirector.Music(null, 1.2f);
@@ -110,24 +116,26 @@ namespace Ebbfall
             bool here() => Squad.Active != null && (Squad.Active.Position - Mesa).sqrMagnitude < 18 * 18; float late = 0; bool raid = false;
             while (!hook.Done) { goal.Progress01 = hook.Progress01; if (!raid && ((late += Time.deltaTime) > 50 || late > 3 && here())) { raid = true; _jory.Invulnerable = false; Run(Raid()); } yield return null; }
             _crewOut = true; goal.Progress01 = -1; Director.HushLines(); Vector2 to = _jory.Position; _jory.Despawn(); _jory = null; Complete("crew"); yield return Say("jory", "I've got the wheel. Only the wheel. I'm keeping it."); Chatter("oda", "Count's right. Everybody's here.");
-            float w8 = 0; while (Unit.CountTag("raid") > 0 && (w8 += Time.deltaTime) < 22) yield return null; Checkpoint(3, "Everybody's here"); PatchUp(0.25f);
+            // With nobody left to fetch, those still on the road turn round. The ones already here are seen to first.
+            float late2 = 0; while ((late2 += Time.deltaTime) < 10 && Squad.Active != null && Unit.Nearest(Squad.Active.Position, 17, u => u.Tag == "raid") != null) yield return null; foreach (var u in new List<Unit>(Unit.All)) if (u.Tag == "raid" && !Waves.Seen(u.Position, 4)) u.Despawn(); Checkpoint(3, "Everybody's here"); Mend(0.25f);
         }
         IEnumerator Raid()
         {
             void Send(Vector2 from, params string[] ids) { if (_crewOut || Director.Over) return; foreach (var u in Group("raid", null, from, 3.5f, ids)) u.Brain.SetOrder(Order.AttackMove(Mesa + Random.insideUnitCircle * 4)); }
-            Send(V(29, 182), "bailiff", "bailiff", "bailiff"); Send(V(80, 164), "notary", "notary", "notary"); yield return Wait(13); Chatter("brakka", "Road. South. Two more."); Send(V(26, 118), "assessor", "bailiff"); yield return Wait(16); Send(V(27, 184), "assessor", "bailiff"); Send(V(88, 150), "notary", "notary", "notary");
+            Send(V(29, 182), "bailiff", "bailiff", Hard ? "assessor" : "bailiff"); Send(V(80, 164), "notary", "notary", "notary"); yield return Wait(13); if (_crewOut || Director.Over) yield break; Chatter("brakka", "Road. South. Two more."); Send(V(26, 118), "assessor", "bailiff"); yield return Wait(16); Send(V(27, 184), "assessor", "bailiff"); Send(V(88, 150), "notary", "notary", "notary");
             while (!_crewOut && !Director.Over) { yield return Wait(Balance.Level == Difficulty.Squall ? 27 : 22); Send(Random.value < 0.5f ? V(29, 182) : V(26, 118), "bailiff", "bailiff"); }
         }
 
         // ------------------------------------------------------------------ 4. out of the sun
         IEnumerator Sky()
         {
-            yield return Wait(1.5f); yield return Say("dispatch", "An air recovery unit has been assigned to you. Please hover."); Run(Glare()); Chatter("brakka", "Out of the sun.");
-            Goal("sky", "Win the sky", TagMarkers("pair"), 2); Vector2 c = CameraRig.I.Center; for (int i = 0; i < 2; i++) { Vector2 at = c + V(-30 - i * 3, 19 + i * 9); at = V(Mathf.Clamp(at.x, 3, W - 3), Mathf.Clamp(at.y, 3, 192)); var u = Enemy("summons", at, 320, "pair"); u.MaxHp *= 1.4f; u.Hp = u.MaxHp; u.Brain.SetOrder(Order.AttackMove(c)); }
-            foreach (var u in Group("escort", null, c + V(-26, 24), 4, "notary", "notary", "notary")) u.Brain.SetOrder(Order.AttackMove(c));
-            int left = 2; bool half = false; while ((left = Unit.CountTag("pair")) > 0) { Progress("sky", 2 - left); if (left == 1 && !half) { half = true; Chatter("jory", "One down. The other one's thinking about it."); foreach (var u in Group("escort", null, Spot(150, 0), 3, "notary", "notary", "notary")) u.Brain.SetOrder(Order.AttackMove(Squad.Active != null ? Squad.Active.Position : Mesa)); } yield return null; }
+            Extra(); yield return Wait(1.5f); yield return Say("dispatch", "An air recovery unit has been assigned to you. Please hover."); Run(Glare()); Chatter("brakka", "Out of the sun.");
+            Goal("sky", "Win the sky", TagMarkers("pair"), 2); Vector2 c = CameraRig.I.Center; for (int i = 0; i < 2; i++) { Vector2 at = c + V(-30 - i * 3, 19 + i * 9); at = V(Mathf.Clamp(at.x, 3, W - 3), Mathf.Clamp(at.y, 3, 192)); var u = Enemy("summons", at, 320, "pair"); u.MaxHp *= Hard ? 1.9f : 1.4f; u.Hp = u.MaxHp; u.Brain.SetOrder(Order.AttackMove(c)); }
+            foreach (var u in Group("escort", null, c + V(-26, 24), 4, Swarm)) u.Brain.SetOrder(Order.AttackMove(c));
+            int left = 2; bool half = false; while ((left = Unit.CountTag("pair")) > 0) { Progress("sky", 2 - left); if (left == 1 && !half) { half = true; Chatter("jory", "One down. The other one's thinking about it."); foreach (var u in Group("escort", null, Spot(150, 0), 3, Swarm)) u.Brain.SetOrder(Order.AttackMove(Squad.Active != null ? Squad.Active.Position : Mesa)); } yield return null; }
             Complete("sky"); yield return Wait(1.2f); yield return Say("oda", "Sky's ours. I've not been able to say that before."); Checkpoint(4, "Sky's ours");
         }
+        static string[] Swarm => Hard ? new[] { "notary", "notary", "notary", "notary", "notary" } : new[] { "notary", "notary", "notary" };
         /// <summary>The low sun flares in the corner of the picture while they come in.</summary>
         IEnumerator Glare()
         {
@@ -139,7 +147,7 @@ namespace Ebbfall
         IEnumerator Ridge()
         {
             foreach (var u in new List<Unit>(Unit.All)) if (u.Team == Team.Authority && u.Position.y > 168) u.Despawn();
-            Goal("ridge", "Climb the last ridge", At("ridge")); yield return Wait(2); Chatter("ilse", "Every chart I ever drew for them stops at that ridge."); bool quiet = false;
+            Extra(); Goal("ridge", "Climb the last ridge", At("ridge")); yield return Wait(2); Chatter("ilse", "Every chart I ever drew for them stops at that ridge."); bool quiet = false;
             while (!SquadIn("ridge") && !(Squad.Active != null && Squad.Active.Position.y > 189.5f)) { if (!quiet && Squad.Active != null && Squad.Active.Position.y > 174) { quiet = true; AudioDirector.Music(null, 4); AudioDirector.SetIntensity(0); } yield return null; }
             Complete("ridge"); yield return _gates.Reveal(this);
             yield return Say("ilse", "There. That's all of it. That's what's holding."); yield return Wait(4.5f);

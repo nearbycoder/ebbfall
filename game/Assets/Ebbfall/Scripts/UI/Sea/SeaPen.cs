@@ -132,11 +132,11 @@ namespace Ebbfall
         public void Disc(float x, float y, float r, Color c, float a = 1) => Round(9, x, y, r, c, a, Vector4.zero, new Vector4(0, 0, 0, 1));
         /// <summary>Silty water standing in a round glass. height: where the surface is, 1 = bottom, -1 = top.</summary>
         public void Water(float x, float y, float r, float height, float tilt, float bow, float phase) => Round(7, x, y, r, Color.white, 1, new Vector4(0, r, 0, 0), new Vector4(height, tilt, bow, phase));
-        /// <summary>A portrait lit by a lamp behind salted glass.</summary>
-        public void Face(Texture t, float x, float y, float r, float jog, float lamp, float fog)
+        /// <summary>A portrait lit by a lamp behind glass. frame: middle of the head and half the width to show, all in widths of the picture, and how much light this face needs.</summary>
+        public void Face(Texture t, float x, float y, float r, Vector4 frame, float jog, float lamp, float mist)
         {
-            Use(t == null ? Texture2D.blackTexture : t); Room(4, 6); int b = Base; const float k = 0.98f; float asp = t == null ? 1 : t.width / (float)t.height, top = Mathf.Max(0, 1 - asp) * 0.62f; var e = new Vector4(lamp, fog, 0, 0); Color32 ink = new Color(1, 1, 1, Alpha);
-            for (int i = 0; i < 4; i++) { float sx = i == 1 || i == 2 ? 1 : -1, sy = i > 1 ? 1 : -1; V(P(x + sx * r, y + sy * r), 0.5f + sx * 0.5f * k, 1 - (top + jog + (sy + 1) * 0.5f * k * asp), ink, new Vector4(8, 0, sx, sy), e); } Two(b);
+            Use(t == null ? Texture2D.blackTexture : t); Room(4, 6); int b = Base; float asp = t == null ? 1 : t.width / (float)t.height; var e = new Vector4(lamp, mist, frame.w, 0); Color32 ink = new Color(1, 1, 1, Alpha);
+            for (int i = 0; i < 4; i++) { float sx = i == 1 || i == 2 ? 1 : -1, sy = i > 1 ? 1 : -1; V(P(x + sx * r, y + sy * r), frame.x + sx * frame.z, 1 - (frame.y + jog + sy * frame.z) * asp, ink, new Vector4(8, 0, sx, sy), e); } Two(b);
         }
         void Round(float mode, float x, float y, float r, Color c, float a, Vector4 q, Vector4 e) { Room(4, 6); int b = Base; c.a = a * Alpha; Color32 ink = c; r *= 1.02f; const float o = 1.02f; q.x = mode; V(P(x - r, y - r), 0, 0, ink, Q(q, -o, -o), e); V(P(x + r, y - r), 0, 0, ink, Q(q, o, -o), e); V(P(x + r, y + r), 0, 0, ink, Q(q, o, o), e); V(P(x - r, y + r), 0, 0, ink, Q(q, -o, o), e); Two(b); }
         static Vector4 Q(Vector4 q, float x, float y) { q.z = x; q.w = y; return q; }
@@ -180,9 +180,9 @@ namespace Ebbfall
         }
 
         // ---- words ----
-        float _ra, _rk, _rp, _rw = 1, _rc, _rx;
-        /// <summary>Let the letters ride a moving strip: sine of height amp, k waves over width, plus a curl at the left end. Letters left of from are hidden. Ripple() switches it off.</summary>
-        public void Ripple(float amp = 0, float k = 0, float phase = 0, float width = 1, float curl = 0, float from = -1e6f) { _ra = amp; _rk = k; _rp = phase; _rw = width; _rc = curl; _rx = from; }
+        float _ra, _rk, _rp, _rw, _rc, _rx;
+        /// <summary>Let the letters ride a moving strip: sine of height amp, k waves over width, plus a curl at the left end. The strip begins at from; letters right of till are still inside the machine and hidden. Ripple() switches it off.</summary>
+        public void Ripple(float amp = 0, float k = 0, float phase = 0, float width = 0, float curl = 0, float from = 0, float till = 1e6f) { _ra = amp; _rk = k; _rp = phase; _rw = width; _rc = curl; _rx = from; _rt = till; } float _rt;
         /// <summary>How a word is painted. Make one per word and keep it; it is a class so it can be eased and shared without copying.</summary>
         public sealed class Brush
         {
@@ -202,14 +202,14 @@ namespace Ebbfall
         public void Text(SeaText t, float x, float y, Brush k, float shown = 1e6f)
         {
             if (t.Count == 0 || Alpha <= 0.004f) return; var f = t.Font; float s = t.Size, px = f.Px, perUnit = px / s / SeaText.SheetWidth; int n = Mathf.Min(t.Count, Mathf.CeilToInt(Mathf.Min(shown, 1e6f))); if (n <= 0) return;
-            bool stain = k.Stain > 0.01f || k.Lit > 0.01f || k.Tide > 0.5f; Room(n * 8, n * 12); Color32 Fade(Color c, int i) { float q = Mathf.Clamp01(shown - i) * Alpha; c.a *= q; return c; }
+            bool stain = k.Stain > 0.01f || k.Lit > 0.01f || k.Tide > 0.5f; Room(n * 8, n * 12); Color32 Fade(Color c, int i, float more = 1) { float q = Mathf.Clamp01(shown - i) * Alpha * more; c.a *= q; return c; }
             if (stain) { var l = k.Colour; float dark = 1 - Mathf.Clamp01(l.linear.r * 0.21f + l.linear.g * 0.72f + l.linear.b * 0.07f); var e = new Vector4(k.Stain * (1 + 1.6f * dark), k.Lit, k.Tide, s);      // duller paint asks for a deeper bed
-                for (int i = 0; i < n; i++) Glyph(t.Halo[i], t.X[i] + x, t.Y[i] + y, s, f.Soft.Px, f.Soft.Px / s / SeaText.SheetWidth, 5, Fade(Color.white, i), e, x, y); }
+                for (int i = 0; i < n; i++) Glyph(t.Halo[i], t.X[i] + x, t.Y[i] + y, s, f.Soft.Px, f.Soft.Px / s / SeaText.SheetWidth, 5, Fade(Color.white, i, Mathf.Min(1, Alpha * 1.15f)), e, x, y); }      // the bed goes before the paint, or a fading word ends as a dark smudge
             { var e = new Vector4(k.Print ? -k.Wear - 0.001f : k.Wear, k.Lit, k.Tide, s); for (int i = 0; i < n; i++) Glyph(t.Glyphs[i], t.X[i] + x, t.Y[i] + y, s, px, perUnit, f.Huge ? 4 : 3, Fade(k.Colour, i), e, x, y); }
         }
         void Glyph(SeaGlyph g, float x, float y, float s, float px, float perUnit, float mode, Color32 c, Vector4 e, float ox, float oy)
         {
-            if (g.W <= 0) return; if (_rw != 1) { if (x < _rx) return; float q = x / _rw; y += Mathf.Sin(q * _rk - _rp) * _ra + (1 - q) * (1 - q) * (1 - q) * _rc; } int b = Base; float l = x + g.Ox * s, t = y + g.Oy * s, r = l + g.W / px * s, d = t + g.H / px * s;
+            if (g.W <= 0) return; if (_rw > 0) { if (x + g.Adv * s > _rt) return; float q = (x - _rx) / _rw; y += Mathf.Sin(q * _rk - _rp) * _ra + (1 - q) * (1 - q) * (1 - q) * _rc; } int b = Base; float l = x + g.Ox * s, t = y + g.Oy * s, r = l + g.W / px * s, d = t + g.H / px * s;
             V(P(l, t), g.U0, g.V0, c, new Vector4(mode, perUnit, l - ox, t - oy), e); V(P(r, t), g.U1, g.V0, c, new Vector4(mode, perUnit, r - ox, t - oy), e); V(P(r, d), g.U1, g.V1, c, new Vector4(mode, perUnit, r - ox, d - oy), e); V(P(l, d), g.U0, g.V1, c, new Vector4(mode, perUnit, l - ox, d - oy), e); Two(b);
         }
     }

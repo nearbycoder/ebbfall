@@ -45,6 +45,14 @@ half3 EbbLight(float2 screenUV)
 
 float4 EbbNoise(float2 p) { return SAMPLE_TEXTURE2D(_EbbNoise, sampler_EbbNoise, p); }
 float4 EbbField(float2 world) { return SAMPLE_TEXTURE2D_LOD(_EbbField, sampler_EbbField, world * _EbbMap.xy, 0); }
+// The same through a cubic filter (four taps). Up close the plain one shows its texels as little stairs wherever a cliff face is steep.
+float4 EbbFieldSmooth(float2 world)
+{
+    float2 size; _EbbField.GetDimensions(size.x, size.y); float2 p = world * _EbbMap.xy * size - 0.5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
+    float2 w0 = (1 - f) * (1 - f) * (1 - f) / 6, w1 = (4 - 6 * f2 + 3 * f3) / 6, w3 = f3 / 6, g0 = w0 + w1, g1 = 1 - g0, a = (i - 0.5 + w1 / g0) / size, b = (i + 1.5 + w3 / g1) / size;
+    #define EBB_TAP(x, y) SAMPLE_TEXTURE2D_LOD(_EbbField, sampler_EbbField, float2(x, y), 0)
+    return (EBB_TAP(a.x, a.y) * g0.x + EBB_TAP(b.x, a.y) * g1.x) * g0.y + (EBB_TAP(a.x, b.y) * g0.x + EBB_TAP(b.x, b.y) * g1.x) * g1.y;
+}
 float4 EbbShade(float2 world) { return SAMPLE_TEXTURE2D_LOD(_EbbShade, sampler_EbbShade, world * _EbbMap.xy, 0); }
 
 float2 EbbHash22(float2 p) { float3 q = frac(p.xyx * float3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return frac((q.xx + q.yz) * q.zy); }

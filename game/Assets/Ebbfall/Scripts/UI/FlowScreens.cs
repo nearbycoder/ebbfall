@@ -23,7 +23,7 @@ namespace Ebbfall
         protected override void Build()
         {
             if (!Again) { if (_at < 0) _at = UnityEngine.Random.Range(0, Lines.Length); var m = Game.I.Mission; _back = m != null && m.Id == _last; _last = m?.Id; do _at = (_at + 1) % Lines.Length; while (_back && Lines[_at].Length > 50); _t = 0; _born = Time.realtimeSinceStartup; _lift = -1; _falling = false; _done = null; } Root.pickingMode = PickingMode.Position; float w = Host.Size.x, h = Host.Size.y;
-            Water = new SeaTide { Behind = UiRoot.Silt, Waves = 12 }; Water.Jump(1.16f); Root.Add(Water); float px = w < 1500 ? 70 : 88; _line = new SeaWord(Lines[_at], px) { Wet = true, Wrap = Mathf.Min(1380, w - 280), Leading = 1.12f }; _top = h * 0.46f - _line.TextHeight * 0.5f; _line.At((w - _line.TextWidth) * 0.5f, _top); Root.Add(_line);
+            Water = new SeaTide { Behind = UiRoot.Silt, Waves = 12 }; Water.Jump(1.16f); Root.Add(Water); float px = w < 1500 ? 70 : 88; _line = new SeaWord(Lines[_at], px) { Wet = true, Wrap = Mathf.Min(1380, w - 280), Leading = 1.12f }.Even(); _top = h * 0.46f - _line.TextHeight * 0.5f; _line.At((w - _line.TextWidth) * 0.5f, _top); Root.Add(_line);
         }
         protected internal override void Resized() { if (_lift < 0) Rebuild(); }
         /// <summary>Long enough to read the line once. A machine that loads in no time waits for it, with the mission's clock stopped. Somebody trying a job again gets a short line and no wait.</summary>
@@ -48,18 +48,19 @@ namespace Ebbfall
         protected override void Build()
         {
             if (Again && _named) { Name(); return; } if (Again) return; Save.SeenEnding = true; SaveSystem.Save(); _named = false; var panels = UiData.Campaign.Count > 0 ? UiData.Campaign[UiData.Campaign.Count - 1].Outro : new List<StoryPanel>(); if (panels.Count == 0) { Name(); return; }
-            _story = new UiStoryPlayer(panels, Name, "Credits", Leave) { ExtraHold = 2.5f, Flood = 0.075f }; Water = _story.Water; Root.Add(_story); FirstFocus = _story;
+            _story = new UiStoryPlayer(panels, Name, "Credits", Leave) { ExtraHold = 1.2f, Flood = 0.075f }; Water = _story.Water; Root.Add(_story); FirstFocus = _story;
         }
         static void Leave() => Game.I.SetState(GameState.Credits);
         void Name()
         {
-            _named = true; _t = 0; _story = null; Root.Clear(); FirstFocus = null; float w = Host.Size.x, h = Host.Size.y; var art = Ui.Story("title_key"); if (art == null) art = Ui.Tex("UI/Sea/title_old"); Water = new SeaTide { Behind = art, PictureAbove = true, Dusk = 0.5f, Waves = 10, Pace = 0.03f, Zoom = 1.06f }; Water.Jump(1.2f); Root.Add(Water);
-            _mark = new SeaWord("EBBFALL", w < 1500 ? 320 : 400) { Wet = true, Wear = 1 }; _mark.At((w - _mark.TextWidth) * 0.5f, h * 0.36f - _mark.TextHeight * 0.5f); Root.Add(_mark); _under = new SeaWord("High water, forty-one years late.", 72) { Wet = true }; _under.At((w - _under.TextWidth) * 0.5f, h * 0.68f); _under.style.opacity = 0; Root.Add(_under); _gull = new Gull { Away = true, Scale = 0.8f, Circle = 120 }; Root.Add(_gull); Root.Add(Hints((PlayerAction.Confirm, "Credits", Advance)));
+            _named = true; _t = 0; _story = null; Root.Clear(); FirstFocus = null; float w = Host.Size.x, h = Host.Size.y; var art = Ui.Story("float"); if (art == null) art = Ui.TitleArt; Water = new SeaTide { Behind = art, PictureAbove = true, Dusk = 0.74f, Waves = 10, Pace = 0.03f, Zoom = 1.06f }; Water.Jump(1.2f); Root.Add(Water);
+            // The title page again, word for word in the same place, only now the ship is afloat.
+            _mark = new SeaWord("EBBFALL", 306) { Wet = true, Wear = 1 }; _mark.At(108, h * 0.225f - _mark.TextHeight * 0.5f); Root.Add(_mark); _under = new SeaWord("High water, forty-one years late.", 72) { Wet = true }; _under.At(116, h * 0.385f); _under.style.opacity = 0; Root.Add(_under); _gull = new Gull { Away = true, Scale = 0.8f, Circle = 120, Sky = true }; Root.Add(_gull); Root.Add(Hints((PlayerAction.Confirm, "Credits", Advance)));
         }
         protected internal override void Resized() { if (_named) Rebuild(); }
         public override void Tick(float dt)
         {
-            if (!_named) { _story?.Tick(dt); return; } if (Water == null) return; _t += dt; if (_t > 0.1f) Water.LevelY = Host.Size.y * 0.40f; Water.Drift = new Vector2(Mathf.Sin(_t * 0.1f) * 18, 0); _under.style.opacity = Mathf.Clamp01((_t - 2.4f) / 0.9f); _gull.Away = _t < 1.6f; _gull.Target = new Vector2(Host.Size.x * (0.8f - 0.05f * _t), Host.Size.y * 0.16f); if (_t > 11) Advance();
+            if (!_named) { _story?.Tick(dt); return; } if (Water == null) return; _t += dt; Water.Drift = new Vector2(Mathf.Sin(_t * 0.1f) * 18, 0); if (_t > 0.1f) Water.LevelY = Water.PictureY(Ui.FloatLine); _under.style.opacity = Mathf.Clamp01((_t - 2.4f) / 0.9f); _gull.Away = _t < 1.6f; _gull.Target = new Vector2(Host.Size.x * (0.93f - 0.028f * _t), Host.Size.y * 0.17f); if (_t > 11) Advance();
         }
         public override void Advance() { if (_named) Host.Wash(Leave); else _story?.Advance(); }
         public override bool Back() { if (_named) Host.Wash(Leave); else _story?.End(); return true; }
@@ -78,11 +79,11 @@ namespace Ebbfall
             ("Yours to keep", new[] { "EBBFALL is free software under the MIT licence.", "Take it apart. Put it back together differently." }),
             ("With thanks to", new[] { "Everyone who has ever waited for a tide" })
         };
-        VisualElement _roll; float _y, _tall, _v, _t, _drag; bool _home; Gull _gull; SeaWord _end;
+        VisualElement _roll; float _y, _tall, _v, _t, _drag, _line; bool _home; Gull _gull; SeaWord _end;
         protected override void Build()
         {
-            float w = Host.Size.x, h = Host.Size.y; if (!Again) { _y = 0; _v = 0; _home = false; } _t = 0; var art = Save.SeenEnding ? Ui.Story("float") : null; if (art == null) art = Ui.Story("title_key"); if (art == null) art = Ui.Tex("UI/Sea/title_old");
-            Water = new SeaTide { Behind = art, PictureAbove = true, Dusk = 0.9f, Waves = 9, Pace = 0.034f, Zoom = 1.06f }; Water.Jump(1.2f); Root.Add(Water); _gull = new Gull { Scale = 0.8f, Circle = 110, Away = true }; Root.Add(_gull);
+            float w = Host.Size.x, h = Host.Size.y; if (!Again) { _y = 0; _v = 0; _home = false; } _t = 0; var art = Save.SeenEnding ? Ui.Story("float") : null; _line = art != null ? Ui.FloatLine : Ui.TitleHorizon; if (art == null) art = Ui.TitleArt;
+            Water = new SeaTide { Behind = art, PictureAbove = true, Dusk = 0.9f, Waves = 9, Pace = 0.034f, Zoom = 1.06f }; Water.Jump(1.2f); Root.Add(Water); _gull = new Gull { Scale = 0.8f, Circle = 110, Away = true, Sky = true }; Root.Add(_gull);
             _roll = new VisualElement { pickingMode = PickingMode.Ignore }; _roll.style.position = Position.Absolute; _roll.style.left = 116; _roll.style.top = 0; Root.Add(_roll); float y = 0, px = w < 1500 ? 46 : 54; void Put(SeaWord s, float gap) { s.Wet = true; s.Wrap = w * 0.72f; s.At(0, y); _roll.Add(s); y += s.TextHeight + gap; }
             Put(new SeaWord("EBBFALL", 250) { Wear = 1 }, 0); Put(new SeaWord("Version " + Application.version, 40, SeaPaint.Dim), 120); foreach (var (head, lines) in Body) { Put(new SeaWord(head, 84, SeaPaint.Amber), 14); foreach (var l in lines) Put(new SeaWord(l, px), 10); y += 110; }
             y += h * 0.05f; _end = new SeaWord("High water.", 190) { Wear = 1 }; Put(_end, 0); _tall = y - _end.TextHeight; Root.Add(Hints((PlayerAction.Back, "Title", () => Back())));
@@ -94,9 +95,9 @@ namespace Ebbfall
         void Wheel(WheelEvent e) => _v += Mathf.Clamp(e.delta.y, -3, 3) * 260;
         public override void Tick(float dt)
         {
-            if (Water == null) return; _t += dt; float h = Host.Size.y; if (_t > 0.1f) { Water.LevelY = h * 0.60f; if (_t > 2) Water.Pace = 0.05f; } Water.Drift = new Vector2(Mathf.Sin(_t * 0.09f) * 20, Mathf.Cos(_t * 0.07f) * 8) * Sea.Motion; _gull.Away = _t < 3; _gull.Target = new Vector2(Host.Size.x * (0.78f + 0.12f * Mathf.Sin(_t * 0.17f)), h * (0.27f + 0.10f * Mathf.Sin(_t * 0.29f)));
+            if (Water == null) return; _t += dt; float h = Host.Size.y; Water.Drift = new Vector2(Mathf.Sin(_t * 0.09f) * 20, Mathf.Cos(_t * 0.07f) * 8) * Sea.Motion; float sea = Water.PictureY(_line); if (_t > 0.1f) { Water.LevelY = sea; if (_t > 2) Water.Pace = 0.05f; } _gull.Away = _t < 3; _gull.Target = new Vector2(Host.Size.x * (0.78f + 0.12f * Mathf.Sin(_t * 0.17f)), h * (0.27f + 0.10f * Mathf.Sin(_t * 0.29f)));
             var kb = Keyboard.current; var pad = Gamepad.current; float push = 0; if (kb != null) push += (kb.downArrowKey.isPressed || kb.sKey.isPressed || kb.spaceKey.isPressed || kb.enterKey.isPressed ? 1 : 0) - (kb.upArrowKey.isPressed || kb.wKey.isPressed ? 1 : 0); if (pad != null) { push -= pad.leftStick.y.ReadValue(); push += (pad.dpad.down.isPressed || pad.buttonSouth.isPressed ? 1 : 0) - (pad.dpad.up.isPressed ? 1 : 0); }
-            float end = _tall - h * 0.23f + _end.TextHeight * 0.5f; float want = _home && push >= 0 ? 0 : push > 0.2f ? 620 : push < -0.2f ? -620 : 66; _v = Sea.Ease(_v, want, 0.10f, dt); _y = Mathf.Clamp(_y + _v * dt + _drag, 0, end); _drag = 0; _roll.style.translate = new Translate(0, h * 0.30f + 130 - Mathf.Min(1, _t) * 130 - _y);
+            float end = _tall - (sea - h * 0.37f) + _end.TextHeight * 0.5f; float want = _home && push >= 0 ? 0 : push > 0.2f ? 620 : push < -0.2f ? -620 : 66; _v = Sea.Ease(_v, want, 0.10f, dt); _y = Mathf.Clamp(_y + _v * dt + _drag, 0, end); _drag = 0; _roll.style.translate = new Translate(0, h * 0.30f + 130 - Mathf.Min(1, _t) * 130 - _y);
             // The last words stop where the sea can lift them, and the buoy out there says so.
             if (!_home && _y >= end - 1) { _home = true; Water.Splash(30); AudioDirector.PlayUi("bell_3", 0.9f); } else if (_home && _y < end - 60) _home = false;
         }

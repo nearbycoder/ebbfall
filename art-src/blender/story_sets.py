@@ -150,7 +150,7 @@ def hand_lamp(p):
     """A storm lantern set down on the ground: tank, cage, cap and bail, thirty-six centimetres tall."""
     x, y, z = p; m = simple('lampiron', '#2A2622', rough=.5); cyl(.046, .036, (x, y, z + .018), m, None, n=24); cyl(.026, .016, (x, y, z + .042), m, None, n=20); cyl(.034, .014, (x, y, z + .134), m, None, n=24); cyl(.020, .026, (x, y, z + .150), m, None, n=20)
     [rod([(x + .038 * math.cos(a), y + .038 * math.sin(a), z + .036), (x + .042 * math.cos(a), y + .042 * math.sin(a), z + .085), (x + .032 * math.cos(a), y + .032 * math.sin(a), z + .132)], .0028, m, None) for a in (.4, 1.97, 3.54, 5.11)]; rod([(x + .042 * math.cos(t), y, z + .12 + .085 * math.sin(t)) for t in np.linspace(0, math.pi, 9)], .0024, m, None)
-def floodlamp(p, look, k=1.0, watts=4000, c=(.80, .90, 1), spread=44, outer=13, reach=80, air=1.0, r=.16): light('SPOT', p, watts * k, c, .12, look, angle=spread, blend=.6); beam(p, look, c, k * air, outer, 3, reach, size=.2); glowdot(p, r, c, 60 * k)
+def floodlamp(p, look, k=1.0, watts=4000, c=(.80, .90, 1), spread=44, outer=13, reach=80, air=1.0, r=.16, dot=None): light('SPOT', p, watts * k, c, .12, look, angle=spread, blend=.6); beam(p, look, c, k * air, outer, 3, reach, size=.2); glowdot(p, r, c, dot or 60 * k)
 def lit_string(a, b, n=9, sag=.5, c=(1, .62, .28), k=1.0, watts=1.2):
     wire(a, b, sag, .006)
     for i in range(1, n): t = i / n; p = Vector(a).lerp(Vector(b), t) - Vector((0, 0, sag * 4 * t * (1 - t) + .06)); glowdot(tuple(p), .022, c, 45 * k); (light('POINT', tuple(p), watts * k, c, .03) if i % 3 == 1 else None)

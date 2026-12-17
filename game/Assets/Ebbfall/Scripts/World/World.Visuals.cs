@@ -22,6 +22,8 @@ namespace Ebbfall
         partial void ApplyAmbience(Ambience a) { if (_ambience != null) _ambience.Apply(a); }
 
         /// <summary>Top-down picture of the map (about 256 px): relief, surface and water. Refreshes itself while the sea moves.</summary>
+        /// <summary>First sorting order on the Decal layer that is drawn over the sea. Marks the player has to see belong here; tracks and scorches stay under it.</summary>
+        public const int OverWater = 30001;
         public Texture2D GetMinimap() => _minimap.Texture;
 
         void Update()

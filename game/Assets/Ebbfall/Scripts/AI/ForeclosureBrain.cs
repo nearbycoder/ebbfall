@@ -93,7 +93,7 @@ namespace Ebbfall
         {
             if (_marks == null)
             {
-                _marks = new GameObject("charge lane").transform; _marks.SetParent(World.I.transform, false); for (int i = 0; i < _arrow.Length; i++) _arrow[i] = Proc.Renderer("chevron", _marks, Arrow, Proc.Additive, Layers.Decal, 900); for (int i = 0; i < 2; i++) _eye[i] = Proc.Renderer("lamp", _marks, Proc.Glow, Proc.Additive, Layers.Air, 900);
+                _marks = new GameObject("charge lane").transform; _marks.SetParent(World.I.transform, false); for (int i = 0; i < _arrow.Length; i++) _arrow[i] = Proc.Renderer("chevron", _marks, Arrow, Proc.Additive, Layers.Decal, World.OverWater + 900); for (int i = 0; i < 2; i++) _eye[i] = Proc.Renderer("lamp", _marks, Proc.Glow, Proc.Additive, Layers.Air, 900);
                 _beam = new GameObject("beam").AddComponent<Light2D>(); _beam.transform.SetParent(_marks, false); _beam.lightType = Light2D.LightType.Point; _beam.pointLightInnerRadius = 2; _beam.pointLightOuterRadius = 28; _beam.pointLightInnerAngle = 14; _beam.pointLightOuterAngle = 34; _beam.falloffIntensity = 0.5f; _beam.color = new Color(1, 0.84f, 0.6f); _beam.shadowsEnabled = false;
             }
             _marks.gameObject.SetActive(on); _show = on ? 1 : 0;

@@ -84,6 +84,6 @@ namespace Ebbfall
         public void Say(int i, string what) => _p[i].Word.Text = what;
         public void Show(int i, bool on) { _p[i].userData = on ? null : this; Sort(); }
         /// <summary>On a touch screen one taps the thing itself, so a picture of a finger beside "Select" says nothing.</summary>
-        void Sort() { foreach (var e in _p) { Ui.Show(e.Glyph, !PlayerInput.UsingTouch); Ui.Show(e, e.userData == null && !(PlayerInput.UsingTouch && (e.Key == PlayerAction.Confirm || !e.Acts))); } }
+        void Sort() { bool thumb = PlayerInput.UsingTouch; style.bottom = thumb ? 0 : 18;      /* a taller pair for a thumb, the words at the same height */ foreach (var e in _p) { e.style.height = thumb ? 124 : 88; e.style.paddingLeft = e.style.paddingRight = thumb ? 26 : 16; Ui.Show(e.Glyph, !thumb); Ui.Show(e, e.userData == null && !(PlayerInput.UsingTouch && (e.Key == PlayerAction.Confirm || !e.Acts))); } }
     }
 }

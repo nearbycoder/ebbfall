@@ -53,9 +53,9 @@ Shader "Ebbfall/SeaInk"
             {
                 float size = i.b.w, g = tex2D(_Letters, i.uvClip.xy).g; g = saturate((g - 1) * max(1, size / 92) + 1); float under = i.b.z > 1.5 ? 1 : i.b.z > 0.5 ? saturate(i.m.z * 0.25 + 0.5) : 0; float n = tex2D(_Noise, float2(i.a.z, i.a.w) / 420).b;
                 // tight and nearly solid against the paint, then a long soft soak into the ground
-                g = saturate(g + (n - 0.5) * 0.22 * (1 - g)); g = saturate(g * (1 + 0.45 * saturate((34 - size) / 12))); float small = 1 + 0.5 * saturate((46 - size) / 22) + 0.22 * i.b.y * (1 - under), a = (0.80 * smoothstep(0.60 - 0.22 * (small - 1), 0.97 - 0.10 * (small - 1), g) + 0.34 * g * g * smoothstep(0, 0.35, g)) * i.b.x * lerp(1, 1.12, under); a = saturate(a * small) * 0.94;
+                g = saturate(g + (n - 0.5) * 0.22 * (1 - g)); g = saturate(g * (1 + 0.45 * saturate((34 - size) / 12))); float small = 1 + 0.5 * saturate((46 - size) / 22) + 0.22 * i.b.y * (1 - under), a = (0.80 * smoothstep(0.60 - 0.22 * (small - 1), 0.97 - 0.10 * (small - 1), g) + 0.34 * g * g * smoothstep(0, 0.35, g)) * i.b.x * lerp(1, 1.12, under); a = saturate(a * small) * min(0.98, 0.90 + 0.045 * i.b.x);      // coral and other paint that is not so bright stands on a bed nearly black
                 // lamp and plankton glow outside a dark rim, so a lit word keeps its edge
-                float lit = i.b.y * (1 - under) * _SeaLamp, q = g * g * (1 - 0.74 * smoothstep(0.72, 1, g)); float3 glow = LAMP * lit * (0.50 * q * q + 0.12 * q) + PLANKTON * under * (0.34 * q * q + 0.07 * q) * max(i.b.y, 0.85);
+                float lit = i.b.y * (1 - under) * _SeaLamp, q = g * g * (1 - 0.95 * smoothstep(0.50, 0.92, g)); float3 glow = LAMP * lit * (0.50 * q * q + 0.12 * q) + PLANKTON * under * (0.34 * q * q + 0.07 * q) * max(i.b.y, 0.85);
                 return float4(float3(0.0037, 0.0034, 0.0030) * a + glow, a) * i.color.a;
             }
 
@@ -92,10 +92,11 @@ Shader "Ebbfall/SeaInk"
                     float d = length(i.a.zw), q = i.b.y > 0 ? smoothstep(i.b.y, 1.06, d) * saturate((1 - d) / max(fwidth(d), 1e-4) + 0.5) : pow(saturate(1 - d), i.a.y); float e; q *= i.color.a * Round(i.b.zw, e); float cover = Dark(q) * (1 - i.b.x); c = float4(i.color.rgb * lerp(cover, q, i.b.x), cover);
                 }
                 else if (mode < 7.5) c = Water(i);
-                else if (mode < 8.5)                // a face behind salted glass: b.x lamp, b.y fog
+                else if (mode < 8.5)                // a face behind glass: b.x lamp, b.y mist (1 as the lamp comes up, 0 once it has cleared), b.z how much light this face needs
                 {
-                    float d, r = Round(i.a.zw, d); c = SampleTextureSlot(i.m.y, i.uvClip.xy); float2 l = i.a.zw - float2(-0.42, -0.52); float lamp = exp(-dot(l, l) * 0.34) * i.b.x; float3 bg = lerp(float3(0.006, 0.008, 0.009), float3(0.05, 0.032, 0.018), exp(-dot(l, l) * 1.3) * i.b.x);
-                    c.rgb = lerp(bg, c.rgb * (0.22 + float3(1.55, 1.36, 1.08) * lamp), c.a); float f = tex2D(_Noise, i.a.zw * 0.11 + float2(_SeaTime * 0.008, 0)).b; c.rgb += float3(0.42, 0.37, 0.27) * i.b.y * smoothstep(0.25, 0.95, f * 0.9 + d * 0.35) * (0.3 + lamp); c = float4(c.rgb, 1) * r * i.color.a;
+                    float d, r = Round(i.a.zw, d); c = SampleTextureSlot(i.m.y, i.uvClip.xy); float2 l = i.a.zw - float2(-0.42, -0.52); float lamp = exp(-dot(l, l) * 0.26) * i.b.x; float3 bg = lerp(float3(0.006, 0.008, 0.009), float3(0.05, 0.032, 0.018), exp(-dot(l, l) * 1.3) * i.b.x);
+                    float3 skin = pow(max(c.rgb * i.b.z, 1e-4), 0.84); c.rgb = lerp(bg, skin * (0.34 + float3(1.06, 0.95, 0.80) * lamp), c.a); float f = tex2D(_Noise, i.a.zw * 0.11 + float2(_SeaTime * 0.008, 0)).b;
+                    c.rgb += float3(0.30, 0.26, 0.19) * smoothstep(0.80, 1.05, d + f * 0.12) * 0.22; c.rgb = lerp(c.rgb, float3(0.20, 0.175, 0.13) * (0.4 + lamp), saturate(i.b.y * (0.75 + f * 0.6 + d * 0.3))); c = float4(c.rgb, 1) * r * i.color.a;      // salt stays at the rim, never over the eyes
                 }
                 else { float a = saturate(i.color.a); c = float4(i.color.rgb * a, a); if (i.b.w > 0.5) { float d; c *= Round(i.a.zw, d); } }       // 9: plain colour
                 return c * i.m.x;

@@ -12,7 +12,7 @@ namespace Ebbfall.Dev
     ///   -screen Title|Campaign|Briefing|Garage|Credits|Epilogue     open a menu screen (Briefing uses -mission)
     ///   -autopilot [-god]                       let the Autopilot play (god: squad cannot die)
     ///   -shotdir DIR -shotevery S               save PNGs of game + UI every S game seconds
-    ///   -seconds S                              quit after S game seconds
+    ///   -seconds S                              quit after S game seconds, or 6 after the mission ends unless -keys is playing
     ///   -nohud                                  leave the interface out of the PNGs
     ///   -res 1920x1080   -fps 60                virtual resolution and fixed step (runs as fast as it can)
     /// Writes a one-line JSON summary to stdout prefixed with "DEVRESULT" and exits 0, or 2 if exceptions were logged.
@@ -75,7 +75,7 @@ namespace Ebbfall.Dev
                 yield return null;
                 if (_dir != null && CameraRig.I != null && CameraRig.I.Cam.targetTexture != _camRt) CameraRig.I.Cam.targetTexture = _camRt;
                 if (_dir != null && Time.time - start >= _next) { _next += _every; yield return Shot(); }
-                if (_result != null && endAt < 0) endAt = Time.time + 6;
+                if (_result != null && endAt < 0 && !Has("-keys")) endAt = Time.time + 6;
                 if (endAt > 0 && Time.time > endAt) break;
             }
             if (_dir != null) yield return Shot();

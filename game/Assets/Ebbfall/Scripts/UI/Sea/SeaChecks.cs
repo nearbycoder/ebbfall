@@ -25,7 +25,7 @@ namespace Ebbfall.Dev
         static IEnumerator Frames(int n) { while (n-- > 0) yield return null; }
         IEnumerator Tap(Key k) { InputSystem.QueueStateEvent(_kb, new KeyboardState(k)); yield return Frames(3); InputSystem.QueueStateEvent(_kb, new KeyboardState()); yield return Frames(3); }
         IEnumerator Tap(GamepadButton b) { InputSystem.QueueStateEvent(_gp, new GamepadState().WithButton(b)); yield return Frames(3); InputSystem.QueueStateEvent(_gp, new GamepadState()); yield return Frames(3); }
-        Vector2 Screenwards(VisualElement e, float u = 0.5f, float v = 0.5f) { var r = e.worldBound; return new Vector2((r.x + r.width * u) / Host.Size.x * Screen.width, Screen.height - (r.y + r.height * v) / Host.Size.y * Screen.height); }
+        Vector2 Screenwards(VisualElement e, float u = 0.5f, float v = 0.5f) { var r = e.worldBound; var pic = UiRoot.I.Panel.targetTexture; float w = pic != null ? pic.width : Screen.width, h = pic != null ? pic.height : Screen.height; return new Vector2((r.x + r.width * u) / Host.Size.x * w, Screen.height - (r.y + r.height * v) / Host.Size.y * h); }      // in the harness the interface is drawn into a picture of its own size
         IEnumerator Point(Vector2 at, bool down = false) { var s = new MouseState { position = at }; if (down) s = s.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left); InputSystem.QueueStateEvent(_ms, s); yield return Frames(3); }
         IEnumerator Run()
         {

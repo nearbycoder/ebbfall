@@ -28,7 +28,7 @@ namespace Ebbfall
             // ---- Station One
             b.Prop("auth_toll_booth", 62, 39, 0, "gate1", 0).Prop("auth_barrier", 67.2f, 39.3f, 0, "gate1").Prop("sandbags", 67.1f, 41.6f, 9).Prop("auth_crate", 61.2f, 46.6f, 2).Prop("auth_floodlight", 68.3f, 45.2f, 0);
             // ---- Station Two: his
-            b.Prop("auth_toll_booth", 122, 74, 0, "gate2", 0).Prop("auth_barrier", 127.2f, 74.3f, 0, "gate2").Prop("sandbags", 127.4f, 77.4f, 9).Prop("auth_office", 113.6f, 72, 0).Prop("auth_crate", 121.2f, 81.8f, 5).Prop("auth_floodlight", 128.2f, 80.6f, 0).Prop("lamp_post", 119, 67.6f, 0, "hislamp");
+            b.Prop("auth_toll_booth", 122, 74, 0, "booth2", 0).Prop("auth_barrier", 127.2f, 74.3f, 0, "gate2").Prop("sandbags", 127.4f, 77.4f, 9).Prop("auth_office", 113.6f, 72, 0).Prop("auth_crate", 121.2f, 81.8f, 5).Prop("auth_floodlight", 128.2f, 80.6f, 0).Prop("lamp_post", 119, 67.6f, 0, "hislamp");
             b.Ellipse(V(97, 88), 8, 6.5f, 0.9f, 5).Paint(V(97, 88), 7, Surface.Cracked).Prop("radio_mast", 97, 88.5f, 0, "mast").Prop("auth_crate", 100.6f, 86.4f, 1).Prop("auth_crate", 92.8f, 90.6f, 7).Prop("sandbags", 96.4f, 84.6f, 2);
             // ---- Station Three: the yard
             b.RowH("auth_wall_h", 150, 166, 79).RowH("auth_wall_h", 171, 179, 79).RowH("auth_wall_h", 185, 189, 79).RowH("auth_wall_h", 150, 190, 110.4f).RowV("auth_wall_v", 150.2f, 79.5f, 87.5f).RowV("auth_wall_v", 150.2f, 100.5f, 108.5f).RowV("auth_wall_v", 188.4f, 79.5f, 87.5f).RowV("auth_wall_v", 188.4f, 100.5f, 108.5f);
@@ -39,15 +39,15 @@ namespace Ebbfall
 
             // ---- pipes and pylons, marching
             b.RowH("auth_pipe_h", 2, 74, 14.6f).RowH("auth_pipe_h", 80, 166, 14.6f).RowV("auth_pipe_v", 167, 15, 79).RowV("auth_pipe_v", 167, 79, 83); b.Prop("auth_tank", 171.4f, 17.5f, 0).Prop("wreck_barge", 77, 20, 0);
-            foreach (var p in new[] { V(14, 30.5f), V(30, 30.5f), V(48, 34.5f), V(51, 50.5f), V(57, 66), V(75, 67.5f), V(92, 67.5f), V(109, 82), V(112, 97.5f), V(128, 103), V(144, 103) }) b.Prop("auth_pylon", p.x, p.y, p.x);
-            foreach (var p in new[] { (6f, 26.2f), (24, 26.2f), (82, 62.2f), (104, 62.2f) }) b.Prop("auth_floodlight", p.Item1, p.Item2, 0);
+            foreach (var p in new[] { V(12.5f, 34), V(30.5f, 34), V(48, 34.5f), V(51, 50.5f), V(57, 66), V(75, 67.5f), V(92, 67.5f), V(109, 82), V(112, 97.5f), V(128, 103), V(144, 103) }) b.Prop("auth_pylon", p.x, p.y, p.x);
+            foreach (var p in new[] { (6f, 26.2f), (45, 26.2f), (82, 62.2f), (104, 62.2f) }) b.Prop("auth_floodlight", p.Item1, p.Item2, 0);
             for (float d = 8; d < Convoy.Length(Way) - 6; d += 13) { var p = Convoy.PointAt(Way, d, out float h); b.Prop("decal_paint_arrow", p.x, p.y, h); } b.Ruts(Way, 4, miss: 0.5f);
 
             // ---- what the sea and the salt trade left
             b.Prop("wreck_trawler", 27, 47, 0).Prop("windmill", 10.5f, 42, 0).Prop("shack_b", 17, 55.5f, 0).Prop("net_rack", 22.5f, 56.5f, 4).Prop("wreck_rowboat", 44, 8.6f, 20).Prop("boat_small", 98, 8.4f, 40).Prop("windmill", 88, 44.5f, 0).Prop("shack_c", 93.5f, 41, 0).Prop("water_tower", 101.5f, 46.5f, 0).Prop("wreck_tug", 151, 47, 0).Prop("wreck_submersible", 187, 34, 0).Prop("shack_a", 76, 96, 0).Prop("windmill", 70, 102, 0).Prop("boat_small", 64, 88, 15).Prop("wreck_trawler", 137, 66.5f, 0).Prop("shack_b", 33, 101, 0).Prop("wreck_crane", 40, 84, 0);
-            var keep = new[] { Way, East, new[] { V(168, 14), V(168.5f, 84) }, new[] { V(182, 60), V(182, 84) }, new[] { V(2, 14.6f), V(166, 14.6f) }, Ramps[0], Ramps[1], Ramps[2], Ramps[3], Ramps[4], Ramps[5], Ramps[6] }; var keepShort = new Vector2[keep.Length][]; for (int i = 0; i < keep.Length; i++) keepShort[i] = keep[i].Length == 3 ? new[] { keep[i][0], keep[i][1] } : keep[i];
+            var keep = new[] { Way, East, new[] { V(168, 14), V(168.5f, 84) }, new[] { V(182, 60), V(182, 84) }, new[] { V(2, 14.6f), V(166, 14.6f) }, new[] { V(16, 29.5f), V(41, 29.5f) }, Ramps[0], Ramps[1], Ramps[2], Ramps[3], Ramps[4], Ramps[5], Ramps[6] }; var keepShort = new Vector2[keep.Length][]; for (int i = 0; i < keep.Length; i++) keepShort[i] = keep[i].Length == 3 ? new[] { keep[i][0], keep[i][1] } : keep[i];
             b.Strew(new[] { "salt_pillar" }, V(100, 60), 100, 44, 6, keepShort, 6.5f).Strew(new[] { "kelp_dry", "driftwood", "coral_c", "kelp_dry" }, V(100, 60), 100, 90, 3, keepShort, 6).Strew(new[] { "rock_c", "coral_a", "coral_b", "crates", "tyre_stack" }, V(100, 60), 100, 30, 7, keepShort, 7);
-            b.Marks("decal_salt_ring", V(100, 55), 80, 22).Marks("decal_oil", V(168, 94), 12, 2).Marks("decal_scorch", V(64, 33), 6, 3).Marks("decal_tracks", V(90, 76), 30, 10);
+            b.Marks("decal_salt_ring", V(100, 55), 80, 22).Marks("decal_oil", V(168, 94), 12, 2).Marks("decal_scorch", V(64, 33), 6, 3).Ruts(Curve(2, V(98, 62), V(97, 72), V(97.5f, 82), V(105, 90.5f), V(117, 93.4f)), miss: 0.15f);
 
             b.Point("start", 9, 22).Point("start1", 72, 57.5f).Point("start2", 123.5f, 85).Point("start3", 136, 92).Point("start4", 160, 94)
              .Zone("gate1", 64, 48, 6).Zone("gate2", 124, 84, 6).Zone("yard", 168, 94, 17).Point("gun1", 64, 44.4f).Point("gun2", 124, 79.6f).Point("gun3a", 157, 87.4f).Point("gun3b", 157, 100).Point("clamps", 170, 91.5f).Path("way", Way);

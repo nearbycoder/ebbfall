@@ -38,10 +38,10 @@ namespace Ebbfall.Dev
         void OnDisable() { GameEvents.MissionEnded -= Report; GameEvents.UnitDamaged -= Count; GameEvents.AlarmChanged -= Rung; }
         void Rung(bool on) { if (on) { var a = SquadController.I != null ? SquadController.I.Active : null; var by = new StringBuilder(); if (a != null) foreach (var e in Unit.All) if (e.Brain != null && e.Brain.Alerted && e.Brain.Target == a) by.Append(' ').Append(e.Def.Id).Append(e.Pos.ToString("0")); Debug.Log("AUTOPILOT alarm t=" + (MissionDirector.I != null ? MissionDirector.I.Elapsed : 0).ToString("0.0") + " rig=" + a?.Def.Id + " pos=" + a?.Pos + " state=" + _state + " seen by" + by); } }
         void OnDestroy() { if (_i == this) _i = null; }
-        void Report(MissionResult r) { var b = new StringBuilder("AUTOPILOT result won="); b.Append(r.Won).Append(" t=").Append(r.Time.ToString("0.0")).Append(" kills=").Append(r.Kills).Append(" taken=").Append(_taken.ToString("0")).Append(" dealt=").Append(_dealt.ToString("0")); if (SquadController.I != null) foreach (var u in SquadController.I.Rigs) b.Append(' ').Append(u.Def.Id).Append('=').Append(u.Hp.ToString("0")).Append('/').Append(u.MaxHp.ToString("0")); Debug.Log(b.ToString()); }
+        void Report(MissionResult r) { var b = new StringBuilder("AUTOPILOT result won="); b.Append(r.Won).Append(" t=").Append(r.Time.ToString("0.0")).Append(" kills=").Append(r.Kills).Append(" taken=").Append(_taken.ToString("0")).Append(" dealt=").Append(_dealt.ToString("0")).Append(" low=").Append(_low.ToString("0.00")); if (SquadController.I != null) foreach (var u in SquadController.I.Rigs) b.Append(' ').Append(u.Def.Id).Append('=').Append(u.Hp.ToString("0")).Append('/').Append(u.MaxHp.ToString("0")); Debug.Log(b.ToString()); }
         /// <summary>Shots that never land mean something low is in the way that the sight line does not show: go closer for a while.</summary>
         float _vain, _vainHp, _shunTill, _blind; Unit _vainAt, _shun;   // _shun: out of reach behind something low, e.g. over a pipeline
-        float _taken, _dealt; void Count(Unit u, DamageInfo d) { if (u.Tag == "squad") _taken += d.Amount; else if (u.Team == Team.Authority) _dealt += d.Amount; }
+        float _taken, _dealt, _low = 1; void Count(Unit u, DamageInfo d) { if (u.Tag == "squad") { _taken += d.Amount; _low = Mathf.Min(_low, u.Hp01); } else if (u.Team == Team.Authority) _dealt += d.Amount; }
 
         UnitControl Drive(Unit u)
         {

@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 993063bc92aac4c19afa62877d522450
+guid: 7bd2d3a939c3147b2ae2259e2e1bc4d5
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -34,7 +34,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 2
+    filterMode: 1
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -52,7 +52,7 @@ TextureImporter:
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
-  alphaIsTransparency: 0
+  alphaIsTransparency: 1
   spriteTessellationMethod: 0
   spriteTessellationDetail: -1
   spriteGeometrySubdivision: -1
@@ -114,7 +114,7 @@ TextureImporter:
     resizeAlgorithm: 0
     textureFormat: 28
     textureCompression: 1
-    compressionQuality: 100
+    compressionQuality: 55
     crunchedCompression: 1
     allowsAlphaSplitting: 0
     overridden: 1

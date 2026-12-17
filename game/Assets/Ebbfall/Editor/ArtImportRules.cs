@@ -7,7 +7,7 @@ namespace Ebbfall.EditorTools
     /// Import settings by folder, so dropping a PNG or WAV in the right place is all an artist has to do.
     /// Sprites carry no mip chain: Unity stores any mip-mapped sheet that is not a power of two as raw RGBA, which made the download and the
     /// graphics memory eight times bigger, and at 64 pixels a unit the art is never drawn smaller than about half size.
-    /// Desktop uses BC7 (quick to import, near lossless); the web uses crunched DXT5, about one bit per pixel. Side by side at half as large again as it plays, crunch quality 25 cannot be told from 100 and is a fifth smaller.
+    /// Desktop uses BC7 (quick to import, near lossless); the web uses crunched DXT5, about one bit per pixel. Side by side at half as large again as it plays, crunch quality 25 cannot be told from 100 and is a fifth smaller. Phones get ASTC instead (WebTextures).
     /// </summary>
     public class ArtImportRules : AssetPostprocessor
     {
@@ -25,7 +25,7 @@ namespace Ebbfall.EditorTools
             var web = TextureImporterFormat.DXT5Crunched; if (icon || In("/UI/") && (w * h < 200000 || In("/Controls/"))) web = TextureImporterFormat.BC7; else if (ground && !data && !In("foam") || In("/Art/Story/")) web = TextureImporterFormat.DXT1Crunched;
             // The five ground normal maps are copied into paired targets at load, so only the sea's own one needs smaller levels.
             if (data && !In("water_n")) t.mipmapEnabled = false;
-            Platform(t, "Standalone", ground && data ? TextureImporterFormat.BC5 : TextureImporterFormat.BC7, 50); Platform(t, "WebGL", web, WebQuality);
+            Platform(t, "Standalone", ground && data ? TextureImporterFormat.BC5 : TextureImporterFormat.BC7, 50); Platform(t, "WebGL", web, WebQuality); WebTextures.Fit(context, t, assetPath);
         }
         static void Platform(TextureImporter t, string name, TextureImporterFormat f, int quality)
         {
@@ -36,6 +36,7 @@ namespace Ebbfall.EditorTools
         void OnPostprocessTexture(Texture2D t)
         {
             if (!assetPath.StartsWith(Root)) return; if (In("/Art/Ground/") && In("_n.") && context.selectedBuildTarget == BuildTarget.WebGL) { Swizzle(t); return; }
+            if (context.selectedBuildTarget == BuildTarget.WebGL && WebTextures.Phone) { WebTextures.Pack((TextureImporter)assetImporter, t); return; }      // ASTC takes sides of any length
             // The importer leaves a sheet with smaller levels raw when its sides are no powers of two (18 MB for the control pictures), yet packs it when asked afterwards.
             if (context.selectedBuildTarget == BuildTarget.WebGL && t.mipmapCount > 1 && t.format == TextureFormat.RGBA32 && In("/UI/Controls/") && t.width % 4 == 0 && t.height % 4 == 0) { EditorUtility.CompressTexture(t, TextureFormat.DXT5Crunched, WebQuality); return; }
             if (t.width % 4 == 0 && t.height % 4 == 0 || t.mipmapCount > 1) return; int w = (t.width + 2) / 4 * 4, h = (t.height + 2) / 4 * 4; context.LogImportWarning($"{assetPath} is {t.width}x{t.height}; resampled to {w}x{h}. Make its sides divide by four for the crispest result.");

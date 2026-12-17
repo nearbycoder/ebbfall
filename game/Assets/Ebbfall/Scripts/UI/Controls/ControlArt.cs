@@ -23,7 +23,7 @@ namespace Ebbfall
 
         static void Load()
         {
-            if (_loaded) return; _loaded = true; Read("controls"); Read("thumbs");
+            if (_loaded) return; _loaded = true; Read("controls"); Read("thumbs"); Read("deeds");
         }
         static void Read(string name)
         {
@@ -38,6 +38,13 @@ namespace Ebbfall
         public static Sprite Get(string id)
         {
             Load(); if (_all.TryGetValue(id, out var s) && s != null) return s; Debug.LogWarning("No control picture called " + id); if (_none == null) _none = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 4, 4), Vector2.one * 0.5f, 4); return _none;
+        }
+
+        /// <summary>What the control does, as a small stencilled picture: rockets, dash, shield. Null when there is nothing to show. Made by art-src/ui-sea/deeds.py.</summary>
+        public static Sprite Deed(PlayerAction a, Unit rig)
+        {
+            string id = a switch { PlayerAction.Secondary => rig != null && rig.Secondary != null ? rig.Secondary.Def.Id : null, PlayerAction.Ability => rig != null ? rig.Def.Ability : null, PlayerAction.DeckGun => "deck_gun", PlayerAction.Order => "order", PlayerAction.SwapNext => "swap", PlayerAction.Move => "drive", PlayerAction.Aim => "aim", _ => null };
+            Load(); return id != null && _all.TryGetValue("do_" + id, out var s) ? s : null;
         }
 
         static string Id(PlayerAction a, InputDeviceKind d)

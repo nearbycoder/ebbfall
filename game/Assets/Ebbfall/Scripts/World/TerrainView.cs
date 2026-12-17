@@ -24,7 +24,7 @@ namespace Ebbfall
             GroundArt.Apply(_terrain, _water, _bake); _terrain.SetTexture("_Splat", _splat);
             Layer("Terrain", _terrain, Layers.Ground, 0);
             // Above ground marks, below every shadow: scorches and tracks go under the sea with the land they are on.
-            Layer("Water", _water, Layers.Decal, 30000);
+            Layer("Water", _water, Layers.Decal, World.OverWater - 1);
         }
 
         void Layer(string name, Material m, string layer, int order)

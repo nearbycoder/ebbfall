@@ -20,6 +20,7 @@ namespace Ebbfall.EditorTools
             else if (n == "noise") { t.sRGBTexture = false; t.alphaIsTransparency = false; t.alphaSource = TextureImporterAlphaSource.FromInput; t.wrapMode = TextureWrapMode.Repeat; Both(t, TextureImporterFormat.RGBA32, TextureImporterFormat.BC7); }
             else if (n == "atlas") { t.alphaIsTransparency = true; t.wrapModeU = TextureWrapMode.Repeat; t.wrapModeV = TextureWrapMode.Clamp; Both(t, TextureImporterFormat.BC7, TextureImporterFormat.DXT5Crunched); }
             else { t.alphaIsTransparency = false; t.mipmapEnabled = false; Both(t, TextureImporterFormat.BC7, TextureImporterFormat.DXT1Crunched); }
+            WebTextures.Fit(context, t, assetPath);
         }
         static void Both(TextureImporter t, TextureImporterFormat desk, TextureImporterFormat web) { One(t, "Standalone", desk); One(t, "WebGL", web); }
         static void One(TextureImporter t, string name, TextureImporterFormat f) { var p = t.GetPlatformTextureSettings(name); p.name = name; p.overridden = true; p.maxTextureSize = 8192; p.format = f; p.compressionQuality = name == "WebGL" ? 100 : 50; p.crunchedCompression = f == TextureImporterFormat.DXT1Crunched || f == TextureImporterFormat.DXT5Crunched; t.SetPlatformTextureSettings(p); }

@@ -7,6 +7,12 @@
 <meta name="description" content="Ebbfall: drive a patched-up convoy across a drowned coast. A vehicle tactics game for the browser.">
 <title>{{{ PRODUCT_NAME }}}</title>
 <link rel="icon" type="image/png" href="TemplateData/favicon.png">
+<link rel="apple-touch-icon" href="TemplateData/touch-icon.png">
+<link rel="manifest" href="TemplateData/app.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ebbfall">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preload" as="image" href="TemplateData/wall.webp">
 <link rel="preload" as="image" href="TemplateData/porthole.webp">
 <link rel="preload" as="font" type="font/woff2" href="TemplateData/BigShouldersDisplay-Black.woff2" crossorigin>
@@ -14,8 +20,10 @@
 <style>
 @font-face { font-family: Ebb; src: url(TemplateData/BarlowCondensed-SemiBold.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: EbbPaint; src: url(TemplateData/BigShouldersDisplay-Black.woff2) format("woff2"); font-display: swap; }
-html, body { margin: 0; height: 100%; background: #0A1518; color: #FFF4DA; overflow: hidden; overscroll-behavior: none; font: 30px/1.3 Ebb, "Arial Narrow", sans-serif; -webkit-font-smoothing: antialiased; }
-#unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #0A1518; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; }
+html, body { margin: 0; height: 100%; background: #0A1518; color: #FFF4DA; overflow: hidden; overscroll-behavior: none; font: 30px/1.3 Ebb, "Arial Narrow", sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.afloat { position: fixed; inset: 0; touch-action: none; }
+/* Held sideways, the notch and the round corners would eat the ends of the dashboard: the picture stops short of them. */
+#unity-canvas { --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); position: fixed; top: 0; left: var(--l); width: calc(100% - var(--l) - var(--r)); height: 100%; display: block; background: #0A1518; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; }
 .cover { position: fixed; inset: 0; z-index: 2; overflow: hidden; background: #10282D; transition: opacity .9s ease .25s; }
 .wall { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 80% at 60% 46%, transparent 40%, rgba(4, 9, 11, .62)), url(TemplateData/wall.webp) center / cover; transition: transform 1.1s cubic-bezier(.6, 0, .8, .3); }
 .port { --d: min(84vh, 48vw); position: absolute; left: 71%; top: 51%; width: var(--d); height: calc(var(--d) * .9566); transform: translate(-50%, -50%); transition: transform 1.1s cubic-bezier(.6, 0, .8, .3); }
@@ -25,7 +33,7 @@ html, body { margin: 0; height: 100%; background: #0A1518; color: #FFF4DA; overf
 .ring { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .mark { position: absolute; inset: 0; display: grid; place-items: center; font: calc(var(--d) * .25)/1 EbbPaint, Impact, sans-serif; color: #FFF4DA; text-shadow: 0 .02em .12em rgba(10, 16, 18, .75); font-variant-numeric: tabular-nums; }
 .mark.wet { color: #B8FFE0; text-shadow: 0 0 .22em #2BE0AC, 0 0 .06em #0D3A33; }
-.words { position: absolute; left: 5.8%; top: 50%; width: 40%; transform: translateY(-50%); transition: opacity .35s; }
+.words { position: absolute; left: max(5.8%, calc(env(safe-area-inset-left, 0px) + 10px)); top: 50%; width: 40%; transform: translateY(-50%); transition: opacity .35s; }
 h1 { margin: 0 0 .10em -.03em; font: normal clamp(70px, min(14.2vw, 30vh), 330px)/.82 EbbPaint, Impact, sans-serif; letter-spacing: -.005em; text-transform: uppercase; color: #FFF4DA; -webkit-mask: url(TemplateData/wear.webp) 0 0 / 760px; mask: url(TemplateData/wear.webp) 0 0 / 760px; padding: .06em 0; }
 #say { margin: 0; font-size: clamp(26px, 2.5vw, 46px); line-height: 1.15; color: #FFD27A; text-shadow: 0 2px 10px rgba(4, 10, 12, .9); }
 #more { margin: .35em 0 0; max-width: 24em; font-size: clamp(21px, 1.55vw, 30px); color: #FFF4DA; text-shadow: 0 2px 10px rgba(4, 10, 12, .9); }
@@ -58,7 +66,9 @@ h1 { margin: 0 0 .10em -.03em; font: normal clamp(70px, min(14.2vw, 30vh), 330px
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); }, canvas = $("unity-canvas"), cover = $("cover"), running = false, stopped = false;
-  var PACK = /*PACK*/null;                       // filled in by Editor/WebPack.cs: {data: [[file, gzipped bytes, raw bytes], ...], code: [...]}
+  var PACK = /*PACK*/null;                       // filled in by Editor/WebPack.cs: {data: [[file, gzipped bytes, raw bytes], ...], phone: the same with pictures for phones, code: [...]}
+  // Developer flags for tests, e.g. ?dev=-mission+sandbox+-stage+7+-profile. ?pack=phone or ?pack=desk overrules the choice of pictures.
+  var flags = /[?&]dev=([^&]*)/.exec(location.search), wish = /[?&]pack=(phone|desk)/.exec(location.search); flags = flags ? decodeURIComponent(flags[1].replace(/\+/g, " ")).split(" ") : [];
   var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------------------------------------------------------------- the sea behind the glass
@@ -119,7 +129,10 @@ h1 { margin: 0 0 .10em -.03em; font: normal clamp(70px, min(14.2vw, 30vh), 330px
 
   // ---------------------------------------------------------------- progress and words
   var got = 0, size = 0, boot = 0, shown = 0, seen = 0;
-  if (PACK) [PACK.data, PACK.code].forEach(function (l) { l.forEach(function (f) { size += f[1]; }); });
+  function choose() {
+    if (!PACK) return; if (PACK.phone && (wish ? wish[1] === "phone" : chip.astc && (handheld() || !chip.desk))) { PACK.data = PACK.phone; console.log("Pictures for phones (ASTC)"); }
+    [PACK.data, PACK.code].forEach(function (l) { l.forEach(function (f) { size += f[1]; }); });
+  }
   function level() { return PACK ? 0.86 * (size ? got / size : 0) + 0.14 * boot : boot; }
   function paint() {
     if (stopped) return; var want = Math.max(shown, level()); shown = want; seen += (want - seen) * 0.12; if (want - seen < 0.002) seen = want;
@@ -132,7 +145,26 @@ h1 { margin: 0 0 .10em -.03em; font: normal clamp(70px, min(14.2vw, 30vh), 330px
   function note(title, body, label, act) { stopped = true; $("say").textContent = title; $("more").textContent = body; var b = $("go"); b.hidden = !label; b.textContent = label || ""; b.onclick = act || null; $("dry").textContent = $("wet").textContent = ""; sea.level(0.34); cover.classList.remove("gone"); if (!cover.isConnected) document.body.appendChild(cover); if (label) b.focus(); }
   function failed(message) { console.error(message); if (running || stopped) return; note("That did not float", "The game could not start in this browser. Try again, or use a recent desktop Chrome, Edge, Firefox or Safari.", "Try again", function () { location.reload(); }); }
 
-  function webgl2() { try { var c = document.createElement("canvas"), gl = c.getContext("webgl2"); if (!gl) return false; var lose = gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext(); return true; } catch (e) { return false; } }
+  // Safari, and every browser on an iPhone: the engine tells the graphics chip after each pass which buffers it may forget, and Safari answers by wiping each of them by hand before its next use,
+  // which took 20 ms of every frame. It is only a hint, so it is kept from Safari.
+  if (window.WebGL2RenderingContext && /AppleWebKit/.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent)) WebGL2RenderingContext.prototype.invalidateFramebuffer = WebGL2RenderingContext.prototype.invalidateSubFramebuffer = function () { };
+
+  // Chrome can pause WebAssembly in the middle of a call. This engine version uses that where it must not, in its touch handler, and stops at the first finger with "SuspendError". Without the feature it
+  // takes the plain path that Safari and Firefox take.
+  try { if (window.WebAssembly && WebAssembly.promising) { WebAssembly.promising = undefined; WebAssembly.Suspending = undefined; } } catch (e) { }
+
+  // Every piece has been asked for five times by now.
+  function lost(message) { console.error(message); if (running || stopped) return; note("The line went dead", "Part of the game did not arrive. Check your connection and try again. What has arrived is kept.", "Try again", function () { location.reload(); }); }
+
+  // Also looks at which packed pictures the graphics chip can read. Phones read ASTC; with the other kind every sheet would be unpacked to full size and the tab would run out of memory.
+  var chip = { astc: false, desk: false };
+  function webgl2() {
+    try {
+      var c = document.createElement("canvas"), gl = c.getContext("webgl2"); if (!gl) return false; var has = function (n) { return !!gl.getExtension(n); };
+      chip.astc = has("WEBGL_compressed_texture_astc"); chip.desk = has("WEBGL_compressed_texture_s3tc") && has("WEBGL_compressed_texture_s3tc_srgb") && has("EXT_texture_compression_bptc");
+      var lose = gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext(); return true;
+    } catch (e) { return false; }
+  }
   function handheld() { var m = window.matchMedia; return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (m && m("(pointer: coarse)").matches && !m("(any-pointer: fine)").matches); }
 
   // ---------------------------------------------------------------- fetching: pieces side by side, each retried on its own, kept for next time
@@ -158,15 +190,15 @@ h1 { margin: 0 0 .10em -.03em; font: normal clamp(70px, min(14.2vw, 30vh), 330px
       .then(function (b) { if (b && b.byteLength === f[1]) { got += f[1]; return new Uint8Array(b); } return pull(4); });
   }
   function unzip(b) { return new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip")); }
-  // Unity's loader asks for two addresses that do not exist; they are answered from the pieces.
+  // Unity's loader asks for two addresses that do not exist; they are answered from the pieces. It would set aside as much memory again as Content-Length says, and then take the array as it is.
   function serve() {
     var total = 0, at = PACK.data.map(function (f) { var o = total; total += f[2]; return o; }), raw = new Uint8Array(total), code = grab(PACK.code[0]);
     var data = Promise.all(PACK.data.map(function (f, i) { return grab(f).then(function (b) { var rd = unzip(b).getReader(), o = at[i]; return rd.read().then(function step(x) { if (x.done) return; raw.set(x.value, o); o += x.value.length; return rd.read().then(step); }); }); }));
-    code.catch(failed); data.catch(failed); var real = window.fetch;
+    code.catch(lost); data.catch(lost); var real = window.fetch;
     window.fetch = function (u, o) {
       var s = String(u && u.url || u);
-      if (/ebb\.data$/.test(s)) return data.then(function () { var b = raw.buffer; raw = null; return { ok: true, status: 200, url: s, headers: new Headers({ "Content-Length": String(b.byteLength) }), arrayBuffer: function () { return Promise.resolve(b); } }; });
-      if (/ebb\.wasm$/.test(s)) return code.then(function (b) { return new Response(unzip(b), { headers: { "Content-Type": "application/wasm" } }); });
+      if (/ebb\.data$/.test(s)) return data.then(function () { var b = raw.buffer; raw = null; return { ok: true, status: 200, url: s, headers: new Headers({ "Content-Length": "1" }), arrayBuffer: function () { return Promise.resolve(b); } }; });
+      if (/ebb\.wasm$/.test(s)) return code.then(function (b) { code = null; return new Response(unzip(b), { headers: { "Content-Type": "application/wasm" } }); });
       return real.apply(window, arguments);
     };
   }
@@ -176,7 +208,8 @@ h1 { margin: 0 0 .10em -.03em; font: normal clamp(70px, min(14.2vw, 30vh), 330px
   window.addEventListener("keydown", function (e) { if (running && held[e.code] && !e.ctrlKey && !e.metaKey) e.preventDefault(); }, { passive: false });
   window.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   window.addEventListener("dragstart", function (e) { e.preventDefault(); });
-  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+  ["gesturestart", "gesturechange", "dblclick", "selectstart"].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }); });
+  document.addEventListener("touchmove", function (e) { if (running) e.preventDefault(); }, { passive: false });
   window.addEventListener("wheel", function (e) { if (running) e.preventDefault(); }, { passive: false });
   canvas.addEventListener("auxclick", function (e) { e.preventDefault(); });
   function focus() { window.focus(); canvas.focus({ preventScroll: true }); }
@@ -185,10 +218,25 @@ h1 { margin: 0 0 .10em -.03em; font: normal clamp(70px, min(14.2vw, 30vh), 330px
   window.addEventListener("gamepadconnected", function () { if (running) focus(); });
   canvas.addEventListener("webglcontextlost", function () { if (running) { running = false; stopped = false; note("The picture went under", "The graphics card dropped the game. Your progress is saved up to the last mission.", "Start again", function () { location.reload(); }); } });
 
-  // Developer flags for tests, e.g. ?dev=-mission+sandbox+-stage+7+-profile
-  var flags = /[?&]dev=([^&]*)/.exec(location.search); flags = flags ? decodeURIComponent(flags[1].replace(/\+/g, " ")).split(" ") : [];
+  // ---------------------------------------------------------------- sound: browsers hold it back until the first touch, click or key, and phones cut it off whenever the game is put away
+  var horns = [], Horn = window.AudioContext || window.webkitAudioContext;
+  if (Horn) { window.AudioContext = function (o) { var c = new Horn(o); horns.push(c); return c; }; window.AudioContext.prototype = Horn.prototype; }
+  function wake() { horns.forEach(function (c) { if (c.state !== "running" && c.state !== "closed") { var p = c.resume(); if (p && p.catch) p.catch(function () { }); } }); }
+  ["touchend", "pointerup", "mousedown", "keydown"].forEach(function (n) { window.addEventListener(n, wake, true); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) wake(); else horns.forEach(function (c) { if (c.state === "running") c.suspend(); }); });
+
+  // ---------------------------------------------------------------- a phone held upright shows "turn it sideways", and the game waits underneath instead of being lost there
+  var raf = window.requestAnimationFrame.bind(window), tall = window.matchMedia ? matchMedia("(orientation: portrait) and (pointer: coarse)") : { matches: false }, waiting = [];
+  window.requestAnimationFrame = function (f) { if (!running || !tall.matches) return raf(f); waiting.push(f); return 0; };
+  function sideways() { if (tall.matches) return; var w = waiting; waiting = []; w.forEach(function (f) { raf(f); }); }
+  if (tall.addEventListener) tall.addEventListener("change", sideways); else if (tall.addListener) tall.addListener(sideways); window.addEventListener("resize", sideways);
+
+  // A phone that runs out of memory closes the page without a word and opens it again. The mark it leaves behind is how we know.
+  var sank = false; try { sank = !!sessionStorage.getItem("ebbfall-sailing"); sessionStorage.removeItem("ebbfall-sailing"); } catch (e) { }
+  window.addEventListener("pagehide", function () { try { sessionStorage.removeItem("ebbfall-sailing"); } catch (e) { } });
 
   function start() {
+    try { sessionStorage.setItem("ebbfall-sailing", "1"); } catch (e) { }
     $("go").hidden = true; stopped = false; paint();
     // A 4K or retina window is rendered at up to 1440 lines, a phone at 900: sharper than that costs frames and cannot be seen.
     var ratio = window.devicePixelRatio || 1, lines = handheld() ? 900 : 1440; ratio = Math.max(Math.min(1, ratio), Math.min(ratio, lines / Math.max(1, Math.min(window.innerHeight, window.innerWidth))));
@@ -227,9 +275,11 @@ h1 { margin: 0 0 .10em -.03em; font: normal clamp(70px, min(14.2vw, 30vh), 330px
     });
   }
 
-  if (!webgl2()) note("This browser cannot draw the sea", "Ebbfall needs WebGL 2, which is missing here or switched off. Recent desktop versions of Chrome, Edge, Firefox and Safari all have it.", "", null);
+  var able = webgl2(); choose();
+  if (!able) note("This browser cannot draw the sea", "Ebbfall needs WebGL 2, which is missing here or switched off. Recent desktop versions of Chrome, Edge, Firefox and Safari all have it.", "", null);
   else if (PACK && !window.DecompressionStream) note("This browser is a little old", "Update it, or use a recent desktop Chrome, Edge, Firefox or Safari, and Ebbfall will run.", "", null);
-  else if (handheld()) note("Two thumbs will do", "Ebbfall has touch controls. Hold it sideways. The first visit downloads " + (PACK ? Math.round(size / 1048576) + " MB" : "the whole game") + ", so use Wi-Fi if you can. It looks its best on a computer.", "Set sail", function () {
+  else if (handheld()) note(sank ? "It ran out of room" : "Two thumbs will do", sank ? "The phone closed the game to free some memory. Close other tabs and apps, then try again. Your progress is saved up to the last mission."
+    : "Ebbfall has touch controls. Hold it sideways. The first visit downloads " + (PACK ? Math.round(size / 1048576) + " MB" : "the whole game") + ", so use Wi-Fi if you can." + (document.documentElement.requestFullscreen || navigator.standalone ? "" : " Added to your Home Screen, it fills the whole screen."), "Set sail", function () {
     // Phones that allow it get the whole screen, held to landscape; the others just carry on.
     var el = document.documentElement; try { if (el.requestFullscreen) el.requestFullscreen({ navigationUI: "hide" }).then(function () { return screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape"); }).catch(function () { }); } catch (e) { }
     start();

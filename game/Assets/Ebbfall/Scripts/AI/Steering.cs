@@ -3,10 +3,13 @@ using UnityEngine;
 
 namespace Ebbfall
 {
-    /// <summary>Follows NavGrid paths toward a goal that may move, with a shared per-frame budget for new searches.</summary>
+    /// <summary>
+    /// Follows NavGrid paths toward a goal that may move, with a shared per-frame budget for new searches. Looks again when the hull has been
+    /// pushed off the line or is getting no nearer to the next corner; each fruitless try waits longer, so a jam stays cheap.
+    /// </summary>
     public class PathFollower
     {
-        readonly List<Vector2> _pts = new List<Vector2>(); int _i, _version = -1; Vector2 _goal; float _next; bool _have; static int _budget; const int PathsPerFrame = 3;
+        readonly List<Vector2> _pts = new List<Vector2>(); int _i, _version = -1; Vector2 _goal; float _next; bool _have; Vector2 _from; float _best, _gain, _asked, _wait; int _bestI; static int _budget; const int PathsPerFrame = 3;
         internal static void ResetBudget() => _budget = PathsPerFrame;
         /// <summary>False when the last search could not reach the goal and returned a best effort.</summary>
         public bool Reachable { get; private set; } = true;
@@ -19,11 +22,19 @@ namespace Ebbfall
         {
             Vector2 p = u.Pos; if ((goal - p).sqrMagnitude < arrive * arrive) return Vector2.zero; var w = World.I; if (w == null || u.IsAir) return (goal - p).normalized;
             float moved = (goal - _goal).sqrMagnitude, far = (goal - p).magnitude; bool stale = !_have || w.Nav.Version != _version || moved > Mathf.Max(1.2f, far * far * 0.02f);
-            if (stale && Time.time >= _next && _budget > 0) { _budget--; _next = Time.time + Random.Range(0.35f, 0.55f); _goal = goal; _version = w.Nav.Version; Reachable = w.Nav.FindPath(p, goal, u.Def.Move, u.Def.Radius, _pts); _i = 0; _have = _pts.Count > 0; }
+            if (!stale && Time.time >= _next && Lost(p)) { stale = true; _wait = Mathf.Min(_wait + 0.7f, 5); }
+            if (stale && Time.time >= _next && _budget > 0) { _budget--; _next = Time.time + Random.Range(0.35f, 0.55f); _goal = goal; _version = w.Nav.Version; Reachable = w.Nav.FindPath(p, goal, u.Def.Move, u.Def.Radius, _pts); _i = 0; _from = p; _have = _pts.Count > 0; _bestI = -1; _gain = Time.time; }
             if (!_have) return (goal - p).normalized;
             // Cut to the next leg once it is close enough; fast hulls look further ahead so they do not overshoot corners.
             while (_i < _pts.Count - 1) { float r = 0.7f + u.Velocity.magnitude * 0.11f; if ((_pts[_i] - p).sqrMagnitude < r * r || _i + 1 < _pts.Count && Vector2.Dot(_pts[_i + 1] - _pts[_i], p - _pts[_i]) > 0 && (_pts[_i] - p).sqrMagnitude < 4) _i++; else break; }
             Vector2 to = _pts[_i] - p; if (_i == _pts.Count - 1 && to.sqrMagnitude < arrive * arrive) return Vector2.zero; return to.sqrMagnitude < 1e-4f ? Vector2.zero : to.normalized;
+        }
+        /// <summary>Well off the leg it should be on, or no nearer the next corner for a while.</summary>
+        bool Lost(Vector2 p)
+        {
+            float now = Time.time; if (now - _asked > 0.5f) _gain = now; _asked = now; if (_i >= _pts.Count) return false;
+            float d = (_pts[_i] - p).magnitude; if (_i != _bestI) { _bestI = _i; _best = d; _gain = now; } else if (d < _best - 0.4f) { _best = d; _gain = now; _wait = 0; }
+            if (now - _gain > 1.6f + _wait) return true; Vector2 a = _i > 0 ? _pts[_i - 1] : _from, ab = _pts[_i] - a; float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(0.01f, ab.sqrMagnitude)); return now - _gain > 0.3f + _wait && (a + ab * t - p).sqrMagnitude > 3.2f * 3.2f;
         }
         /// <summary>Remaining distance along the path.</summary>
         public float Remaining(Vector2 p) { if (!_have) return 0; float d = (_pts[_i] - p).magnitude; for (int k = _i; k < _pts.Count - 1; k++) d += (_pts[k + 1] - _pts[k]).magnitude; return d; }

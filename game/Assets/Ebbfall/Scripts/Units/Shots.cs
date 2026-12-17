@@ -196,6 +196,7 @@ namespace Ebbfall
                 var u = all[i]; if (!Unit.Hostile(s.Team, u.Team) || !u.IsTargetable) continue; float d = Vector2.Distance(u.Pos, at) - u.BodyRadius; if (d > range) continue; float off = Mathf.Abs(Mathf.DeltaAngle(heading, Proj.Heading(u.Pos - at))); if (off > 38 && d > 1.5f) continue;
                 float score = d + off * 0.08f; if (score < bs) { bs = score; first = u; }
             }
+            if (Scenery(s, aim, first != null)) return;
             if (first == null) { Vector2 end = at + Proj.Dir(heading + Random.Range(-14f, 14f)) * Mathf.Min(range * 0.55f, 4); BoltLine(at, s.FromZ, end, 0.1f, 0.5f); return; }
             _hit.Clear(); Unit cur = first; Vector2 from = at; float fz = s.FromZ, power = 1; bool open = (s.Perks & Perk.OpenCircuit) != 0;
             for (int n = 0; n <= s.W.ChainTargets && cur != null; n++)
@@ -206,6 +207,18 @@ namespace Ebbfall
                 cur = next;
             }
         }
+        /// <summary>
+        /// What can be broken can be shorted out. Only for the rig being driven, and only where it points: a squadmate has no business welding somebody's house.
+        /// With a machine in reach the cursor has to be right on the thing; otherwise the arc takes the first thing along its line.
+        /// </summary>
+        bool Scenery(in Shot s, Vector2 aim, bool busy)
+        {
+            if (World.I == null || s.Owner == null || !s.Owner.IsPlayerControlled) return false; Vector2 d = aim - s.From; float far = d.magnitude; if (far < 0.1f) return false; d /= far; var p = far < s.Range + 2 ? World.I.PropAt(aim, busy ? 0.3f : 1.2f) : null; if (!Breaks(p, s)) p = null;
+            if (p == null) { if (busy) return false; for (float t = 0.6f; t < s.Range && p == null; t += 0.6f) { p = World.I.PropAt(s.From + d * t, 0.3f); if (!Breaks(p, s)) p = null; } if (p == null) return false; }
+            Vector2 dir = (p.Position - s.From).normalized, at = s.From + dir * Mathf.Max(0.5f, p.DistanceTo(s.From) + 0.4f); float z = Mathf.Min(1.4f, p.Height * 0.6f);
+            BoltLine(s.From, s.FromZ, at, z, 1); Fx.Play(s.W.ImpactFx, at + Random.insideUnitCircle * 0.4f, 0, 1.1f, z); p.TakeDamage(new DamageInfo { Amount = s.W.DamageAmount * s.Power * 4, Kind = DamageKind.Arc, Source = s.Owner, Point = at, Direction = dir }); return true;
+        }
+        static bool Breaks(Prop p, in Shot s) => p != null && !p.Destroyed && p.Hp > 0 && p.DistanceTo(s.From) <= s.Range;
         /// <summary>Crackling line between two lifted points. Also used by scripted machinery.</summary>
         public void BoltLine(Vector2 a, float za, Vector2 b, float zb, float strength)
         {
@@ -265,7 +278,7 @@ namespace Ebbfall
         internal Marker Mark(Vector2 at, float radius, float life, Team team, bool quiet = false, bool outline = false)
         {
             Marker m; if (_freeMarks.Count > 0) m = _freeMarks.Pop();
-            else { var go = new GameObject("mark"); go.transform.SetParent(_root, false); m = new Marker { Go = go, Ring = Proc.Renderer("ring", go.transform, Proc.Ring(0.05f, 24, 0.62f), Proc.Unlit, Layers.Decal, 900), Fill = Proc.Renderer("fill", go.transform, Proc.Disc, Proc.Unlit, Layers.Decal, 898), Inner = Proc.Renderer("inner", go.transform, Proc.Ring(0.045f, 0), Proc.Unlit, Layers.Decal, 899) }; }
+            else { var go = new GameObject("mark"); go.transform.SetParent(_root, false); m = new Marker { Go = go, Ring = Proc.Renderer("ring", go.transform, Proc.Ring(0.05f, 24, 0.62f), Proc.Unlit, Layers.Decal, World.OverWater + 900), Fill = Proc.Renderer("fill", go.transform, Proc.Disc, Proc.Unlit, Layers.Decal, World.OverWater + 898), Inner = Proc.Renderer("inner", go.transform, Proc.Ring(0.045f, 0), Proc.Unlit, Layers.Decal, World.OverWater + 899) }; }
             m.P = at; m.Radius = radius; m.Life = life; m.Time = 0; m.Team = team; m.Live = true; m.Quiet = quiet; m.Outline = outline; m.Go.transform.position = at; m.Go.SetActive(true); _marks.Add(m); return m;
         }
         /// <summary>Warn about something scripted that will hit this circle in `seconds`. AI gets out of the way too.</summary>

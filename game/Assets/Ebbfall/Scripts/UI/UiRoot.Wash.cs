@@ -14,6 +14,9 @@ namespace Ebbfall
         VisualElement _waves; SeaTide _wave, _lent; Sea4 _sea; Action _under; float _seaT, _fade; GameState _shown = GameState.Boot; GameState? _next; static Texture2D _silt;
         /// <summary>The sea is closing over the old page: whatever was chosen there has been chosen.</summary>
         public bool Washing => _sea == Sea4.Rising || _sea == Sea4.Over;
+        /// <summary>Washing, or the water still stands over the part of the screen the thumbs use, with its words in it.</summary>
+        public bool Flooded => Washing || _sea == Sea4.Falling && Deep(_wave) || _curtain != null && Deep(_curtain.Water);
+        bool Deep(SeaTide t) => t != null && t.LineAt(Size.x * 0.8f) < Size.y * 0.62f;
 
         /// <summary>Water too thick to see through, the same on every page that is under it, so one can take over from another unnoticed.</summary>
         internal static Texture2D Silt

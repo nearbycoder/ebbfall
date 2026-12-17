@@ -15,7 +15,7 @@ namespace Ebbfall
 
         // ---- the pump houses: a building with an unseen hull that the enemy can shoot at ----
         class Pump { public string Id, Name, Lost; public Prop House; public Unit Hull; public Vector2 Stand; public float Hurt, Cry; public bool Up => Hull != null && Hull.Alive; }
-        readonly List<Pump> _pumps = new List<Pump>(); const float PumpHp = 1150;
+        readonly List<Pump> _pumps = new List<Pump>(); static float PumpHp => Balance.Level == Difficulty.Squall ? 900 : 1150;
         Pump Find(string id) => _pumps.Find(p => p.Id == id); int Standing { get { int n = 0; foreach (var p in _pumps) if (p.Up) n++; return n; } }
         Waves _w; Lamps _l; string _threat; bool _night, _lull; int _raised;
 
@@ -80,7 +80,7 @@ namespace Ebbfall
                 if (u.Hp < u.MaxHp && Time.time - u.LastHitAt > 8) { u.Heal(PumpHp * 0.008f); if (Random.value < 0.5f) Fx.Play("weld_spark", u.Position + new Vector2(Random.Range(-2, 2), -1.7f), 0, 1, Random.Range(0.4f, 2)); }
             }
         }
-        void MastFell() { GameEvents.RaiseToast("Spotter mast down", ToastKind.Good); Battle.Ensure().Pickups.Drop(Mast + V(2, -1), 60); Chatter("brakka", "Mast's down. He's guessing now."); }
+        void MastFell() { Complete("mast"); GameEvents.RaiseToast("Spotter mast down", ToastKind.Good); Battle.Ensure().Pickups.Drop(Mast + V(2, -1), 60); Chatter("brakka", "Mast's down. He's guessing now."); }
 
         // ---- the night, in six looks ----
         Ambience Look(int stage)
@@ -117,57 +117,62 @@ namespace Ebbfall
         IEnumerator Arrive()
         {
             Welcome(); Goal("town", "Drive into Pilings", At("square")); Chatter("nan", "That's my town. Mind the boards, they're older than I am.");
-            yield return Until(() => Squad.Active != null && Squad.Active.Position.y > 9); World.FadeAmbience(Look(0), 14); _l.Light(null, V(57, 12), 7.5f);
+            yield return Until(() => Squad.Active != null && Squad.Active.Position.y > 15); World.FadeAmbience(Look(0), 14); _l.Light(null, V(57, 12), 7.5f);
             yield return Wait(3.5f); Chatter("jory", "There must be three hundred lamps."); Chatter("nan", "Three hundred and twelve. We count them in the morning.");
             yield return Until(() => SquadIn("square") || Director.Elapsed > 60); Complete("town"); _night = true;
-            yield return Wait(0.6f); _w.Ring(_w.Find("sky")); yield return Wait(1.6f); Chatter("nan", "Every side has its bell. When one rings, look where the red lamps run.");
-            yield return Build(2, 34, "north", "There's timber and two good kits in the shed. Park on a pad and we'll put one up."); Remember(1, "The north road");
+            // Let them finish: the clock must not run while the welcome is still being said, and each thing is explained as it happens.
+            for (float t = 0; t < 9 && (Director.CurrentLine != null || Director.LinesWaiting > 0); t += Time.deltaTime) yield return null;
+            yield return Build(2, 36, "north", "There's timber and two good kits in the shed. Park on a pad and we'll put one up.", "Every side has its bell. When one rings, look where the red lamps run."); Remember(1, "The north road");
         }
 
         /// <summary>The quiet between attacks: kits, the next bell, a clock on the objective. Ends early once every kit is up.</summary>
-        IEnumerator Build(int kits, float seconds, string next, string line = null)
+        IEnumerator Build(int kits, float seconds, string next, string line = null, string bell = null)
         {
             _lull = true; Plinth.Kits += kits; Plinth.Offer(true); int had = _raised, want = Plinth.Kits; var o = Goal("raise", want == 1 ? "Raise one more" : "Raise defences", Plinth.Markers, want); o.State = ObjectiveState.Active; o.Count = 0; if (line != null) Chatter("nan", line);
             if (next != null) { _threat = next == "north" ? "gate" : next == "pond" ? "pond" : "pans"; } bool rung = false;
             for (float t = seconds; t > 0; t -= Time.deltaTime)
             {
                 o.SecondsLeft = t; if (_raised - had != o.Count && o.State == ObjectiveState.Active) Progress("raise", _raised - had);
-                if (!rung && t < seconds - 7) { rung = true; if (next != null) _w.Warn(next, 2); } if (o.State == ObjectiveState.Done && t > 9) t = 9; yield return null;
+                if (!rung && t < seconds - 7) { rung = true; if (next != null) _w.Warn(next, 2); if (bell != null) Chatter("nan", bell); } if (o.State == ObjectiveState.Done && t > 9) t = 9; yield return null;
             }
             Plinth.Offer(false); if (o.State == ObjectiveState.Active) { o.SecondsLeft = -1; Director.CompleteObjective("raise"); } _lull = false; if (Director.Find("hold") == null) Goal("hold", "Hold the pump houses", Danger);
         }
+        /// <summary>The next lot waits for this one to be finished with, but not for ever: a fast defence is not left standing about.</summary>
+        IEnumerator Lull(string tag, float least, float most) { if (Balance.Level == Difficulty.Squall) { least *= 0.75f; most *= 0.75f; } for (float t = 0; t < least || t < most && _w.Left(tag) > 0; t += Time.deltaTime) yield return null; }
         IEnumerator Until(string tag, float most, int leftover = 0) { float t = 0; while (_w.Left(tag) > leftover && t < most) { t += Time.deltaTime; yield return null; } }
 
-        /// <summary>Choppy brings the extra ones once, Squall twice, Calm not at all.</summary>
-        static string[] More(string[] all, params string[] extra) { var l = new List<string>(all); for (int i = 0; i < (Balance.Level == Difficulty.Calm ? 0 : Balance.Level == Difficulty.Squall ? 2 : 1); i++) l.AddRange(extra); return l.ToArray(); }
+        /// <summary>Choppy brings the extra ones once, Squall three times, Calm not at all.</summary>
+        static string[] More(string[] all, params string[] extra) { var l = new List<string>(all); for (int i = 0; i < (Balance.Level == Difficulty.Calm ? 0 : Balance.Level == Difficulty.Squall ? 3 : 1); i++) l.AddRange(extra); return l.ToArray(); }
         IEnumerator NorthWave()
         {
             _threat = "gate"; Indoors(); World.FadeAmbience(Look(1), 10); _w.Warn("north", 3, "North road"); yield return Wait(2.5f); Chatter("brakka", "North road. Cars in front, tanks behind. That's the drill book.");
-            _w.Send("north", "w1", 1.4f, i => Order.AttackMove(Aim("gate")), new[] { "bailiff", "bailiff", "assessor" }); yield return Wait(17); _w.Send("north", "w1", 2.2f, i => Order.AttackMove(Aim("gate")), More(new[] { "assessor", "bailiff", "bailiff", "assessor" }, "bailiff", "bailiff", "assessor"));
-            yield return Until("w1", 110); _w.Quiet("north"); yield return Wait(1.5f); Chatter("nan", "That's the polite one over with.");
+            _w.Send("north", "w1", 1.4f, i => Order.AttackMove(Aim("gate")), More(new[] { "bailiff", "bailiff", "assessor" }, "bailiff")); yield return Lull("w1", 9, 17); _w.Send("north", "w1", 2.2f, i => Order.AttackMove(Aim("gate")), More(new[] { "assessor", "bailiff", "bailiff", "assessor" }, "bailiff", "bailiff", "assessor"));
+            // The first proof of what Brakka said: while everybody looks north, the other bell.
+            if (Balance.Level != Difficulty.Calm) { yield return Wait(9); _w.Warn("west", 2); Chatter("jory", "That's a different bell! West side!"); _w.Send("west", "w1", 1.8f, i => Order.AttackMove(Aim("pans")), More(new[] { "bailiff", "bailiff" }, "bailiff", "assessor")); }
+            yield return Until("w1", 110); _w.Quiet("north"); _w.Quiet("west"); yield return Wait(1.5f); Chatter("nan", "That's the polite one over with.");
             yield return Build(1, 25, "pond"); Remember(2, "Across the pond");
         }
         IEnumerator PondWave()
         {
             _threat = "pond"; World.FadeAmbience(Look(2), 12); _w.Warn("pond", 3, "Across the pond"); yield return Wait(2); Chatter("jory", "They float?"); Chatter("nan", "So do we, dear. Mostly.");
-            _w.Send("pond", "w2", 1.3f, i => Order.AttackMove(i == 2 ? V(88, 60) : Aim("pond")), More(new[] { "usher", "usher", "usher" }, "usher")); yield return Wait(19); _w.Send("pond", "w2", 1.3f, i => Order.AttackMove(i == 0 ? V(84, 33) : Aim("pond")), More(new[] { "usher", "usher", "notary", "notary", "notary" }, "usher", "usher")); if (Balance.Level != Difficulty.Calm) { yield return Wait(8); _w.Ring(_w.Find("north")); _w.Send("north", "w2", 1.6f, i => Order.AttackMove(Aim("gate")), More(new[] { "bailiff" }, "assessor")); }
-            yield return Until("w2", 110); _w.Quiet("pond"); yield return Wait(1.2f); if (!MastDown) Chatter("brakka", "There's a mast on the west ridge. That's how he counts our lamps."); else Chatter("nan", "Is anyone hurt? Good. Is anyone hungry? Tough.");
+            _w.Send("pond", "w2", 1.3f, i => Order.AttackMove(i == 2 ? V(88, 60) : Aim("pond")), More(new[] { "usher", "usher", "usher" }, "usher")); yield return Lull("w2", 9, 19); _w.Send("pond", "w2", 1.3f, i => Order.AttackMove(i == 0 ? V(84, 33) : Aim("pond")), More(new[] { "usher", "usher", "notary", "notary", "notary" }, "usher", "usher", "summons")); if (Balance.Level != Difficulty.Calm) { yield return Wait(8); _w.Ring(_w.Find("north")); _w.Send("north", "w2", 1.6f, i => Order.AttackMove(Aim("gate")), More(new[] { "bailiff", "bailiff" }, "assessor", "assessor")); }
+            yield return Until("w2", 110); _w.Quiet("pond"); yield return Wait(1.2f); if (!MastDown) { Chatter("brakka", "There's a mast on the west ridge. That's how he counts our lamps."); Goal("mast", "Take down the spotter mast", () => MastDown ? new Vector2[0] : new[] { Mast }, 0, true); } else Chatter("nan", "Is anyone hurt? Good. Is anyone hungry? Tough.");
             yield return Build(2, 30, "sky"); Remember(3, "Lamps out");
         }
         IEnumerator AirWave()
         {
             _threat = "pans"; _w.Warn("sky", 3, "From the air"); yield return Wait(1.5f); Chatter("nan", "Lamps out, everyone. Let him look for us."); yield return Wait(1.8f); _w.Quiet("sky"); _l.Douse(null, V(34, 30), 24); World.FadeAmbience(Look(3), 5); yield return Wait(3.5f);
-            bool blind = MastDown; _w.Send("sky", "w3", 0.7f, i => Order.AttackMove(Aim("pans")), More(new[] { "notary", "notary", "notary", "notary" }, "notary", "notary")); yield return Wait(5); _w.Send("sky", "w3", 2, i => Order.AttackMove(Aim("pans")), new[] { "summons" });
-            yield return Wait(15); _w.Send("sky", "w3", 0.7f, i => Order.AttackMove(Aim(i % 2 == 0 ? "gate" : "pond")), More(new[] { "notary", "notary", "notary", "notary" }, "summons")); if (!blind) { yield return Wait(3); Chatter("jory", "Second gunship! It knows right where we are!"); _w.Send("sky", "w3", 1, i => Order.AttackMove(Aim("gate")), new[] { "summons" }); }
-            yield return Until("w3", 110); yield return Wait(2.2f); Chatter("nan", "Lamps."); yield return Wait(1); _l.Light(null, Square, 11); foreach (var p in _pumps) if (!p.Up) _l.Douse(p.Id, p.House.Position, 0); World.FadeAmbience(Look(4), 8);
+            bool blind = MastDown; _w.Send("sky", "w3", 0.7f, i => Order.AttackMove(Aim("pans")), More(new[] { "notary", "notary", "notary", "notary" }, "notary", "notary")); yield return Wait(5); _w.Send("sky", "w3", 2, i => Order.AttackMove(Aim("pans")), More(new[] { "summons" }, "notary"));
+            yield return Lull("w3", 8, 15); _w.Send("sky", "w3", 0.7f, i => Order.AttackMove(Aim(i % 2 == 0 ? "gate" : "pond")), More(new[] { "notary", "notary", "notary", "notary" }, "summons", "notary")); if (!blind) { yield return Wait(3); Chatter("jory", "Second gunship! It knows right where we are!"); _w.Send("sky", "w3", 1, i => Order.AttackMove(Aim("gate")), new[] { "summons" }); }
+            yield return Until("w3", 110); FailGoal("mast"); yield return Wait(2.2f); Chatter("nan", "Lamps."); yield return Wait(1); _l.Light(null, Square, 11); foreach (var p in _pumps) if (!p.Up) _l.Douse(p.Id, p.House.Position, 0); World.FadeAmbience(Look(4), 8);
             yield return Wait(3); Chatter("oda", "Pilings, I can see you from the ridge again. Don't do that to me."); yield return Build(2, 30, "west"); Remember(4, "Everything he has");
         }
         IEnumerator Everything()
         {
             _threat = "gate"; yield return Say("stroud", "Warden, I have the greatest respect for your town. Please step out of it."); Chatter("nan", "No."); yield return Wait(1.5f);
             foreach (var s in new[] { "north", "pond", "west", "sky" }) { _w.Warn(s, 3); yield return Wait(0.45f); } GameEvents.RaiseToast("Every side", ToastKind.Bad); yield return Wait(2);
-            _w.Send("north", "w4", 1.5f, i => Order.AttackMove(Aim("gate")), More(new[] { "bailiff", "bailiff", "assessor" }, "assessor", "bailiff")); yield return Wait(9); _w.Send("pond", "w4", 1.4f, i => Order.AttackMove(Aim("pond")), More(new[] { "usher", "usher" }, "usher", "usher"));
-            yield return Wait(13); Chatter("brakka", "Collector on the west road. Go round it, not at it."); _w.Send("west", "w4", 2, i => Order.AttackMove(Aim("pans")), More(new[] { "collector", "bailiff", "bailiff" }, "assessor"));
+            _w.Send("north", "w4", 1.5f, i => Order.AttackMove(Aim("gate")), More(new[] { "bailiff", "bailiff", "assessor" }, "assessor", "bailiff", "assessor")); yield return Wait(9); _w.Send("pond", "w4", 1.4f, i => Order.AttackMove(Aim("pond")), More(new[] { "usher", "usher" }, "usher", "usher"));
+            yield return Wait(13); Chatter("brakka", "Collector on the west road. Go round it, not at it."); _w.Send("west", "w4", 2, i => Order.AttackMove(Aim("pans")), More(new[] { "collector", "bailiff", "bailiff" }, "assessor", "assessor"));
             yield return Wait(15); yield return Stranger(); yield return Wait(3);
             _w.Send("sky", "w4", 0.8f, i => Order.AttackMove(Aim("pans")), More(new[] { "notary", "notary", "notary", "notary", "summons" }, "notary", "notary")); yield return Wait(9); Chatter("jory", "Another one, north road!"); _w.Send("north", "w4", 2.4f, i => Order.AttackMove(Aim("gate")), More(new[] { "collector", "assessor" }, "assessor", "bailiff"));
             yield return Wait(8); _threat = null; yield return Until("w4", 120, 1); _w.Withdraw("w4", "north"); _w.QuietAll(); yield return Wait(1); yield return Say("stroud", "That's enough. Bring them home. They've earned the night."); Remember(5, "Morning");

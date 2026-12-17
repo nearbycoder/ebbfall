@@ -35,7 +35,7 @@ Prompts in the game always show the buttons of whatever you touched last, and ch
 
 The desktop builds are not signed with a paid developer certificate, so your system will ask first:
 
-- **Mac** (Apple silicon): right-click the app and choose Open. If macOS still refuses, run `xattr -cr Ebbfall.app` once.
+- **Mac** (Apple silicon): open the app once and click Done, then go to System Settings, Privacy & Security, scroll down and click Open Anyway. On macOS 14 or older, Control-click the app and choose Open. Or run `xattr -dr com.apple.quarantine Ebbfall.app` once.
 - **Windows**: choose "More info", then "Run anyway".
 - **Linux**: `chmod +x Ebbfall.x86_64`, then run it.
 
@@ -65,6 +65,6 @@ Change a number, run the script, and the sprite sheets come out again.
 [MIT](LICENSE): code, art, music, maps and words. Use it, change it, sell it. Two things in here came from other people, under their own licences:
 
 - **Fonts**: Big Shoulders, Barlow and Spline Sans Mono, under the SIL Open Font License. The licence texts sit beside the fonts.
-- **Human base meshes** used to sculpt the portraits: Blender Studio, CC0. See [art-src/blender/CREDITS.md](art-src/blender/CREDITS.md).
+- **Human base meshes** used to sculpt the portraits and the people in the story scenes: Blender Studio, CC0. See [art-src/blender/CREDITS.md](art-src/blender/CREDITS.md).
 
 EBBFALL is not affiliated with or endorsed by Microsoft or Unity. Xbox is a trademark of Microsoft; its button names are used here only to say which button to press.

@@ -27,7 +27,7 @@ namespace Ebbfall
                 new DialogueLine("brakka", "Second station. They've painted over my name."),
             },
             Outro = new List<StoryPanel>(),
-            Squad = new[] { "kestrel", "bulwark" }, SquadSize = 2, Required = System.Array.Empty<string>(), Unlocks = new[] { "lamprey" }, DeckGunCharges = 2, ParTime = 240,
+            Squad = new[] { "kestrel", "bulwark" }, SquadSize = 2, Required = System.Array.Empty<string>(), Unlocks = new[] { "lamprey" }, DeckGunCharges = 2, ParTime = 270,
             Ambience = new Ambience { GlobalLight = new Color(1f, 0.985f, 0.94f), LightIntensity = 1.22f, Tint = new Color(1f, 1f, 0.985f), Saturation = 6, Contrast = 16, Bloom = 0.5f, Vignette = 0.16f, Dust = 0.06f, WaterShallow = new Color32(0xB8, 0x86, 0x76, 255), WaterDeep = new Color32(0x84, 0x4A, 0x46, 255), Wind = new Vector2(0.6f, 0.1f), MusicId = "causeway", AmbientLoop = "amb_wind" },
             Create = () => new M02TollRoad()
         };

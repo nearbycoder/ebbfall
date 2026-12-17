@@ -10,7 +10,7 @@ Everything in this folder was made for EBBFALL unless it is listed here.
 - Authors named in the bundle: Dan Ulrich (realistic heads and bodies), Julien Kaspar, Paul Kotelevets
 - What we keep: `portraits_src.blend`, cut from the bundle by `portraits_source.py`: one head topology with the male and
   female shapes, one torso, one hand, the eye shell and iris
-- Used by: `portraits.py` and its helpers `portraits_*.py`, for the nine crew portraits
+- Used by: `portraits.py` and its helpers `portraits_*.py`, for the nine crew portraits, and by the `story*.py` scenes for the people in them
 
 The faces are sculpted from that mean head by code (`portraits_people.py`). They are invented people: no photograph
 or likeness of a real person was used as a reference. Skin, hair, cloth, props and insignia are procedural and original.

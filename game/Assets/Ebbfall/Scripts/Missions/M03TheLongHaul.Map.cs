@@ -65,7 +65,7 @@ namespace Ebbfall
 
             b.RowH("fence_rope", 98, 110, 176.2f, "boom"); var keep = new[] { Trail, Gorge, Crack, Salt, Last, Astray, Beach, new[] { V(84, 88), V(101, 88) }, new[] { V(94, 62), V(104, 62) } };
             b.Strew(new[] { "salt_pillar" }, V(132, 116), 34, 26, 5.5f, keep, 6).Strew(new[] { "coral_a", "coral_b", "coral_c", "kelp_dry", "kelp_dry", "rock_a", "driftwood" }, V(56, 48), 52, 70, 4.2f, keep, 6).Strew(new[] { "kelp_dry", "driftwood", "coral_c", "rock_a" }, V(100, 156), 34, 34, 4.5f, keep, 5.5f).Strew(new[] { "coral_c", "driftwood", "rock_a", "kelp_dry" }, V(126, 108), 46, 30, 6, keep, 6);
-            b.Marks("decal_salt_ring", V(132, 118), 28, 16).Marks("decal_salt_ring", V(56, 50), 36, 10).Marks("decal_tracks", V(130, 112), 24, 12).Marks("decal_scorch", V(74, 116), 5, 4).Marks("decal_scorch", V(84, 135), 4, 3).Prop("decal_oil", 88.6f, 160.4f, 20);
+            b.Marks("decal_salt_ring", V(132, 118), 28, 16).Marks("decal_salt_ring", V(56, 50), 36, 10).Ruts(Curve(2, V(119, 101), V(129, 96.5f), V(140, 101), V(146, 112), V(140, 124), V(127, 127), V(117.5f, 119)), miss: 0.3f).Marks("decal_scorch", V(74, 116), 5, 4).Marks("decal_scorch", V(84, 135), 4, 3).Prop("decal_oil", 88.6f, 160.4f, 20);
 
             b.Point("start", 5, 18).Point("start1", 78, 31).Point("start2", 92, 79).Point("start3", 92, 147).Point("start4", 91.5f, 159).Point("start5", 92.5f, 163.5f).Point("pull", 100.4f, 66).Point("short", 84.6f, 90.4f).Point("long", 99.8f, 90.4f).Point("gun", 73.8f, 129.2f).Zone("gate", 104, 181, 5);
         }

@@ -1,11 +1,14 @@
 """The EBBFALL story stills and key art: staged, lit and shot in Blender, printed by story_film.py.
 
     blender -b --python-exit-code 1 --python art-src/blender/story_lib.py -- all          once: the model store (about 2 GB in .work/film/lib)
+    blender -b --python-exit-code 1 --python art-src/blender/story_sets.py -- all         once: the bays of the Gates and the harbour houses (--force after a change)
     blender -b --python-exit-code 1 --python art-src/blender/story_people.py -- all       once: the dressed cast
+    .work/film/venv/bin/python art-src/blender/story_paint.py chart | seaglass            painted sheets (made on demand)
     blender -b --python-exit-code 1 --python art-src/blender/story.py -- <panel>... | all [--draft] [--scale 0.5] [--spp 96] [--detail 1]
     .work/film/venv/bin/python art-src/blender/story_film.py finish <panel>...            print again from the same plates, seconds
 
-Plates are shot at 3840 x 2160 into .work/film/raw, stills land in .work/film/out; story_film.py ship copies the approved ones into the game."""
+Plates are shot at 3840 x 2160 into .work/film/raw, stills land in .work/film/out; story_film.py ship <panel>... copies the approved ones into the game.
+The shipped set was shot with --spp 64, about a minute a panel. Try a light with SUN=azimuth,elevation TAG=_x in the environment. The venv needs numpy, numba, scipy, pillow and OpenEXR."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import story_kit as S
 for m in ('story_act1', 'story_act2', 'story_act3'):

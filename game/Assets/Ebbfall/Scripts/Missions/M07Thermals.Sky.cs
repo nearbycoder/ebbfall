@@ -66,7 +66,7 @@ namespace Ebbfall
         }
 
         // ---- aircraft over deep ground
-        class Flyer { public Unit U; public float Alt, Low; public Transform Visual, Shadow; public SpriteRenderer ShadowR, Hull; public Transform[] Spin; public TrailRenderer[] Tips; }
+        class Flyer { public Unit U; public float Alt, Low; public Transform Visual, Shadow; public SpriteRenderer ShadowR, Hull, Light; public float Big; public Transform[] Spin; public TrailRenderer[] Tips; }
         readonly List<Flyer> _air = new List<Flyer>(); float _scan, _watch, _hidden; static readonly Vector2 SunDown = new Vector2(0.72f, -0.69f) * 0.9f;
         /// <summary>Seconds the active aircraft has been out of sight of every battery.</summary>
         public float Hidden => _hidden;
@@ -79,7 +79,7 @@ namespace Ebbfall
             foreach (var u in Unit.All)
             {
                 if (!u.IsAir) continue; bool known = false; foreach (var f in _air) if (f.U == u) { known = true; break; } if (known) continue; var v = u.transform.Find("visual"); if (v == null) continue; var sh = v.Find("shadow"); var hu = v.Find("hull"); if (sh == null || hu == null) continue;
-                var n = new Flyer { U = u, Alt = Ground(u.Position), Visual = v, Shadow = sh, ShadowR = sh.GetComponent<SpriteRenderer>(), Hull = hu.GetComponent<SpriteRenderer>() }; var spin = new List<Transform>(); foreach (Transform c in v) if (c.name == "rotorshadow") spin.Add(c); n.Spin = spin.ToArray(); if (u.Tag == "squad") n.Tips = new[] { Tip(u.transform), Tip(u.transform) }; _air.Add(n);
+                var n = new Flyer { U = u, Alt = Ground(u.Position), Visual = v, Shadow = sh, ShadowR = sh.GetComponent<SpriteRenderer>(), Hull = hu.GetComponent<SpriteRenderer>(), Big = u.Team == Team.Authority ? 1 : 1.26f }; n.Light = Proc.Renderer("evening light", hu, n.Hull.sprite, Proc.Additive, Layers.Air); var spin = new List<Transform>(); foreach (Transform c in v) if (c.name == "rotorshadow") spin.Add(c); n.Spin = spin.ToArray(); if (u.Tag == "squad") n.Tips = new[] { Tip(u.transform), Tip(u.transform) }; _air.Add(n);
             }
         }
         static TrailRenderer Tip(Transform t) { var r = new GameObject("wingtip").AddComponent<TrailRenderer>(); r.transform.SetParent(t, false); r.sharedMaterial = Proc.Unlit; r.time = 0.5f; r.startWidth = 0.09f; r.endWidth = 0.01f; r.minVertexDistance = 0.25f; r.sortingLayerName = Layers.Air; r.sortingOrder = -30000; r.startColor = new Color(1, 0.98f, 0.94f, 0.5f); r.endColor = new Color(1, 0.98f, 0.94f, 0); r.emitting = false; return r; }
@@ -90,10 +90,13 @@ namespace Ebbfall
             foreach (var f in _air)
             {
                 var u = f.U; if (u == null || !u.Alive) continue; Vector2 p = u.Position; float g = Ground(p), ahead = Mathf.Max(g, Ground(p + u.Velocity * 0.3f)); f.Alt = ahead > f.Alt ? Mathf.MoveTowards(f.Alt, ahead, 22 * dt) : Mathf.MoveTowards(f.Alt, ahead, 3.4f * dt); if (f.Alt < g) f.Alt = g;
-                float drop = f.Alt - g; f.Low = Mathf.MoveTowards(f.Low, Mathf.Clamp01(f.Alt / _floor), dt * 1.2f); Vector3 at = SunDown * (u.Height + drop); f.Shadow.localPosition = at; var c = f.ShadowR.color; c.a *= 1 - Mathf.Min(0.45f, drop * 0.055f); f.ShadowR.color = c; float s = 1 - Mathf.Min(0.2f, drop * 0.022f); f.Shadow.localScale = new Vector3(s, s, 1); foreach (var r in f.Spin) r.localPosition += (Vector3)(SunDown * drop);
-                float k = 1 - 0.09f * f.Low; f.Visual.localScale = new Vector3(k, k, 1); f.Hull.color = Color.Lerp(Color.white, new Color(0.70f, 0.80f, 0.96f), f.Low * 0.75f);
-                if (u.Team != Team.Authority) { float lift = 0; foreach (var t in _cols) { float d = (p - t.At).magnitude / t.R; if (d < 1) { lift = Mathf.Max(lift, 1 - d * d); if (!t.Felt && u.IsPlayerControlled) { t.Felt = true; AudioDirector.Play("ability_updraft", p, 0.6f); Fx.Play("updraft", p); } } } u.Thermal = Mathf.MoveTowards(u.Thermal, lift, dt * 2.5f); }
-                if (f.Tips != null) for (int i = 0; i < 2; i++) { var t = f.Tips[i]; Vector2 side = Proj.Dir(u.Heading + (i == 0 ? 90 : -90)) * 1.15f; t.transform.position = Proj.Lift(p + side - u.Forward * 0.2f, u.Height + 0.2f); bool on = u.Cruise01 > 0.75f || u.Thermal > 0.5f; if (t.emitting != on) t.emitting = on; }
+                float drop = f.Alt - g; f.Low = Mathf.MoveTowards(f.Low, Mathf.Clamp01(f.Alt / _floor), dt * 1.2f); Vector3 at = SunDown * (u.Height + drop); f.Shadow.localPosition = at; var c = f.ShadowR.color; float k = Mathf.Lerp(f.Big, f.Big > 1 ? 1.13f : 0.92f, f.Low); c.a = 0.95f - Mathf.Min(0.3f, drop * 0.035f); f.ShadowR.color = c; float s = (1 - Mathf.Min(0.2f, drop * 0.022f)) / k; f.Shadow.localScale = new Vector3(s, s, 1); at /= k; f.Shadow.localPosition = at; foreach (var r in f.Spin) { r.localPosition = (r.localPosition + (Vector3)(SunDown * drop)) / k; r.localScale = f.Shadow.localScale; }
+                // High up it is nearest the eye, so it is drawn larger; down in the cut it shrinks a little. The low sun reaches our own at either height. Without
+                // the second layer of light the old paint is the colour of the ground and the machine is lost over it.
+                f.Visual.localScale = new Vector3(k, k, 1); bool ours = u.Team != Team.Authority; f.Hull.color = Color.Lerp(Color.white, new Color(0.80f, 0.88f, 1), f.Low * (ours ? 0.2f : 0.75f));
+                f.Light.sprite = f.Hull.sprite; f.Light.sortingOrder = f.Hull.sortingOrder + 1; f.Light.color = ours ? Color.Lerp(new Color(1, 0.82f, 0.56f) * 0.95f, new Color(1, 0.84f, 0.66f) * 1.35f, f.Low) : Color.Lerp(new Color(1, 0.82f, 0.56f), new Color(0.66f, 0.80f, 1), f.Low) * 0.40f;
+                if (ours) { float lift = 0; foreach (var t in _cols) { float d = (p - t.At).magnitude / t.R; if (d < 1) { lift = Mathf.Max(lift, 1 - d * d); if (!t.Felt && u.IsPlayerControlled) { t.Felt = true; AudioDirector.Play("ability_updraft", p, 0.6f); Fx.Play("updraft", p); } } } u.Thermal = Mathf.MoveTowards(u.Thermal, lift, dt * 2.5f); }
+                if (f.Tips != null) for (int i = 0; i < 2; i++) { var t = f.Tips[i]; Vector2 side = Proj.Dir(u.Heading + (i == 0 ? 90 : -90)) * (1.15f * k); t.transform.position = Proj.Lift(p + side - u.Forward * 0.2f, u.Height + 0.2f); bool on = u.Cruise01 > 0.75f || u.Thermal > 0.5f; if (t.emitting != on) t.emitting = on; }
             }
             var rig = SquadController.I != null ? SquadController.I.Active : null; if (CameraRig.I != null && !CameraRig.I.Focus.HasValue) CameraRig.I.BaseSize = Mathf.MoveTowards(CameraRig.I.BaseSize, rig != null && rig.IsAir ? 11.6f + rig.Thermal * 2.2f + rig.Cruise01 * 0.8f : 10.5f, dt * 2);
             if ((_watch -= dt) <= 0) { _watch = 0.2f; Watch(rig); } TickAir(dt);

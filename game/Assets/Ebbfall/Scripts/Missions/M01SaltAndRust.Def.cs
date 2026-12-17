@@ -24,13 +24,13 @@ namespace Ebbfall
             Goals = new[] { "Open the wreck of the Ada Merrow", "Winch the condensers onto the hauler", "Bring the hauler home to the Constancy" }, Optional = "Bring all three condensers",
             Debrief = new List<DialogueLine>
             {
-                new DialogueLine("oda", "Two and you'd have had my thanks. Three and you'll have soup."),
+                new DialogueLine("oda", "Two gets you my thanks. Three gets you soup."),
                 new DialogueLine("jory", "Oda, what did it sound like? The sea?"),
                 new DialogueLine("oda", "Like someone breathing in the next room."),
             },
             Outro = new List<StoryPanel>(),
-            Squad = new[] { "kestrel", "bulwark" }, SquadSize = 2, Required = new[] { "kestrel", "bulwark" }, Unlocks = System.Array.Empty<string>(), DeckGunCharges = 1, ParTime = 240,
-            Ambience = new Ambience { GlobalLight = new Color(1f, 0.86f, 0.69f), LightIntensity = 1.12f, Tint = new Color(1f, 0.97f, 0.92f), Saturation = 2, Contrast = 12, Dust = 0.10f, Fog = 0.42f, HeadlightIntensity = 0.5f, Wind = new Vector2(0.9f, -0.15f), MusicId = "flats", AmbientLoop = "amb_wind" },
+            Squad = new[] { "kestrel", "bulwark" }, SquadSize = 2, Required = new[] { "kestrel", "bulwark" }, Unlocks = System.Array.Empty<string>(), DeckGunCharges = 1, ParTime = 270,
+            Ambience = new Ambience { GlobalLight = new Color(1f, 0.86f, 0.69f), LightIntensity = 1.12f, Tint = new Color(1f, 0.97f, 0.92f), Saturation = 2, Contrast = 12, Dust = 0.10f, Fog = 0.3f, HeadlightIntensity = 0.5f, Wind = new Vector2(0.9f, -0.15f), MusicId = "flats", AmbientLoop = "amb_wind" },
             Create = () => new M01SaltAndRust()
         };
     }

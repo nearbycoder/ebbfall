@@ -22,7 +22,7 @@ namespace Ebbfall
         public static bool FineBloom { get { Sync(); return Rungs[_rung].FineBloom; } }
         /// <summary>How many rungs below the chosen setting we are, for tests and the settings screen.</summary>
         public static int SteppedDown { get { Sync(); return _rung - Top; } }
-        public static string Describe { get { Sync(); return $"rung {_rung} grade {Rungs[_rung].Grade} scale {Scale:0.00}{(_cpu ? " (processor bound)" : "")}"; } }
+        public static string Describe { get { Sync(); return $"rung {_rung} grade {Rungs[_rung].Grade} scale {Scale:0.00}{(_cpu ? " (processor bound)" : "")}, screen {Screen.currentResolution.refreshRateRatio.value:0} Hz"; } }
         static float Scale => _cpu ? Mathf.Max(0.88f, Rungs[_rung].Scale) : Rungs[_rung].Scale;
         static int Top => _setting >= 2 ? 0 : _setting == 1 ? 1 : 5;
         public static event System.Action Changed;

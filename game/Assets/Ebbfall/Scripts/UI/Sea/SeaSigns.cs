@@ -89,7 +89,8 @@ namespace Ebbfall
         public Vector2 Target; /// <summary>Radius to wheel around the target, 0 to hover over it.</summary>
         public float Circle;
         /// <summary>Which way to point while hovering, degrees clockwise from east. Null looks where it flies.</summary>
-        public float? Face; public float Scale = 1; public bool Away; public Vector2 Where => _p;
+        public float? Face; public float Scale = 1; public bool Away; public Vector2 Where => _p; /// <summary>In front of a picture of the sky, where a shadow has nothing to fall on.</summary>
+        public bool Sky;
         public Gull(float labelSize = 46) { _size = labelSize; for (int i = 0; i < 8; i++) _f[i] = SeaArt.Get("gull" + i); At(0, 0); }
         public string Label { get => _label; set { value ??= ""; if (_label == value) return; _label = value; _t.Set(value, _size, SeaFace.Stencil); } }
         public void Place(Vector2 p) { _p = p; _placed = true; _v = Vector2.zero; }
@@ -101,7 +102,7 @@ namespace Ebbfall
         }
         protected override void Paint(SeaPen pen)
         {
-            if (_show < 0.01f) return; float w = 93 * Scale; int f = _effort > 0.4f ? (int)Mathf.Repeat(_beat, 8) : Mathf.RoundToInt(1 + Mathf.Sin(Sea.T * 1.4f)) & 7; pen.Alpha = _show; pen.Shadow(_f[f], _p.x + 40 * Scale, _p.y + 74 * Scale, w * 0.94f, _a, 0.5f, 0.5f, 0.42f, 7); pen.Expose = 0.15f; pen.Pic(_f[f], _p.x, _p.y, w, _a); pen.Reset(); pen.Alpha = _show; if (_t.Count > 0) pen.Text(_t, _p.x - _t.Width * 0.5f, _p.y + 84 * Scale, Brush); pen.Alpha = 1;
+            if (_show < 0.01f) return; float w = 93 * Scale; int f = _effort > 0.4f ? (int)Mathf.Repeat(_beat, 8) : Mathf.RoundToInt(1 + Mathf.Sin(Sea.T * 1.4f)) & 7; pen.Alpha = _show; if (!Sky) pen.Shadow(_f[f], _p.x + 40 * Scale, _p.y + 74 * Scale, w * 0.94f, _a, 0.5f, 0.5f, 0.42f, 7); pen.Expose = 0.15f; pen.Pic(_f[f], _p.x, _p.y, w, _a); pen.Reset(); pen.Alpha = _show; if (_t.Count > 0) pen.Text(_t, _p.x - _t.Width * 0.5f, _p.y + 84 * Scale, Brush); pen.Alpha = 1;
         }
         protected override void Shown() => _t.Set(_label, _size);
     }
@@ -112,25 +113,31 @@ namespace Ebbfall
     /// </summary>
     public class SignalTape : SeaThing
     {
-        readonly SeaPiece _p = SeaArt.Get("tape"); readonly SeaText _t = new SeaText(), _n = new SeaText(); readonly SeaPen.Brush _ink = new SeaPen.Brush { Print = true, Stain = 0, Wear = 0.5f, Colour = SeaPaint.Print }, _name = new SeaPen.Brush { Colour = SeaPaint.Coral }; readonly float _w; float _out, _shown, _cps, _h = 150, _hWant = 150, _feed, _size; bool _on; int _clack;
+        readonly SeaPiece _p = SeaArt.Get("tape"); readonly SeaText _t = new SeaText(), _n = new SeaText(); readonly SeaPen.Brush _ink = new SeaPen.Brush { Print = true, Stain = 0, Wear = 0.5f, Colour = SeaPaint.Print }, _name = new SeaPen.Brush { Colour = SeaPaint.Coral }; readonly float _w; float _out, _shown, _cps, _h = 150, _hWant = 150, _feed, _size, _dry; bool _on; int _clack;
         public SignalTape(float width = 1080, float size = 46) { _w = width; _size = size; Fix(width, 230); }
         /// <summary>How much of the right end something else covers, usually the radio porthole: words keep clear of it.</summary>
-        public float Tuck;
+        public float Tuck; /// <summary>Where the speaker's name begins.</summary>
+        public float NameAt = 30; /// <summary>Head of the paper once it has its full height, in this element's units.</summary>
+        public float Top => 224 - _hWant;
         public bool Done => _shown >= _t.Count; public bool Open => _on; public float Out => _out;
         public int Written => Mathf.Min(_t.Count, (int)_shown);
         /// <summary>official: the Authority's cold form strip instead of the crew's tape.</summary>
         public void Say(string who, string text, float perSecond = 40, bool official = false)
         {
-            _on = true; _cps = perSecond; _shown = -_cps * Mathf.Max(0, 0.45f - _out * 0.45f); _n.Set(who, 56); _name.Colour = official ? SeaPaint.Cream : SeaPaint.Coral; _ink.Colour = official ? SeaPaint.Cobalt : SeaPaint.Print; _cold = official; float s = _size; _t.Set(text, s, official ? SeaFace.Form : SeaFace.Plain, _w - 110 - Tuck, 0, 1.06f); while (_t.Height > 170 && s > 30) { s -= 3; _t.Set(text, s, official ? SeaFace.Form : SeaFace.Plain, _w - 110 - Tuck, 0, 1.06f); } _hWant = Mathf.Max(104, _t.Height + 62);
+            _on = true; _dry = 1; _cps = perSecond; _shown = -_cps * Mathf.Max(0.06f, 0.45f - _out * 0.45f); _n.Set(who, 56); _name.Colour = official ? SeaPaint.Cream : SeaPaint.Coral; _ink.Colour = official ? SeaPaint.Cobalt : SeaPaint.Print; _cold = official; float s = _size; _t.Set(text, s, official ? SeaFace.Form : SeaFace.Plain, _w - 110 - Tuck, 0, 1.06f); while (_t.Height > 170 && s > 30) { s -= 3; _t.Set(text, s, official ? SeaFace.Form : SeaFace.Plain, _w - 110 - Tuck, 0, 1.06f); } _hWant = Mathf.Max(104, _t.Height + 62);
         }
         bool _cold;
-        public void Finish() => _shown = 1e5f;
+        public void Finish() => _shown = 1e5f; /// <summary>The same line on paper of a new length: it lies there as it did, instead of being sent again.</summary>
+        public void Resume() { _out = 1; _h = _hWant; Finish(); }
         public void Roll() { _on = false; }
         protected override bool Step(float dt)
         {
-            _out = Sea.Ease(_out, _on ? 1 : 0, _on ? 0.085f : 0.12f, dt); _h = Sea.Ease(_h, _hWant, 0.2f, dt); if (_out < 0.004f && !_on) return false; bool was = Done; if (!was) { _shown += dt * _cps; _feed += dt * 46; int k = (int)(_shown / 3); if (k != _clack && _shown > 0) { _clack = k; _kick = 1; } } _kick *= Mathf.Pow(0.75f, dt * 60); return true;
+            // The words go first, all at once; then the blank paper rolls in.
+            if (!_on) _dry = Mathf.MoveTowards(_dry, 0, dt * 9); _out = Sea.Ease(_out, _on || _dry > 0 ? 1 : 0, _on ? 0.085f : 0.12f, dt); _h = Sea.Ease(_h, _hWant, 0.2f, dt); if (_out < 0.004f && !_on) return false; bool was = Done; if (!was) { _shown += dt * _cps; _feed += dt * 46; int k = (int)(_shown / 3); if (k != _clack && _shown > 0) { _clack = k; _kick = 1; } } _kick *= Mathf.Pow(0.75f, dt * 60); return true;
         }
         float _kick;
+        /// <summary>Words are stamped whole: half a word on the paper reads as a fault.</summary>
+        static int Whole(SeaText t, float shown) { int n = Mathf.Min(t.Count, Mathf.CeilToInt(shown)); if (n <= 0) return 0; while (n < t.Count && n < t.Text.Length && t.Text[n] != ' ' && t.Text[n] != '\n') n++; return n; }
         protected override void Paint(SeaPen pen)
         {
             if (_out < 0.01f) return; const int N = 24; float w = _w * Mathf.Clamp01(_out * 1.04f), top = 224 - _h, t = Sea.T, wave = 5 * Sea.Motion; float Y(float u) => Mathf.Sin(u * 5 - t * 1.9f) * wave + (1 - u) * (1 - u) * (1 - u) * 30; float unit = _h / _p.H;
@@ -138,7 +145,7 @@ namespace Ebbfall
             {
                 float a = i / (float)N, b = (i + 1f) / N, x0 = _w - w * (1 - a), x1 = _w - w * (1 - b), ua = (a * w + _feed) / unit / _p.W, ub = (b * w + _feed) / unit / _p.W; if (_cold) { pen.Tint = new Color(0.74f, 0.84f, 1); pen.Expose = 0.45f; } pen.Band(_p, x0, top + Y(a), x1, top + Y(b), _h, ua, ub, pass == 0 ? 0.55f : 0, Mathf.Cos(a * 5 - t * 1.9f) * -0.10f - (a < 0.06f ? 0.35f * (1 - a / 0.06f) : 0)); pen.Reset();
             }
-            pen.Ripple(wave, 5, t * 1.9f, _w, 30, _w - w + 14); pen.Text(_t, 46, top + (_h - _t.Height) * 0.5f + _kick * 1.5f, _ink, _shown); pen.Ripple(); pen.Alpha = Mathf.Clamp01(_out * 2 - 1); pen.Text(_n, 30, top - 72 + Y(0.06f) * 0.6f, _name); pen.Alpha = 1;
+            pen.Ripple(wave, 5, t * 1.9f, w, 30, _w - w, _w - Tuck * 0.5f); pen.Alpha = _dry; pen.Text(_t, _w - w + 46, top + (_h - _t.Height) * 0.5f + _kick * 1.5f, _ink, Whole(_t, _shown)); pen.Ripple(); pen.Alpha = Mathf.Clamp01(_out * 2 - 1) * _dry; pen.Text(_n, NameAt, top - 72 + Y(0.06f) * 0.6f, _name); pen.Alpha = 1;
         }
     }
 }

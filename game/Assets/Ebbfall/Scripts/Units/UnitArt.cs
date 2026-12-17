@@ -171,7 +171,7 @@ namespace Ebbfall
         /// <summary>Draw everything once while the mission is loading rather than on the first shot.</summary>
         public static void Prewarm()
         {
-            _ = Glow; _ = Puff; _ = Marker; _ = Disc; _ = Bar; _ = Bang; _ = Eye; Tracer(true); Tracer(false); Ring(0.05f, 24, 0.62f); Ring(0.045f, 0); Ring(0.03f, 36, 0.5f); _ = Lit; _ = Unlit; _ = Hot; _ = Additive;
+            _ = Glow; _ = Puff; _ = Marker; _ = Disc; for (int i = 1; i <= StrokeSteps; i++) Stroke(i / (float)StrokeSteps); _ = Bang; _ = Eye; Tracer(true); Tracer(false); Ring(0.05f, 24, 0.62f); Ring(0.045f, 0); Ring(0.03f, 36, 0.5f); _ = Lit; _ = Unlit; _ = Hot; _ = Additive;
             for (int i = 0; i < 2; i++) { RoundSprites.Rocket(i == 0); RoundSprites.Missile(i == 0); RoundSprites.Mine(i == 0); } _ = RoundSprites.Shell; _ = RoundSprites.Bomb;
         }
         // Paint as it looks after forty years outdoors (worn palette of the design bible).
@@ -204,8 +204,19 @@ namespace Ebbfall
             Color c = Color.clear; c.a = 0; float a = Mathf.Clamp01(0.5f - ink * 64) * 0.5f, b = Mathf.Clamp01(0.5f - main * 64), glow = Mathf.Clamp01(1 - Mathf.Abs(d - 0.8f) * 6) * 0.1f; float o = Mathf.Max(b, Mathf.Max(a, glow)); float w = b / Mathf.Max(0.001f, o); return new Color(Mathf.Lerp(0.07f, 1, w), Mathf.Lerp(0.09f, 1, w), Mathf.Lerp(0.12f, 1, w), o);
         });
         public static Sprite Disc => Make("disc", 128, 128, 128, (x, y) => { float d = Mathf.Sqrt(x * x + y * y) * 2; return new Color(1, 1, 1, Mathf.Clamp01((0.98f - d) * 50) * (0.35f + 0.65f * d * d)); });
-        /// <summary>Rounded white bar, 1 x 0.125 units.</summary>
-        public static Sprite Bar => Make("bar", 64, 8, 64, (x, y) => new Color(1, 1, 1, Mathf.Clamp01(0.5f - Box(x, y, 0.5f, 0.0625f, 0.04f) * 64)));
+        /// <summary>
+        /// Hull left, as one stroke of a paint stick over a smear of tar, 1 unit long. The stroke stops where the hull does; the bare tar and a pale tick at the
+        /// far end show how long it was. The tar carries it on salt, the tick and the paint on dark water.
+        /// </summary>
+        public const int StrokeSteps = 24; static readonly Sprite[] _strokes = new Sprite[StrokeSteps + 1];
+        public static Sprite Stroke(float full) { int n = Mathf.Clamp(Mathf.CeilToInt(full * StrokeSteps), 1, StrokeSteps); if (_strokes[n] == null) _strokes[n] = DrawStroke(n); return _strokes[n]; }
+        static Sprite DrawStroke(int n) => Make("stroke_" + n, 160, 36, 160, (x, y) =>
+        {
+            float rag = (Mathf.PerlinNoise(x * 17 + 3, y * 30 + 7) - 0.5f) * 0.030f + (Mathf.PerlinNoise(x * 60 + 3, y * 60 + 7) - 0.5f) * 0.018f, sag = 0.012f * Mathf.Sin(x * 5 + 0.6f), v = Mathf.Abs(y - sag), len = 0.455f;
+            float tar = Mathf.Max(v - Mathf.Lerp(0.082f, 0.060f, x + 0.5f), Mathf.Abs(x) - len) + rag, a = Mathf.Clamp01(0.5f - tar * 60) * 0.72f;
+            float end = Mathf.Lerp(-len, len, n / (float)StrokeSteps) - 0.022f, paint = Mathf.Max(v - Mathf.Lerp(0.050f, 0.034f, x + 0.5f), Mathf.Max(-len + 0.022f - x, x - end + (y - sag) * 0.45f)) + rag * 0.8f, b = Mathf.Clamp01(0.5f - paint * 90), dry = Mathf.Lerp(1, 0.80f, Mathf.Clamp01((Mathf.PerlinNoise(x * 9 + 40, y * 70) - 0.5f) * 4));
+            float tick = Mathf.Clamp01(0.5f - (Mathf.Max(Mathf.Abs(x - len + 0.012f) - 0.008f, v - 0.066f) + rag * 0.3f) * 110) * 0.75f; float w = Mathf.Max(b * dry, tick * (1 - b)), o = Mathf.Max(b, Mathf.Max(a, tick)); return new Color(Mathf.Lerp(0.05f, 1, w), Mathf.Lerp(0.06f, 1, w), Mathf.Lerp(0.07f, 1, w), o);
+        });
         public static Sprite Bang => Make("bang", 48, 64, 64, (x, y) =>
         {
             float d = Mathf.Min(Box(x, y - 0.14f, 0.085f - (0.2f - y) * 0.06f, 0.3f, 0.03f), Mathf.Sqrt(x * x + (y + 0.44f) * (y + 0.44f)) - 0.095f); Color c = Over(Color.clear, Palette.Ink, d - 0.05f); return Over(c, Color.white, d);

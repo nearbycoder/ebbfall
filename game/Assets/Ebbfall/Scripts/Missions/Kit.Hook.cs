@@ -37,7 +37,7 @@ namespace Ebbfall
         public Unit By { get; private set; }
         public bool Open { get => _open; set { if (_open == value) return; _open = value; gameObject.SetActive(value); } } bool _open = true;
         public Vector2 Position { get => transform.position; set => transform.position = value; }
-        public IEnumerable<Vector2> Markers() { if (!Done && _open) yield return Position; }
+        public IEnumerable<Vector2> Markers() { if (this != null && !Done && _open) yield return Position; }
         public IEnumerator Wait() { while (!Done) yield return null; }
 
         const int Ticks = 36; SpriteRenderer[] _ticks; SpriteRenderer _ring, _pulse; LineRenderer _rope, _ropeShade; int _lit = -1; float _age, _pop, _taut, _dragged; bool _started;
@@ -58,9 +58,9 @@ namespace Ebbfall
         void Build()
         {
             if (!_all.Contains(this)) _all.Add(this);
-            _ring = Proc.Renderer("ring", transform, ChalkRing, Proc.Unlit, Layers.Decal, 880); _ring.transform.localScale = Vector3.one * Radius * 2; _ring.color = new Color(1, 0.93f, 0.78f, 0.34f);
-            _pulse = Proc.Renderer("pulse", transform, Proc.Ring(0.03f, 0), Proc.Unlit, Layers.Decal, 881); _ticks = new SpriteRenderer[Ticks];
-            for (int i = 0; i < Ticks; i++) { float a = 90 - i * 360f / Ticks; var t = Proc.Renderer("tick", transform, TickMark, Proc.Unlit, Layers.Decal, 882); t.transform.localPosition = Proj.Dir(a) * Radius * 0.93f; t.transform.localRotation = Quaternion.Euler(0, 0, a); t.color = Cold; _ticks[i] = t; }
+            _ring = Proc.Renderer("ring", transform, ChalkRing, Proc.Unlit, Layers.Decal, World.OverWater + 880); _ring.transform.localScale = Vector3.one * Radius * 2; _ring.color = new Color(1, 0.93f, 0.78f, 0.34f);
+            _pulse = Proc.Renderer("pulse", transform, Proc.Ring(0.03f, 0), Proc.Unlit, Layers.Decal, World.OverWater + 881); _ticks = new SpriteRenderer[Ticks];
+            for (int i = 0; i < Ticks; i++) { float a = 90 - i * 360f / Ticks; var t = Proc.Renderer("tick", transform, TickMark, Proc.Unlit, Layers.Decal, World.OverWater + 882); t.transform.localPosition = Proj.Dir(a) * Radius * 0.93f; t.transform.localRotation = Quaternion.Euler(0, 0, a); t.color = Cold; _ticks[i] = t; }
             _ropeShade = Line("rope shade", new Color(0.05f, 0.04f, 0.03f, 0.35f), 0.10f, Layers.Shadow, 30000); _rope = Line("rope", new Color(0.16f, 0.13f, 0.10f, 1), 0.075f, Layers.Air, -100);
         }
         LineRenderer Line(string name, Color c, float w, string layer, int order)

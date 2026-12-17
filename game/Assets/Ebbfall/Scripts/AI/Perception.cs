@@ -44,6 +44,18 @@ namespace Ebbfall
             return r;
         }
         public static bool LineClear(Vector2 a, Vector2 b) => World.I == null || World.I.Nav.LineOfSight(a, b);
+        /// <summary>
+        /// Can see it, cannot hit it: a flat shot drops from the muzzle to the hull it is aimed at, so a pipeline or a low rock stops
+        /// rounds that a sight line passes over. Things that a few hits will clear away do not count, nor what the blast reaches round.
+        /// </summary>
+        public static bool Short(Unit a, Unit b)
+        {
+            var g = Battle.I != null ? Battle.I.Ground : null; if (g == null || World.I == null || a.IsAir || b.IsAir || b.Parent != null || b.Def.IsBoss || a.Primary == null || !Flat(a.Primary.Def)) return false;
+            Vector3 m = a.Muzzle(false, 0); Vector2 from = m, d = b.Pos - from; float len = d.magnitude, end = len - b.BodyRadius * 0.86f - a.Primary.Def.SplashRadius * 0.7f, za = World.I.Map.HeightAt(from) + m.z, zb = World.I.Map.HeightAt(b.Pos) + 0.65f;
+            for (float t = 1.5f; t < end; t += 0.45f) { Vector2 p = from + d * (t / len); if (!g.Stops(p, Mathf.Lerp(za, zb, t / len))) continue; var q = World.I.PropAt(p, 0.5f); if (q != null) return (q.Hp <= 0 || q.Hp > 250) && q != World.I.PropAt(b.Pos, 0.5f); } return false;
+        }
+        /// <summary>Fired along the ground rather than over it.</summary>
+        public static bool Flat(WeaponDef w) => w.Projectile == ProjectileKind.Bullet || w.Projectile == ProjectileKind.Shell || w.Projectile == ProjectileKind.Rocket || w.Projectile == ProjectileKind.Flak;
         public static bool CanSee(Unit a, Unit b)
         {
             if (!b.IsTargetable) return false; float r = SightRange(a, b); if ((a.Pos - b.Pos).sqrMagnitude > r * r) return false; if (a.IsAir || b.IsAir) return World.I == null || !SmokeBetween(a.Pos, b.Pos); return LineClear(a.Pos, b.Pos);

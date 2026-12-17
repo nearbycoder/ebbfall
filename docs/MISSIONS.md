@@ -17,7 +17,7 @@ lines yourself in the same voice. Everything is original; keep it that way.
 - Lead by doing: no line may explain a control the screen is already showing. Teach with one short prompt, once, then trust the player.
 
 ## How every mission must play
-- 6 to 12 minutes, 4 to 7 stages, a checkpoint at each stage start, a new situation every 60 to 90 seconds, and one set piece people would tell a friend about.
+- A first run of about 5 to 12 minutes (the par times below are for good ones), 4 to 7 stages, a checkpoint at each stage start, a new situation every 60 to 90 seconds, and one set piece people would tell a friend about.
 - The place must look like itself in a single screenshot: its own ground, light, weather, landmark and colour of sky. Compose the map around one huge landmark.
 - There is always a second way in: a flank, a ford, a wall you can breach, a battery you can smoke. Enemies come from somewhere sensible, never out of thin air in view.
 - Quiet moments matter: a drive, a view, two voices. Then pressure. Then release.
@@ -30,7 +30,7 @@ lines yourself in the same voice. Everything is original; keep it that way.
 
 ### 1. Salt and Rust (`m01`) - the Scour Flats, first light
 Squad kestrel + bulwark. Music `flats`. Low gold-grey dawn, long shadows, thin ground mist that burns off. Landmark: the freighter *Ada Merrow*, broken in three, ribs showing.
-Unlocks: nothing. Deck gun: one shell, given near the end. Par 7 min.
+Unlocks: nothing. Deck gun: one shell, given near the end. Par 4:30.
 **Intro:** `ebb_a` "Forty-one years ago the sea went out and did not come back. They call it the Ebb." / `ebb_b` "So people moved in. Ships make good houses, if you don't mind the floor sloping." / `halyard` "Halyard Company hauls what the Freeholds need. Today that is water."
 **Briefing:** Oda "Three condensers in the Ada Merrow. They make water out of morning. Pilings is down to nine days." / Jory "Nobody's touched that wreck in years. Why not?" / Oda "Because it's on the Authority's list. Go early."
 **Play**
@@ -39,11 +39,11 @@ Unlocks: nothing. Deck gun: one shell, given near the end. Par 7 min.
 3. Dispatch: "Good morning! You are removing registered salvage. Please remain still for collection." Two Bailiffs over the dune, then Notaries. Jory "Is it always this friendly?" Brakka "Wait."
 4. Third condenser lies in the open on a salt pan (optional: bring all three). An Assessor comes: turn the Bulwark's front to it.
 5. Run the hauler home along the old channel. The Constancy rises out of the haze, huge, lamps lit. Last pursuit breaks under Oda's deck gun: "Marshal. Put a mark on them. I've been saving this one."
-**End:** Dispatch "Your fine has been calculated. Have a lovely day." **Debrief:** Oda "Two and you'd have had my thanks. Three and you'll have soup." / Jory "Oda, what did it sound like? The sea?" / Oda "Like someone breathing in the next room."
+**End:** Dispatch "Your fine has been calculated. Have a lovely day." **Debrief:** Oda "Two gets you my thanks. Three gets you soup." / Jory "Oda, what did it sound like? The sea?" / Oda "Like someone breathing in the next room."
 
 ### 2. Toll Road (`m02`) - the Meridin Causeway, hard noon
 Squad 2. Deck gun 2. Music `causeway`. White hot glare, heat haze, salt pans on both sides. Landmark: the causeway itself, a raised road with three toll stations, pipes and pylons marching to the horizon.
-Unlocks lamprey. Par 8 min.
+Unlocks lamprey. Par 4:30.
 **Intro:** `toll` "Water costs what the Authority says it costs. This morning it says double."
 **Briefing:** Oda "They've impounded a Freehold convoy. Four tankers, eleven people, one dog." / Brakka "Three stations. Toll gun at each. I used to stand at the second one." / Jory "Did you ever let anyone through?" / Brakka "Once."
 **Play**
@@ -56,7 +56,7 @@ Unlocks lamprey. Par 8 min.
 
 ### 3. The Long Haul (`m03`) - the Flats to Pilings, salt storm
 Squad 3, lamprey required. Deck gun 1. Music `storm`. Begins in brown haze; the storm front rolls over the map part way, headlights come on, sight drops. Landmark: a dead whale-sized leviathan skeleton the road runs through.
-Unlocks anvil. Par 10 min.
+Unlocks anvil. Par 6:00.
 **Intro:** `storm` "Four tankers, sixty kilometres, and weather coming. Nobody said it was a good plan."
 **Briefing:** Oda "The Lamprey's yours. It welds, it winches, it complains. Like me." / Jory "Two roads at the Ribs. One's short." / Brakka "Short one's mined." / Oda "Then you'll want to choose before the storm does it for you."
 **Play**
@@ -69,7 +69,7 @@ Unlocks anvil. Par 10 min.
 
 ### 4. Pilings (`m04`) - the stilt town, dusk into evening
 Squad 4, anvil required. Deck gun 2. Music `pilings`. Amber dusk falling to blue; hundreds of small lamps. Landmark: the stilt town on its piers over a tidal pond.
-Unlocks sandpiper. Par 10 min.
+Unlocks sandpiper. Par 8:30.
 **Intro:** `pilings` "Pilings has been asked to leave eleven times. It is still considering its reply."
 **Briefing:** Nan "Three pump houses. Lose one and we're thirsty. Lose all three and we're a museum." / Brakka "He'll come from the side you look at least." / Nan "Then look at all of them, dear."
 **Play:** hold three pump houses through four waves from changing sides. Between waves, 25 s to place help: park on a marked plinth to raise a gun, a wall or a repair buoy (three choices, never enough for all). Tell the player the next side with lamps and bells, not a wall of text.
@@ -84,7 +84,7 @@ Optional: all three pump houses standing.
 
 ### 5. Glasswater (`m05`) - flooded survey station, night
 Squad 2, sandpiper required. Deck gun 0. Music `night`. Moonless blue-black, still water that mirrors searchlights. Landmark: the survey dome glowing in the middle of the lake.
-Unlocks nothing. Par 9 min. **No alarm is the good way; being seen is survivable.**
+Unlocks nothing. Par 4:30. **No alarm is the good way; being seen is survivable.**
 **Intro:** `night_station` "Station Nine measures the height of the sea. It is eighty kilometres from any water. She thought that was odd."
 **Briefing:** Oda "One scientist. Glasswater station. She says she'll be by the dome, reading." / Jory "Reading?" / Oda "In the dark. So they can't see the light."
 **Play**
@@ -96,8 +96,8 @@ Unlocks nothing. Par 9 min. **No alarm is the good way; being seen is survivable
 **Debrief:** `chart` as the outro still. Ilse "The wall is failing. When it goes, it goes all at once. Everything below the old shoreline." / Oda "How long?" / Ilse "I stopped counting in years."
 
 ### 6. Old Marrow (`m06`) - the bedrock cut beneath Pilings, red afternoon
-Squad 4. Deck gun 3. Music `marrow`. Iron-red dust, a terraced open pit. Landmark: the machine. It is visible from the first second and it is always working.
-Unlocks petrel. Par 9 min.
+Squad 4. Deck gun 2. Music `marrow`. Iron-red dust, a terraced open pit. Landmark: the machine. It is visible from the first second and it is always working.
+Unlocks petrel. Par 5:00.
 **Intro:** `marrow` "They are digging up the floor of the world to hold back the sea. The machine is called Old Marrow. It has never been switched off."
 **Briefing:** Ilse "It eats bedrock. They barge it to the Gates as ballast. Pilings is standing on its next meal." / Brakka "Legs first." / Jory "That thing has legs?"
 **Play**
@@ -110,7 +110,7 @@ Optional: no building in Pilings lost.
 
 ### 7. Thermals (`m07`) - the Pumping Canyons, gold evening
 Squad 3, petrel required. Deck gun 0. Music `thermals`. High warm light, deep blue canyon shade, cloud shadows crossing below. Landmark: a forest of pumping masts down a canyon, and at its end the Gates.
-Par 9 min.
+Par 5:30.
 **Intro:** `thermals` "The Petrel was built from a crop sprayer, two wardrobes and an argument. It flies beautifully."
 **Briefing:** Ilse "The masts pull ballast slurry to the wall. Stop them and Lyle has to answer somebody." / Jory "Can I fly it?" / Oda "You can drive under it."
 **Play**
@@ -124,7 +124,7 @@ Par 9 min.
 
 ### 8. Load-Bearing (`m08`) - Sill Works, overcast, then dark
 Squad 4. Deck gun 2. Music `causeway`. Flat grey industrial light that fails sector by sector as you work. Landmark: three substations round a central switchyard under a ridge of pylons. Wide map, any order.
-Par 11 min.
+Par 7:30.
 **Intro:** `pylons` "To open the sluices by hand, somebody must first turn off the machine that keeps them shut."
 **Briefing:** Ilse "Three substations feed the locks. Each one you drop, something else stops working too." / Brakka "Theirs or ours?" / Ilse "Yes."
 **Play:** each substation changes the map. **East:** the lights go out (night falls on that side; Ledgers die; stealth opens up). **West:** the drone pads die (no more Notaries or Summons). **North:** a lock valve opens and the dry canal floods (hover road for you, barrier for tanks). The garrison answers with more each time. Finish at the switchyard with whatever you have left standing.
@@ -139,7 +139,7 @@ Optional: finish without a rig lost.
 
 ### 9. High Ground (`m09`) - four hamlets below Sexton Ridge, storm light
 Squad 4. Deck gun 1. Music `flood`. Bruised sky, wind, first rain anyone here has seen in years. Landmark: Sexton Ridge and its line of lanterns. **The water is real and rising all mission.**
-Par 11 min.
+Par 9:00.
 **Intro:** `flood` "The first gate went at four in the morning. Nobody was told. Everybody heard."
 **Briefing:** Ilse "The low basin floods in about nine minutes. Then the middle. Then it won't matter." / Oda "Four hamlets, four haulers each way. Low ones first." / Jory "I can hear it. Oda, it does sound like breathing."
 **Play**
@@ -153,7 +153,7 @@ Par 11 min.
 
 ### 10. Ebbfall (`m10`) - the Gatehouse, storm, then dawn
 Squad 4, the player's choice. Deck gun 4. Music `finale`. Black rain, lightning, spray over the wall. Landmark: the Cordon Gates across the whole top of the map.
-Par 12 min.
+Par 11:30.
 **Intro:** `gates` "Nine sluices. Open them one at a time and it comes in as a tide. Miss one and it comes in as an ending."
 **Briefing:** Oda "The Constancy's moving. First time in forty-one years. I've been bailing and swearing." / Brakka "Stroud will be on the causeway." / Jory "I want to see it. I want to be standing there when it comes in."
 **Play**

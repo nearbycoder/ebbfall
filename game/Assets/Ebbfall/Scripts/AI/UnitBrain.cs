@@ -77,6 +77,8 @@ namespace Ebbfall
         public Vector2 LastKnown { get; protected set; }
         public float LastSeenAt { get; protected set; } = -99;
         protected readonly PathFollower Path = new PathFollower(); protected Avoidance.Stuck Stuck; protected int _leg; protected bool Sees; protected float Seed;
+        /// <summary>The target is in view but every round stops at something low in between: for how long, up to three seconds.</summary>
+        protected float ShortFor; bool _short; protected bool MustMoveUp => ShortFor > 1.2f && !Unit.IsAir && !Unit.Def.IsBoss && Unit.Def.Move != MoveKind.Static;
         float _think, _acquired = -99, _lookUntil; Vector2 _lookAt, _aimErr, _errGoal; float _errT; readonly Trigger _p = new Trigger(), _s = new Trigger();
         class Trigger { public float Wait, Windup; public bool Armed; public Vector2 Locked; public int Fired = -1; }
 
@@ -86,7 +88,8 @@ namespace Ebbfall
         /// <summary>One frame of thought. Sets Unit.Control.</summary>
         public virtual void Tick(float dt)
         {
-            Unit.Control = default; Unit.FaceHeading = null; _think -= dt; if (_think <= 0) { float step = 0.2f + Random.value * 0.07f; _think = step; Look(step); Decide(); }
+            Unit.Control = default; Unit.FaceHeading = null; _think -= dt; if (_think <= 0) { float step = 0.2f + Random.value * 0.07f; _think = step; Look(step); _short = Sees && Target != null && Perception.Short(Unit, Target); Decide(); }
+            ShortFor = Mathf.Clamp(ShortFor + (_short ? dt : -dt), 0, 3);
             if (Target != null && (!Target.Alive || !Unit.Hostile(Unit.Team, Target.Team))) { Target = null; Sees = false; }
             _errT -= dt; if (_errT <= 0) { _errT = Random.Range(0.5f, 1.1f); _errGoal = Random.insideUnitCircle; } _aimErr = Vector2.Lerp(_aimErr, _errGoal, 1 - Mathf.Exp(-3 * dt));
             Act(dt);
@@ -135,7 +138,7 @@ namespace Ebbfall
         protected virtual void Act(float dt)
         {
             bool fresh = Target != null && Time.time - LastSeenAt < 3.5f;
-            if (fresh && MayFight) { bool tooFar = (Unit.Pos - Anchor).sqrMagnitude > Leash * Leash; if (tooFar) { Go(Anchor, 2, dt); AimAndFire(dt); } else Fight(dt); }
+            if (fresh && MayFight) { bool tooFar = (Unit.Pos - Anchor).sqrMagnitude > Leash * Leash; if (tooFar) { Go(Anchor, 2, dt); AimAndFire(dt); } else if (MustMoveUp) { Go(Target.Pos, 3.5f, dt); AimAndFire(dt); } else Fight(dt); }
             else if (Alerted && MayFight && Time.time - LastSeenAt < 11 && (LastKnown - Anchor).sqrMagnitude < Leash * Leash * 1.2f && LastSeenAt > -50) { Go(LastKnown, 3, dt); if ((Unit.Pos - LastKnown).sqrMagnitude < 12) LastSeenAt = Mathf.Min(LastSeenAt, Time.time - 8.5f); Glance(); AimAndFire(dt); }
             else { FollowOrder(dt); Glance(); if (fresh) AimAndFire(dt); }
         }
@@ -189,7 +192,7 @@ namespace Ebbfall
         bool Pull(Trigger g, WeaponSlot s, Unit t, float dt, bool main)
         {
             if (s == null) return false; if (s.BurstLeft > 0) return true; if (g.Wait > 0) { g.Wait -= dt; return false; } float d = Vector2.Distance(t.Pos, Unit.Pos) - t.Def.Radius * 0.5f; bool indirect = s.Def.Projectile == ProjectileKind.Missile || s.Def.Projectile == ProjectileKind.Mortar;
-            bool ok = s.Cool <= 0.02f && d <= Unit.EffectiveRange(s) * 0.97f && d >= s.Def.MinRange && (t.IsAir ? s.Def.HitsAir : s.Def.HitsGround) && t.IsTargetable && Time.time - _acquired > Balance.Reaction * (Unit.Team == Team.Authority ? 1 : 0.5f) && (indirect ? Time.time - LastSeenAt < 1.5f : Sees);
+            bool ok = s.Cool <= 0.02f && d <= Unit.EffectiveRange(s) * 0.97f && d >= s.Def.MinRange && (t.IsAir ? s.Def.HitsAir : s.Def.HitsGround) && t.IsTargetable && Time.time - _acquired > Balance.Reaction * (Unit.Team == Team.Authority ? 1 : 0.5f) && (indirect ? Time.time - LastSeenAt < 1.5f : Sees) && !(_short && Perception.Flat(s.Def));
             if (ok && s.Def.Projectile != ProjectileKind.Missile && s.Def.Projectile != ProjectileKind.Arc) ok = Mathf.Abs(Mathf.DeltaAngle(Unit.GunHeading, Proj.Heading(Unit.Control.AimPoint - Unit.Pos))) < (s.Def.Projectile == ProjectileKind.Bullet ? 9 : 5) + (Unit.Def.HasTurret ? 0 : 8);
             if (ok && !indirect && Unit.Team == Team.Authority && AllyInTheWay(t)) ok = false; if (!ok) { if (!g.Armed) return false; g.Windup -= dt; if (g.Windup <= 0) g.Armed = false; return false; }
             if (!g.Armed)

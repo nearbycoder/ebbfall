@@ -58,6 +58,7 @@ namespace Ebbfall
         protected override void Paint(SeaPen pen)
         {
             for (int i = 0; i < Slots; i++) { var f = _f[i]; if (f.Set && !f.Gone && f.Out > 0.02f) { pen.Alpha = Mathf.Clamp01(f.Out * 2 - 0.2f); f.Rope.Paint(pen, _strand, 8.5f); pen.Alpha = 1; } }
+            if (_tap) { var pic = ControlArt.Deed(PlayerAction.SwapNext, null); float last = -1, show = 0; foreach (var f in _f) if (f.Set && !f.Gone && f.On && !f.Lost && f.X > last) { last = f.X; show = f.Out; } if (pic != null && last > 0) { pen.Alpha = show; pen.Image(pic, last + R + 46, R * 1.25f, 54 / (pic.rect.height / pic.pixelsPerUnit)); pen.Alpha = 1; } }
             for (int i = Slots - 1; i >= 0; i--)      // the nearest to the porthole lies on top, so every tally still shows when they are bunched
             {
                 var f = _f[i]; if (!f.Set || f.Gone || f.Out < 0.02f) continue; float s = Mathf.Lerp(0.45f, 1, f.Out), r = R, shake = f.Hit * Mathf.Sin(Sea.T * 60) * 3 * Sea.Jolt; pen.Alpha = Mathf.Clamp01(f.Out * 2 - 0.2f) * Mathf.Clamp01((1 - f.Sunk) * 3); pen.Around(f.P.x + shake, f.P.y, f.Roll.Angle, s); pen.Pool(8, 13, r * 1.35f, r * 1.35f, new Color(0.02f, 0.02f, 0.022f), 0.80f, 0, 0.7f); float al = pen.Alpha;

@@ -69,7 +69,7 @@ namespace Ebbfall
     /// <summary>The paints. Words on the world use the first five; Print is for words on paper.</summary>
     public static class SeaPaint
     {
-        public static readonly Color Cream = C("#FFF4DA"), Amber = C("#FFC65C"), Coral = C("#FF8A5E"), Dim = C("#F2E6C8"), Glow = C("#B8FFE0"), Print = C("#1B140E"), Stamp = C("#8E2A1C"), Cobalt = C("#25397C");
+        public static readonly Color Cream = C("#FFF4DA"), Amber = C("#FFC65C"), Coral = C("#FFA07A"), Dim = C("#F2E6C8"), Glow = C("#B8FFE0"), Print = C("#1B140E"), Stamp = C("#8E2A1C"), Cobalt = C("#25397C");
         static Color C(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
     }
 

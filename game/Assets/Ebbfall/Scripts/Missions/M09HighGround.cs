@@ -31,16 +31,16 @@ namespace Ebbfall
             if (stage == 0) { _keptGone = new bool[4]; _keptRoof = false; } System.Array.Copy(_keptGone, _gone, 4); _roofDone = _keptRoof;
             _tide = Tide.Here.Set(LevelAt[stage]).DrownLamps(); _tide.Minding = true; _tide.MarkLine(14); _tide.CutOff += u => { if (Director.CurrentLine == null && Random.value < 0.5f) Chatter("jory", Random.value < 0.5f ? "Yours is going round by the high side. It'll find us." : "Water's between us. They're taking the long way."); };
             Float("floater", 0.28f, new Vector2(0.12f, 0.3f)); Float("drift_barge", 0.7f, new Vector2(-0.12f, 0.22f)); Float("drift_tug", 0.75f, new Vector2(0.1f, -0.12f)); Float("drift_trawler", 0.8f, new Vector2(-0.22f, 0.3f)); Float("drift_bow", 0.95f, new Vector2(-0.05f, 0.42f));
-            _file = Convoy.Spawn("hauler", World.Path("up"), 0, 6); _file.EscortRange = 0; _file.StopRange = 10; _file.Speed = 0.78f; _file.Armour = Easy ? 0.45f : Hard ? 0.9f : 0.7f; _file.Lost += OnLost;
+            _file = Convoy.Spawn("hauler", World.Path("up"), 0, 6); _file.EscortRange = 0; _file.StopRange = 10; _file.Speed = 0.78f; _file.Armour = Easy ? 0.45f : Hard ? 1.15f : 0.95f; _file.Lost += OnLost;
             for (int i = 0; i < 4; i++) { if (_gone[i]) continue; if (i < stage) { Truck(i, World.Point("park" + i), 60); Send(i, "park" + i); } else if (i >= stage) Truck(i, World.Zone(Berth[i]).Center + new Vector2(i == 1 ? 1.5f : 0.5f, i == 0 ? 1.6f : 1.8f), i == 0 ? 100 : 90); }
             if (stage >= 4) { foreach (var p in World.Tagged("barrier").ToArray()) p.MoveTo(p.Position + new Vector2(p.Position.x < 62 ? -3.4f : 3.4f, 0.4f)); _lifted = true; }
-            var pick = new (int, Vector2, int)[] { (0, new Vector2(46, 13.5f), 40), (0, new Vector2(97, 44.6f), 50), (0, new Vector2(11.5f, 45.5f), 40), (1, new Vector2(14, 83.5f), 45), (1, new Vector2(76.5f, 95.2f), 45), (1, new Vector2(109.5f, 72), 50), (2, new Vector2(110, 115), 40), (2, new Vector2(12, 131), 45), (3, new Vector2(109, 133.5f), 45), (4, new Vector2(108, 170), 45) }; foreach (var s in pick) Lay.Salvage(s.Item1, s.Item2, s.Item3);
+            var pick = new (int, Vector2, int)[] { (0, new Vector2(46, 13.5f), 25), (0, new Vector2(97, 44.6f), 30), (0, new Vector2(11.5f, 45.5f), 25), (1, new Vector2(14, 83.5f), 25), (1, new Vector2(76.5f, 95.2f), 25), (1, new Vector2(109.5f, 72), 30), (2, new Vector2(110, 115), 25), (2, new Vector2(12, 131), 30), (3, new Vector2(109, 133.5f), 25), (4, new Vector2(108, 170), 25) }; foreach (var s in pick) Lay.Salvage(s.Item1, s.Item2, s.Item3);
             if (stage < 3) StrandThirty(); Darken(stage, 3);
         }
         /// <summary>The weather closes in as the mission climbs, until the ridge is a line of lamps.</summary>
         void Darken(int stage, float seconds)
         {
-            float k = new[] { 0, 0.25f, 0.5f, 0.8f, 1 }[stage]; if (k <= 0) return; var a = Def.Ambience.Clone(); a.GlobalLight = Color.Lerp(a.GlobalLight, new Color(0.56f, 0.62f, 0.76f), k); a.LightIntensity = Mathf.Lerp(a.LightIntensity, 0.7f, k); a.Rain = Mathf.Lerp(a.Rain, 0.85f, k); a.Lightning = Mathf.Lerp(a.Lightning, 0.5f, k); a.HeadlightIntensity = Mathf.Lerp(a.HeadlightIntensity, 1, k); a.Wind = Vector2.Lerp(a.Wind, new Vector2(6, -2.4f), k); World.FadeAmbience(a, seconds);
+            float k = new[] { 0, 0.25f, 0.5f, 0.8f, 1 }[stage]; if (k <= 0) return; var a = Def.Ambience.Clone(); a.GlobalLight = Color.Lerp(a.GlobalLight, new Color(0.66f, 0.71f, 0.82f), k); a.LightIntensity = Mathf.Lerp(a.LightIntensity, 0.82f, k); a.Rain = Mathf.Lerp(a.Rain, 0.85f, k); a.Lightning = Mathf.Lerp(a.Lightning, 0.5f, k); a.HeadlightIntensity = Mathf.Lerp(a.HeadlightIntensity, 1, k); a.Wind = Vector2.Lerp(a.Wind, new Vector2(6, -2.4f), k); World.FadeAmbience(a, seconds);
         }
         void Float(string tag, float draft, Vector2 pull) { foreach (var p in World.Tagged(tag)) _tide.Float(p, draft, pull * Random.Range(0.7f, 1.2f)); }
         void Truck(int i, Vector2 at, float heading) { var d = UnitCatalog.Get("hauler"); var u = Unit.Spawn("hauler", World.Nav.NearestWalkable(at, d.Move, d.Radius), heading, Team.Halyard, "convoy"); _truck[i] = _file.Add(u, Names[i]); u.Brain.SetOrder(new Order { Kind = OrderKind.Idle }); u.Frozen = true; Safe(u, true); }
@@ -48,11 +48,16 @@ namespace Ebbfall
         static void Safe(Unit u, bool on) { u.Invulnerable = on; u.Untargetable = on; }
         /// <summary>Set one hauler rolling: along a path, or to a point when there is no such path.</summary>
         void Send(int i, string way) { var t = _truck[i]; if (t == null || !t.Alive) return; t.Unit.Frozen = false; if (World.Map.Paths.TryGetValue(way, out var p)) t.Unit.Brain.SetOrder(Order.FollowPath(p)); else t.Unit.Brain.SetOrder(Order.MoveTo(World.Point(way))); }
+        /// <summary>See one hauler all the way to its place on the shelf: send it on again whenever it has stopped short behind a wreck.</summary>
+        IEnumerator Settle(int i) { var t = _truck[i]; while (t != null && t.Alive && !_rolling && (t.Unit.Position - P("park" + i)).sqrMagnitude > 16) { yield return Wait(3); if (t.Alive && !_rolling && t.Unit.Velocity.sqrMagnitude < 0.6f) Send(i, "park" + i); } }
+        /// <summary>Nobody drowns for having been held up: a hauler can be hurt again once it is up on the shelf with the others.</summary>
+        IEnumerator Bare(Convoy.Truck t) { while (t.Alive && t.Unit.Position.y < 114) yield return null; if (t.Alive) Safe(t.Unit, false); }
+        bool _rolling;
         int Gone { get { int n = 0; foreach (var g in _gone) if (g) n++; return n; } }
         void OnLost(Convoy.Truck t)
         {
             for (int i = 0; i < 4; i++) if (_truck[i] == t) _gone[i] = true; if (Director.Over) return;
-            if (Gone >= 2) { Lose("Two haulers gone. Too many people on foot, and the water walks faster."); return; } Chatter("oda", t.Name + "'s hauler is done. They're out, they're walking. Get the next one up.");
+            if (Gone >= 2) { Lose("Two haulers gone. Too many people on foot, and the water walks faster."); return; } Chatter("oda", t.Name + "'s hauler is done. They're out, they're walking. We can't lose another.");
         }
         public override void Tick()
         {
@@ -61,7 +66,8 @@ namespace Ebbfall
         }
 
         // ---- the parts every hamlet shares ----
-        void Goals(int done) { Goal("hamlets", "Reach the hamlets before the water", HamletMarks, 4); if (done > 0) Progress("hamlets", done); }
+        /// <summary>One flag for all four hamlets. Its words always say what to do right now.</summary>
+        void Job(string now) => Goal("hamlets", now, HamletMarks, 4); void Goals(int done) { Job("Reach " + Names[done] + " before the water"); if (done > 0) Progress("hamlets", done); }
         IEnumerable<Vector2> HamletMarks()
         {
             if (_hook != null && !_hook.Done) yield return _hook.Position; else if (_run >= 0 && _truck[_run] != null && _truck[_run].Alive) { var t = _truck[_run]; yield return t.Unit.Brain.Order.Path != null ? Convoy.PointAt(t.Unit.Brain.Order.Path, t.Brain.Progress + 17, out _) : t.Unit.Position; } else if (_watch >= 0) yield return World.Zone(Berth[_watch]).Center;
@@ -70,13 +76,13 @@ namespace Ebbfall
         /// <summary>Stand by the hauler until everyone is on it. False when the sea or the Authority got there first.</summary>
         IEnumerator Load(int i, string houses, float seconds, System.Action started)
         {
-            var t = _truck[i]; if (t == null || !t.Alive) yield break; _hook = Hook.At(t.Unit.Position + new Vector2(0, -0.6f), 4.6f, seconds); _hook.Slip = 0; _hook.OnStart = u => { People.Here.Board(() => t.Unit.Position, Doors(houses), 16, seconds); Safe(t.Unit, false); started?.Invoke(); };
+            var t = _truck[i]; if (t == null || !t.Alive) yield break; Job("Hold beside the hauler while they board"); _hook = Hook.At(t.Unit.Position + new Vector2(0, -0.6f), 4.6f, seconds); _hook.Slip = 0; _hook.OnStart = u => { People.Here.Board(() => t.Unit.Position, Doors(houses), 16, seconds); Safe(t.Unit, false); started?.Invoke(); };
             while (!_hook.Done && t.Alive) yield return null; if (!t.Alive) { if (_hook != null) Object.Destroy(_hook.gameObject); _hook = null; yield break; } _hook = null; AudioDirector.Play("horn", t.Unit.Position);
         }
         /// <summary>Follow a loaded hauler to the end of its road.</summary>
         IEnumerator Haul(int i, string way, float upTo)
         {
-            _watch = -1; _run = i; Send(i, way); var t = _truck[i]; float len = Convoy.Length(World.Path(way)) * upTo; while (t.Alive && !t.Arrived && t.Brain.Progress < len) yield return null; _run = -1; if (t.Alive) { Safe(t.Unit, true); Progress("hamlets", i + 1); }
+            _watch = -1; _run = i; Job("Escort the hauler up the " + (i == 0 ? "wadi" : "pilgrim road")); Send(i, way); var t = _truck[i]; float len = Convoy.Length(World.Path(way)) * upTo; while (t.Alive && !t.Arrived && t.Brain.Progress < len) yield return null; _run = -1; if (t.Alive) { Safe(t.Unit, true); Progress("hamlets", i + 1); }
         }
         void Save(int next, string label) { System.Array.Copy(_gone, _keptGone, 4); _keptRoof = _roofDone; Checkpoint(next, label); Darken(next, 25); }
         bool Near(string zone, float r) => Squad.Active != null && (Lead - World.Zone(zone).Center).sqrMagnitude < r * r;
@@ -85,22 +91,22 @@ namespace Ebbfall
         IEnumerator Underkeel()
         {
             _watch = 0; Goals(0); _tide.Rise(-1.62f, 32 * Slow).Rise(-1.22f, 40 * Slow).Rise(-0.2f, 120 * Slow);
-            var looters = Group("shore", Order.Guard(new Vector2(74, 25), 12), new Vector2(72, 26), 3.4f, Hard ? new[] { "assessor", "assessor", "bailiff", "bailiff", "bailiff", "notary", "notary", "notary" } : Easy ? new[] { "bailiff", "bailiff", "notary", "notary" } : new[] { "assessor", "assessor", "bailiff", "bailiff", "notary", "notary", "notary" });
-            yield return Wait(1.2f); Chatter("ilse", "First gate has been open two hours. It's past the old harbour line."); Chatter("jory", "That isn't a mirage, then. On the left. That's... that's it.");
-            yield return Until(() => Near("underkeel", 46) || Unit.CountTag("shore") == 0); Chatter("dispatch", "Good morning. This flood has not been scheduled. Please remain where you are.");
-            yield return Until(() => Near("underkeel", 22)); if (!_gone[0]) Chatter("oda", "Underkeel. Sixty-one people, one hauler. Stand beside it till they're on.");
+            var looters = Group("shore", Order.Guard(new Vector2(74, 25), 12), new Vector2(72, 26), 3.4f, Hard ? new[] { "assessor", "assessor", "bailiff", "bailiff", "bailiff", "auditor", "notary", "notary", "notary" } : Easy ? new[] { "bailiff", "bailiff", "notary", "notary" } : new[] { "assessor", "assessor", "bailiff", "bailiff", "bailiff", "notary", "notary", "notary" });
+            yield return Wait(1.2f); Chatter("ilse", "First gate has been open two hours. It's past the old harbour line."); Chatter("dispatch", "Good morning. This flood has not been scheduled. Please remain where you are.");
+            yield return Until(() => Near("underkeel", 46) || Unit.CountTag("shore") == 0); Chatter("jory", "That isn't a mirage, then. On the left. That's... that's it.");
+            yield return Until(() => Near("underkeel", 22)); if (!_gone[0]) Cue("oda", "Underkeel. Sixty-one people, one hauler. Stand beside it till they're on.");
             yield return Load(0, "low_house", 18, () =>
             {
-                _tide.Hurry(-1.12f, 16 * Slow).Rise(-0.8f, 40 * Slow); foreach (var u in Group("basin", Order.AttackMove(P("underkeel_yard")), new Vector2(26, 52), 2.5f, Hard ? new[] { "bailiff", "bailiff", "assessor", "bailiff" } : new[] { "bailiff", "bailiff", "assessor", "bailiff" })) u.Brain.SetOrder(u.Def.Id == "assessor" ? Order.AttackMove(P("underkeel_yard")) : Order.Attack(_truck[0].Unit));
+                _tide.Hurry(-1.12f, 16 * Slow).Rise(-0.8f, 40 * Slow); foreach (var u in Group("basin", Order.AttackMove(P("underkeel_yard")), new Vector2(26, 52), 2.5f, Hard ? new[] { "bailiff", "bailiff", "assessor", "bailiff", "assessor", "auditor" } : Easy ? new[] { "bailiff", "bailiff", "assessor" } : new[] { "bailiff", "bailiff", "assessor", "bailiff", "assessor", "auditor" })) u.Brain.SetOrder(u.Def.Id == "assessor" ? Order.AttackMove(P("underkeel_yard")) : Order.Attack(_truck[0].Unit));
                 Chatter("brakka", "Company from the wadi. They want the truck, not the people.");
             });
             if (!_gone[0])
             {
-                Group("wadi", Order.Guard(new Vector2(33, 63), 9), new Vector2(33, 64), 2.4f, Easy ? new[] { "bailiff", "bailiff" } : Hard ? new[] { "assessor", "bailiff", "bailiff", "notary", "notary" } : new[] { "assessor", "bailiff", "bailiff", "notary", "notary" });
+                Group("wadi", Order.Guard(new Vector2(33, 63), 9), new Vector2(33, 64), 2.4f, Easy ? new[] { "bailiff", "bailiff" } : Hard ? new[] { "collector", "assessor", "bailiff", "bailiff", "auditor" } : new[] { "collector", "assessor", "bailiff", "bailiff" });
                 _tide.Hurry(Mathf.Max(_tide.Level, -1.02f), 4).Rise(-0.62f, 9 * Slow).Rise(0.22f, 42 * Slow); _tide.When(-0.35f, () => Chatter("jory", "The yard's gone. It's coming up the road behind us. Go, go.")); Chatter("oda", "Sixty-one. Up the wadi, and don't let it stop.");
                 yield return Haul(0, "up", 0.53f);
             }
-            Save(1, "Underkeel is out"); if (!_gone[0]) Send(0, "park0");
+            Save(1, "Underkeel is out"); if (!_gone[0]) { Send(0, "park0"); Run(Settle(0)); }
             yield return Wait(0.8f); Chatter("jory", "That was a road ten minutes ago. Somebody's wheelbarrow just went past."); Chatter("oda", "Thole next. Over the dyke, while there is a dyke.");
         }
 
@@ -108,7 +114,7 @@ namespace Ebbfall
         IEnumerator Thole()
         {
             Goals(1); _watch = 1; _tide.Hurry(0.5f, 40 * Slow).Rise(0.78f, 60 * Slow).Rise(1.0f, 60 * Slow); _tide.When(0.95f, () => { if (_watch == 1) Chatter("ilse", "The dyke is at thirty centimetres. Don't plan on going back that way."); });
-            Group("dyke", Order.Guard(new Vector2(84, 82), 11), new Vector2(82, 82), 3, Hard ? new[] { "assessor", "assessor", "bailiff", "bailiff", "auditor" } : Easy ? new[] { "bailiff", "bailiff" } : new[] { "bailiff", "bailiff", "assessor", "assessor" });
+            Group("dyke", Order.Guard(new Vector2(84, 82), 11), new Vector2(82, 82), 3, Hard ? new[] { "collector", "assessor", "bailiff", "bailiff", "auditor" } : Easy ? new[] { "bailiff", "bailiff" } : new[] { "collector", "bailiff", "bailiff", "assessor", "auditor" });
             yield return Until(() => Near("thole", 15)); yield return School();
             yield return Load(1, "thole_house", 15, () =>
             {
@@ -116,22 +122,22 @@ namespace Ebbfall
             });
             if (!_gone[1])
             {
-                AudioDirector.Play("bell", _truck[1].Unit.Position); _tide.Hurry(1.0f, 12 * Slow).Rise(1.34f, 40 * Slow); Group("pilgrim", Order.Guard(new Vector2(94, 106), 9), new Vector2(93, 107), 2.4f, Easy ? new[] { "bailiff", "bailiff" } : Hard ? new[] { "assessor", "assessor", "bailiff", "bailiff" } : new[] { "assessor", "bailiff", "bailiff" });
+                AudioDirector.Play("bell", _truck[1].Unit.Position); _tide.Hurry(1.0f, 12 * Slow).Rise(1.34f, 40 * Slow); Group("pilgrim", Order.Guard(new Vector2(94, 106), 9), new Vector2(93, 107), 2.4f, Easy ? new[] { "bailiff", "bailiff" } : Hard ? new[] { "collector", "assessor", "bailiff", "bailiff", "auditor" } : new[] { "assessor", "assessor", "bailiff", "auditor" });
                 Chatter("oda", "Fifty-eight, and a bell. The pilgrim road, north. It climbs."); yield return Haul(1, "pilgrim", 0.97f);
             }
-            Save(2, "Thole is out"); yield return Wait(0.6f);
+            Save(2, "Thole is out"); if (!_gone[1]) { Send(1, "park1"); Run(Settle(1)); } yield return Wait(0.6f);
         }
         /// <summary>Eleven children and a teacher on the far knoll. They ride back on whatever came for them.</summary>
         IEnumerator School()
         {
-            Chatter("oda", "Fifty-eight at Thole. Eleven are still at the school, on the far knoll. They'll want to bring the bell."); var at = P("school"); var kids = People.Here.Crowd(at + new Vector2(0, 1.2f), 1.6f, 7, 250, 0.7f); foreach (var k in kids) k.Look = 5; kids.Add(People.Here.Add(at + new Vector2(1.6f, 1.6f), 2, 250));
+            Job("Fetch the school off the far knoll"); Chatter("oda", "Fifty-eight at Thole. Eleven are still at the school, on the far knoll. They'll want to bring the bell."); var at = P("school"); var kids = People.Here.Crowd(at + new Vector2(0, 1.2f), 1.6f, 7, 250, 0.7f); foreach (var k in kids) k.Look = 5; kids.Add(People.Here.Add(at + new Vector2(1.6f, 1.6f), 2, 250));
             Unit by = null; _hook = Hook.At(at, 4.2f, 6.5f, u => by = u); _hook.Slip = 0; while (!_hook.Done) { if (_tide.Level > World.Map.HeightAt(at) + 0.4f) { Object.Destroy(_hook.gameObject); break; } yield return null; } _hook = null; foreach (var k in kids) if (by != null) { var c = by; k.To = () => c != null ? c.Position : k.At; k.Speed = 2.2f; } else People.Here.Remove(k);
             if (by != null) { AudioDirector.Play("bell", at); Chatter("jory", "They're singing. Eleven of them, on the back of a gun platform, singing."); }
         }
         IEnumerator Skiffs()
         {
-            for (int i = 0; i < (Hard ? 4 : Easy ? 2 : 3); i++) { var u = Enemy("usher", World.Nav.NearestWalkable(new Vector2(62 - i * 4, 97), MoveKind.Hover, 1.2f), 330, "skiff"); u.Brain.SetOrder(Order.AttackMove(P("thole_yard"))); yield return Wait(2.2f); }
-            if (Easy) yield break; yield return Wait(3); Group("north", Order.AttackMove(P("thole_yard")), new Vector2(96, 100), 2, "bailiff", "bailiff", "assessor");
+            for (int i = 0; i < (Hard ? 5 : Easy ? 2 : 4); i++) { var u = Enemy("usher", World.Nav.NearestWalkable(new Vector2(62 - i * 4, 97), MoveKind.Hover, 1.2f), 330, "skiff"); u.Brain.SetOrder(Order.AttackMove(P("thole_yard"))); yield return Wait(2.2f); }
+            if (Easy) yield break; yield return Wait(3); Group("north", Order.AttackMove(P("thole_yard")), new Vector2(96, 100), 2, Hard ? new[] { "assessor", "bailiff", "bailiff", "assessor", "auditor" } : new[] { "bailiff", "bailiff", "assessor", "assessor", "auditor" });
         }
 
         // ---- 3. Cinder Quay, and thirty people on a roof who are not on anyone's list ----
@@ -139,17 +145,17 @@ namespace Ebbfall
         {
             Goals(2); _watch = 2; _tide.Hurry(1.22f, 24 * Slow).Rise(1.64f, 105 * Slow).Rise(1.72f, 40); _run = -1;
             yield return Wait(1.0f); if (!_roofDone) OpenRoof(); yield return Wait(6); Chatter("oda", "Cinder Quay is waiting too. Sixty-four. I won't tell you which first.");
-            Group("shelf", Order.Guard(new Vector2(50, 122), 10), new Vector2(49, 122), 3, Hard ? new[] { "assessor", "assessor", "auditor", "bailiff", "bailiff" } : Easy ? new[] { "assessor", "bailiff" } : new[] { "assessor", "assessor", "bailiff", "bailiff" });
+            Group("shelf", Order.Guard(new Vector2(50, 122), 10), new Vector2(49, 122), 3, Hard ? new[] { "collector", "assessor", "auditor", "bailiff", "bailiff" } : Easy ? new[] { "assessor", "bailiff" } : new[] { "assessor", "assessor", "auditor", "bailiff", "bailiff" });
             yield return Until(() => Near("quay", 13)); yield return Load(2, "quay_house", 20, () => Run(Commandeer()));
-            if (!_gone[2]) { Chatter("oda", "Sixty-four. Send it along to the others."); _watch = -1; Progress("hamlets", 3); Safe(_truck[2].Unit, true); Send(2, "park2"); }
-            float fought = Time.time + 50; yield return Until(() => Unit.CountTag("claim") <= 1 || Time.time > fought); if (_roofOpen) { Goal("hamlets", "Reach the hamlets before the water", () => new Vector2[0], 4); Progress("hamlets", 3); float until = Time.time + 45; yield return Until(() => !_roofOpen || Time.time > until || Lead.x > 58 && Lead.y > 112); }
+            if (!_gone[2]) { Chatter("oda", "Sixty-four. Send it along to the others."); _watch = -1; Progress("hamlets", 3); Safe(_truck[2].Unit, true); Send(2, "park2"); Run(Settle(2)); }
+            Goal("hamlets", "Hold Cinder Quay", At("quay"), 4); float fought = Time.time + 50; yield return Until(() => Unit.CountTag("claim") <= 1 || Time.time > fought); if (_roofOpen) { Goal("hamlets", "Fetch the thirty, or drive on to Lastlight", At("lastlight"), 4); float until = Time.time + 45; yield return Until(() => !_roofOpen || Time.time > until || Lead.x > 58 && Lead.y > 112); }
             Save(3, "Cinder Quay is out");
         }
         IEnumerator Commandeer()
         {
             yield return Wait(2); Chatter("dispatch", "Vehicles in the basin now belong to the evacuation. The evacuation is ours. I'm... reading this as it's written.");
-            foreach (var u in Group("claim", Order.AttackMove(P("quay_yard")), new Vector2(58, 127), 3, Hard ? new[] { "assessor", "assessor", "bailiff", "bailiff", "auditor" } : Easy ? new[] { "bailiff", "bailiff" } : new[] { "assessor", "assessor", "bailiff", "bailiff", "auditor" })) u.Brain.SetOrder(u.Def.Id == "bailiff" ? Order.Attack(_truck[2].Unit) : Order.AttackMove(P("quay_yard"))); if (Easy) yield break;
-            yield return Wait(8); Group("claim", Order.AttackMove(P("quay_yard")), new Vector2(8, 118), 2, "notary", "notary", "notary", "notary");
+            foreach (var u in Group("claim", Order.AttackMove(P("quay_yard")), new Vector2(58, 127), 3, Hard ? new[] { "assessor", "assessor", "bailiff", "bailiff", "auditor", "collector" } : Easy ? new[] { "bailiff", "bailiff" } : new[] { "assessor", "assessor", "bailiff", "bailiff", "auditor", "collector" })) u.Brain.SetOrder(u.Def.Id == "bailiff" ? Order.Attack(_truck[2].Unit) : Order.AttackMove(P("quay_yard"))); if (Easy) yield break;
+            yield return Wait(8); Group("claim", Order.AttackMove(P("quay_yard")), new Vector2(8, 118), 2, Hard ? new[] { "summons", "notary", "notary", "notary", "notary" } : new[] { "summons", "notary", "notary", "notary", "notary" });
         }
 
         // ---- the roof ----
@@ -165,14 +171,16 @@ namespace Ebbfall
             Chatter("dispatch", "South of the quay. The floodlight still works. We'd be very grateful."); var h = _roofHook = Hook.At(Post.Position + new Vector2(0, -4.2f), 5, 6); h.Slip = 0.1f; h.OnDone = u => { _carrier = u; foreach (var p in _thirty) { p.Height = 0; p.At = Post.Position + new Vector2(Random.Range(-2.6f, 2.6f), -2.4f); p.To = () => u != null ? u.Position : p.At; p.Speed = 2.4f; } _thirty.Clear(); Chatter("dispatch", "My name is Perrin. I thought you should have it."); Chatter("jory", "Thirty people on one rig. Drive like it's soup."); };
         }
         Hook _roofHook;
-        IEnumerable<Vector2> RoofMarks() { if (_carrier != null) yield return P("quay_yard"); else if (_roofHook != null) yield return _roofHook.Position; }
+        /// <summary>Where the thirty get down: the yard, or up the road where the haulers stand once the yard is under water.</summary>
+        Vector2 Drop => World.Map.HeightAt(P("quay_yard")) > _tide.Level + 0.1f ? P("quay_yard") : P("park2");
+        IEnumerable<Vector2> RoofMarks() { if (_carrier != null) yield return Drop; else if (_roofHook != null) yield return _roofHook.Position; }
         void TickRoof()
         {
             var o = Director.Find("roof"); if (o == null || o.State != ObjectiveState.Active) { _roofOpen = false; return; }
             if (_carrier != null)
             {
                 o.SecondsLeft = -1; if (!_carrier.Alive) { FailGoal("roof"); _roofOpen = false; Chatter("dispatch", "We're in the water. It's all right. The quay's close. We can swim, most of us."); return; }
-                if (_carrier.Position.y > 113 && World.Map.HeightAt(_carrier.Position) > 1.6f) { Complete("roof"); _roofOpen = false; _roofDone = true; _keptRoof = true; var at = _carrier.Position; foreach (var p in People.Here.Crowd(at, 2.4f, 14, 90)) { p.Look = People.Crewman; People.Here.Walk(p, null, p.At + (P("quay_yard") + new Vector2(-4, 4) - at).normalized * 5); } Chatter("oda", "That makes thirty I hadn't counted. Give them blankets."); Chatter("brakka", "Authority blankets. They'll feel at home."); }
+                if (_carrier.Position.y > 113 && World.Map.HeightAt(_carrier.Position) > 1.6f || (_carrier.Position - Drop).sqrMagnitude < 90) { Complete("roof"); _roofOpen = false; _roofDone = true; _keptRoof = true; var at = _carrier.Position; foreach (var p in People.Here.Crowd(at, 2.4f, 14, 90)) { p.Look = People.Crewman; People.Here.Walk(p, null, p.At + (P("quay_yard") + new Vector2(-4, 4) - at).normalized * 5); } Chatter("oda", "That makes thirty I hadn't counted. Give them blankets."); Chatter("brakka", "Authority blankets. They'll feel at home."); }
                 return;
             }
             o.SecondsLeft = Mathf.Min(999, _tide.SecondsUntil(RoofAwash)); if (_tide.Level < RoofAwash) return; FailGoal("roof"); _roofOpen = false; if (_roofHook != null) Object.Destroy(_roofHook.gameObject); Chatter("dispatch", "It's at the gutters. There's a boat. It isn't a good boat. Good luck with your own."); foreach (var p in _thirty) People.Here.Remove(p); _thirty.Clear(); var post = Post; if (post != null) { var b = World.SpawnProp("boat_small", post.Position + new Vector2(0, -3.4f)); _tide.Float(b, 0.2f, new Vector2(0.15f, 0.5f)); }
@@ -183,7 +191,7 @@ namespace Ebbfall
         {
             Goals(3); _watch = 3; _tide.Hurry(1.86f, 40 * Slow).Rise(2.24f, 150 * Slow); Garrison(); yield return Wait(0.8f); Chatter("oda", "Last one. Lastlight, end of the shelf. Fifty-seven."); Chatter("brakka", "Bridge is manned. Stay off the approach till I've talked to them.");
             yield return Until(() => Near("lastlight", 20)); yield return Load(3, "last_house", 19, () => Run(LastRaid()));
-            if (!_gone[3]) { Chatter("oda", "Fifty-seven. That's the last door in the basin."); Progress("hamlets", 4); _watch = -1; Safe(_truck[3].Unit, true); Send(3, "park3"); }
+            if (!_gone[3]) { Chatter("oda", "Fifty-seven. That's the last door in the basin."); Progress("hamlets", 4); _watch = -1; Safe(_truck[3].Unit, true); Send(3, "park3"); Run(Settle(3)); }
             Goal("bridge", "Open the last bridge", GateMarks); yield return Wait(1.5f); yield return Say("brakka", "This is Brakka. I stood where you're standing. Look left, all of you. That's the sea."); Run(Desertions());
             yield return Until(() => Holding() == 0); yield return Lift(); Complete("bridge"); Save(4, "The bridge is open"); Chatter("brakka", "Four of them drove for the ridge. Let them."); yield return Wait(0.5f);
         }
@@ -199,9 +207,9 @@ namespace Ebbfall
         void Garrison()
         {
             void Put(string id, float x, float y, float r = 6) { var u = Enemy(id, World.Nav.NearestWalkable(new Vector2(x, y), UnitCatalog.Get(id).Move, UnitCatalog.Get(id).Radius), 270, "gate"); u.Brain.SetOrder(Order.Guard(u.Position, r)); }
-            Put("tollgun", 56.5f, 129); Put("tollgun", 68.5f, 132.4f); Put("assessor", 60, 133); Put("assessor", 65, 132); Put("bailiff", 52, 130, 8); Put("bailiff", 72, 130, 8); Put("collector", 62, 136.2f, 4); if (!Easy) Put("auditor", 62, 147); if (Hard) { Put("bailiff", 66, 128, 8); Put("ledger", 70.5f, 134.5f); }
+            Put("tollgun", 56.5f, 129); Put("tollgun", 68.5f, 132.4f); Put("assessor", 60, 133); Put("assessor", 65, 132); Put("bailiff", 52, 130, 8); Put("bailiff", 72, 130, 8); Put("collector", 62, 136.2f, 4); if (!Easy) { Put("auditor", 62, 147); Put("assessor", 55.5f, 133.4f); } if (Hard) { Put("bailiff", 66, 128, 8); Put("collector", 66.5f, 136, 4); }
         }
-        IEnumerator LastRaid() { yield return Wait(2.5f); Group("raid", Order.AttackMove(P("lastlight_yard")), new Vector2(110, 128), 2, Hard ? new[] { "usher", "usher", "bailiff", "assessor" } : Easy ? new[] { "bailiff", "bailiff" } : new[] { "usher", "bailiff", "bailiff", "assessor" }); if (Easy) yield break; yield return Wait(5); Group("raid", Order.AttackMove(P("lastlight_yard")), new Vector2(78, 133), 3, "notary", "notary", "notary", "bailiff", "assessor"); }
+        IEnumerator LastRaid() { yield return Wait(2.5f); Group("raid", Order.AttackMove(P("lastlight_yard")), new Vector2(110, 128), 2, Hard ? new[] { "usher", "usher", "bailiff", "assessor", "assessor" } : Easy ? new[] { "bailiff", "bailiff" } : new[] { "usher", "usher", "bailiff", "assessor" }); if (Easy) yield break; yield return Wait(5); Group("raid", Order.AttackMove(P("lastlight_yard")), new Vector2(78, 133), 3, Hard ? new[] { "collector", "bailiff", "bailiff", "assessor", "auditor" } : new[] { "notary", "notary", "bailiff", "assessor", "collector", "auditor" }); }
         /// <summary>Some of them look left, see the water, and go home. Never all: somebody always wants it in writing.</summary>
         IEnumerator Desertions()
         {
@@ -221,7 +229,7 @@ namespace Ebbfall
         IEnumerator Ridge()
         {
             Progress("hamlets", 4); var fin = World.Path("home"); int n = 4 - Gone, k = 0; Goal("ridge", "Bring the haulers to the ridge", RidgeMarks, n); _tide.Hurry(2.3f, 26 * Slow).Rise(2.6f, 60 * Slow);
-            _file.Speed = 0.72f; _file.EscortRange = 26; _file.StopRange = 9; foreach (int i in new[] { 1, 2, 0, 3 }) { var t = _truck[i]; if (t == null || !t.Alive) continue; Safe(t.Unit, false); } _file.Take(fin); Chatter("oda", "All of them, over the bridge, in file. Nobody overtakes.");
+            _file.Speed = 0.72f; _file.Armour = Easy ? 0.45f : Hard ? 0.9f : 0.65f; _file.EscortRange = 26; _file.StopRange = 9; foreach (int i in new[] { 1, 2, 0, 3 }) { var t = _truck[i]; if (t == null || !t.Alive) continue; Run(Bare(t)); } _rolling = true; _file.Take(fin); Chatter("oda", "All of them, over the bridge, in file. Nobody overtakes.");
             Run(SecondGate()); Run(Chase()); Run(Stranded()); while (_file.Arrived < _file.Alive) { Progress("ridge", k = Mathf.Max(k, _file.Arrived)); yield return null; } Progress("ridge", n); Complete("ridge");
             foreach (var u in Unit.WithTag("chase")) u.Brain.SetOrder(Order.Retreat(new Vector2(60, 120))); _tide.MarkLine(0); yield return Count();
         }
@@ -245,7 +253,7 @@ namespace Ebbfall
         Hook _tow; IEnumerable<Vector2> RidgeMarks() { if (_tow != null && !_tow.Done) { yield return _tow.Position; yield break; } foreach (var m in _file.Markers()) yield return m; }
         IEnumerator Chase()
         {
-            string[][] waves = Easy ? new[] { new[] { "usher", "notary", "notary" } } : Hard ? new[] { new[] { "usher", "usher", "notary", "notary" }, new[] { "summons", "usher", "usher", "usher" } } : new[] { new[] { "usher", "notary", "notary", "notary" }, new[] { "summons", "usher", "usher" } };
+            string[][] waves = Easy ? new[] { new[] { "usher", "notary", "notary" } } : Hard ? new[] { new[] { "usher", "usher", "usher", "notary", "notary", "notary" }, new[] { "summons", "summons", "usher", "usher", "usher" } } : new[] { new[] { "usher", "usher", "notary", "notary", "notary" }, new[] { "summons", "usher", "usher", "usher" } };
             yield return Wait(13); for (int w = 0; w < waves.Length; w++) { if (w == 0) Chatter("dispatch", "There is still a pursuit order. I can't find who to ask to cancel it."); Vector2 from = new Vector2(w == 0 ? 112 : 8, 148); foreach (var u in Group("chase", null, from, 3, waves[w])) u.Brain.SetOrder(_file.Lead != null ? Order.Attack(_file.Lead.Unit) : Order.AttackMove(new Vector2(80, 157))); yield return Wait(16); }
         }
         IEnumerator Count()

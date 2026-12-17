@@ -41,7 +41,7 @@ namespace Ebbfall
 
         void Refresh(bool now)
         {
-            var u = UnitCatalog.Get(Rig); _count.Text = "Rig " + (_at + 1) + " of " + _own.Count; _name.Text = u.Name; _role.Text = BriefingScreen.Role(Rig); float y = _own.Count > 1 ? 104 : 44; _name.At(98, y); _role.At(104, y + _name.TextHeight - 12);
+            var u = UnitCatalog.Get(Rig); _count.Text = "Rig " + (_at + 1) + " of " + _own.Count; _name.Text = u.Name; _role.Text = BriefingScreen.Role(Rig); float y = _own.Count > 1 ? 104 : 44; _name.At(98, y); _role.At(104, y + _name.TextHeight - 12 + _name.Tail);
             var next = UpgradeCatalog.Next(Rig, (UpgradeTrack)_hot); var lv = UpgradeCatalog.SavedLevels(Rig); RigStats a = UpgradeCatalog.Stats(Rig, lv), b = a; if (next != null) { lv[_hot]++; b = UpgradeCatalog.Stats(Rig, lv); }
             _stats[0].Set(a.Hp, b.Hp, now); _stats[1].Set(a.Speed * 46.8f, b.Speed * 46.8f, now); _stats[2].Set(a.PrimaryDps, b.PrimaryDps, now); _stats[3].Set(a.Reach * 30, b.Reach * 30, now);
             for (int i = 0; i < 4; i++) { var n = UpgradeCatalog.Next(Rig, (UpgradeTrack)i); _tags[i].Say(UpgradeCatalog.TrackName((UpgradeTrack)i), n == null ? "All fitted" : Ui.Num(n.Cost) + " salvage", n == null ? SeaPaint.Print : n.Cost > Save.Salvage ? SeaPaint.Stamp : SeaPaint.Print); _stage.Levels[i] = Save.UpgradeLevel(Rig, (UpgradeTrack)i); }

@@ -37,7 +37,8 @@ namespace Ebbfall
             }
             Color32 cream = SeaPaint.Cream, amber = SeaPaint.Amber; float ya = _head, yb = _head - a.Height * ka - 0.02f, xb = _left + (box.x - b.Width * kb) * 0.5f; Words(a, ka, _left, ya, true, cream); Words(b, kb, xb, yb, true, amber); Words(a, ka, _left, ya, false, cream); Words(b, kb, xb, yb, false, amber);
             Quad(at.x - 64, _head + 4.5f, at.x + 64, _foot - 26, 0, 1, 1, 0, new Vector4(2, 0, 0, 0), new Color32(255, 255, 255, 255));
-            _mesh = new Mesh { name = "Title" }; _mesh.vertices = p; _mesh.uv = uv; _mesh.SetUVs(1, k); _mesh.colors32 = col; _mesh.triangles = tri; _mesh.RecalculateBounds(); gameObject.AddComponent<MeshFilter>().sharedMesh = _mesh; _mat = new Material(sh); _mat.SetTexture("_Letters", Ui.Tex("UI/Sea/letters")); var r = gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = _mat; r.sortingLayerName = Layers.Decal; r.sortingOrder = 900; _mat.SetVector("_Box", new Vector4(_left, _right, _foot, _head)); Push();
+            _mesh = new Mesh { name = "Title" }; _mesh.vertices = p; _mesh.uv = uv; _mesh.SetUVs(1, k); _mesh.colors32 = col; _mesh.triangles = tri; _mesh.RecalculateBounds(); gameObject.AddComponent<MeshFilter>().sharedMesh = _mesh; _mat = new Material(sh); _mat.SetTexture("_Letters", Ui.Tex("UI/Sea/letters")); var r = gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = _mat; r.sortingLayerName = Layers.Decal; r.sortingOrder = World.OverWater;      // not under the sea in jobs that start on the beach
+            _mat.SetVector("_Box", new Vector4(_left, _right, _foot, _head)); Push();
         }
         /// <summary>
         /// Of a few places on the screen, the one with the least standing on it and without the rig in the middle, and rather ahead of the rig than behind it, where the
@@ -51,8 +52,8 @@ namespace Ebbfall
             {
                 Vector2 c = v.center + new Vector2(i * Mathf.Max(0, v.width - box.x - 2) * 0.15f, Rows[j] * v.height); if (c.y + box.y * 0.5f > v.yMax - v.height * 0.03f || c.y - box.y * 0.5f < v.yMin + v.height * 0.12f) continue; float l = c.x - box.x * 0.5f, r = c.x + box.x * 0.5f, d = c.y - box.y * 0.5f, t = c.y + box.y * 0.5f, bad = j * 1.2f + Mathf.Abs(i) * 1.4f - Vector2.Dot(new Vector2((c.x - v.center.x) / v.width, (c.y - v.center.y) / v.height), ahead) * 30;
                 for (float y = -0.5f; y <= 0.5f; y += 0.1f) for (float x = -0.5f; x <= 0.5f; x += 0.05f) { int cx = Mathf.FloorToInt(c.x + x * box.x), cy = Mathf.FloorToInt(c.y + y * box.y); if (cx < 0 || cy < 0 || cx >= map.W || cy >= map.H) { bad += 3; continue; } if (map.HeightAt(new Vector2(cx, cy)) < map.WaterLevel - 0.1f) bad += 0.5f; }
-                foreach (var o in w.AllProps) { if (o == null || o.Height < 0.4f) continue; float wide = Mathf.Max(0.6f, o.Reach), x = Mathf.Min(r, o.Position.x + wide) - Mathf.Max(l, o.Position.x - wide), y = Mathf.Min(t, o.Position.y + o.Height * Proj.HeightToY) - Mathf.Max(d, o.Position.y - wide); if (x > 0 && y > 0) bad += 1 + Mathf.Min(14, x * y * 0.8f); }      // what stands taller than the paint hides it
-                foreach (var u in Unit.All) { float q = Mathf.Max(u.Def.Radius, UnitArt.Get(u.Def).Hull.Cell * 0.38f) + (u == me ? 1 : 0.3f), x = Mathf.Min(r, u.Position.x + q) - Mathf.Max(l, u.Position.x - q), y = Mathf.Min(t, u.Position.y + q) - Mathf.Max(d, u.Position.y - q); if (x > 0 && y > 0) bad += (u == me ? 6 : 1.5f) + Mathf.Min(40, x * y * 0.6f); }
+                foreach (var o in w.AllProps) { if (o == null || o.Height < 0.4f) continue; float wide = Mathf.Max(0.6f, o.Reach), x = Mathf.Min(r, o.Position.x + wide) - Mathf.Max(l, o.Position.x - wide), y = Mathf.Min(t, o.Position.y + o.Height * Proj.HeightToY) - Mathf.Max(d, o.Position.y - wide); if (x > 0 && y > 0) bad += 1 + Mathf.Min(26, x * y * 1.4f); }      // what stands taller than the paint hides it
+                foreach (var u in Unit.All) { float q = Mathf.Max(u.Def.Radius, UnitArt.Get(u.Def).Hull.Cell * 0.38f) + (u == me ? 1 : 0.3f), x = Mathf.Min(r, u.Position.x + q) - Mathf.Max(l, u.Position.x - q), y = Mathf.Min(t, u.Position.y + q) - Mathf.Max(d, u.Position.y - q); if (x > 0 && y > 0) bad += (u == me ? 12 : 5) + Mathf.Min(40, x * y * 0.6f); }
                 if (bad < best) { best = bad; at = c; }
             }
             return at;
@@ -75,7 +76,7 @@ namespace Ebbfall
         void Push()
         {
             float t = _t - Wait, write = Mathf.Clamp01(t / Paint), low = _foot - 15, top = _head + 1.6f, w = t - Paint - Read, front, reach, wet; if (w <= 0) { front = reach = low; wet = 0; }
-            else if (w < Rise) { float k = 1 - w / Rise; front = reach = Mathf.Lerp(top, low, k * k); wet = 1; if (!_heard) { _heard = true; AudioDirector.PlayUi("wave", 0.5f); } } else { float k = Mathf.Clamp01((w - Rise - Rest) / Fall); front = Mathf.Lerp(top, low, k * k * (1.6f - 0.6f * k)); reach = top; wet = 1 - Mathf.Clamp01((w - Rise - Rest - Fall * 0.6f) / Dry); }
+            else if (w < Rise) { float k = 1 - w / Rise; front = reach = Mathf.Lerp(top, low, k * k); wet = 1; if (!_heard) { _heard = true; AudioDirector.PlayUi("splash_large", 0.45f); } } else { float k = Mathf.Clamp01((w - Rise - Rest) / Fall); front = Mathf.Lerp(top, low, k * k * (1.6f - 0.6f * k)); reach = top; wet = 1 - Mathf.Clamp01((w - Rise - Rest - Fall * 0.6f) / Dry); }
             _mat.SetVector(IdWave, new Vector4(front, reach, wet, _t)); _mat.SetFloat(IdIn, Mathf.Lerp(_left - 2, _right + 3, write));
         }
         void OnDestroy() { Let(); if (_i == this) _i = null; if (_mesh != null) Destroy(_mesh); if (_mat != null) Destroy(_mat); }

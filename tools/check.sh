@@ -14,6 +14,7 @@ for p in json.load(open(f'{base}/Library/MSBuild/ProjectData/EditorRelease.json'
 out = ['-target:library', '-nostdlib+', '-langversion:latest', '-deterministic', '-define:' + ';'.join(defs)]
 for r in refs:
     if not r.strip(): continue
+    if '/.work/' in r: r = os.path.join(base, r.split('/.work/', 1)[1].split('/', 1)[1])      # the workspace may have been built under another name and swapped in
     if os.path.basename(r) == 'Ebbfall.Runtime.dll': r = f'{tmp}/Ebbfall.Runtime.dll'
     elif os.path.isabs(r) and not os.path.exists(r):  # Unity clears old package builds out of its shared cache; the workspace's own copy, or any other build of the same package, does for a type-check
         own = os.path.join(base, 'Library/ScriptAssemblies', os.path.basename(r)); same = sorted(glob.glob(os.path.join(os.path.dirname(os.path.dirname(r)), '*', os.path.basename(r))), key=os.path.getmtime)

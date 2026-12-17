@@ -40,6 +40,7 @@ Shader "Ebbfall/Terrain"
             {
                 float2 p = i.world, uv = p * TILE, dx = ddx(uv), dy = ddy(uv);
                 float4 F = EbbField(p), S = EbbShade(p), W = SAMPLE_TEXTURE2D_LOD(_Splat, sampler_Splat, p * _EbbMap.xy, 0);
+                UNITY_BRANCH if (S.b > 0.01) F = EbbFieldSmooth(p);
                 float4 nLow = EbbNoise(p * 0.011), nMid = EbbNoise(p * 0.061 + 0.3), nFine = EbbNoise(p * 0.31);
                 float mixer = smoothstep(0.35, 0.65, nMid.r), dither = (nFine.r - 0.5) * 0.5 + (nMid.r - 0.5) * 0.25;
                 float cliff = S.b, deck = S.a, road = W.z, silt = saturate(1 - W.x - W.y - W.z - W.w - deck);

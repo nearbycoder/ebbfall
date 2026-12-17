@@ -22,7 +22,13 @@ namespace Ebbfall.EditorTools
 #if UNITY_WEBGL
             UnityEditor.WebGL.UserBuildSettings.codeOptimization = Has("-quick") ? UnityEditor.WebGL.WasmCodeOptimization.BuildTimes : Has("-fast") ? UnityEditor.WebGL.WasmCodeOptimization.RuntimeSpeedLTO : UnityEditor.WebGL.WasmCodeOptimization.DiskSizeLTO;
 #endif
-            string path = Out("Builds/web"); Build(BuildTarget.WebGL, path, BuildOptions.None, () => WebPack.Run(path));
+            // Phones first, so that the Library is left as everybody else expects it. -quick leaves them out unless -phone asks for them.
+            string path = Out("Builds/web"), small = null; ProjectSetup.Run();
+            if (!Has("-quick") || Has("-phone"))
+            {
+                small = path.TrimEnd('/') + "-phone"; WebTextures.Use(true); var r = Make(BuildTarget.WebGL, small, BuildOptions.None); AssetReport.Write(r, small, "-phone"); if (r.summary.result != BuildResult.Succeeded) { WebTextures.Use(false); Finish(r); return; }
+            }
+            WebTextures.Use(false); Build(BuildTarget.WebGL, path, BuildOptions.None, () => WebPack.Run(path, small));
         }
         [MenuItem("Ebbfall/Build/macOS")] public static void Mac() { PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.CoreCLR); Build(BuildTarget.StandaloneOSX, Out("Builds/mac/Ebbfall.app"), BuildOptions.CompressWithLz4HC); }
         [MenuItem("Ebbfall/Build/Windows")] public static void Windows() { PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.CoreCLR); Build(BuildTarget.StandaloneWindows64, Out("Builds/windows/Ebbfall.exe"), BuildOptions.CompressWithLz4HC); }
@@ -30,10 +36,14 @@ namespace Ebbfall.EditorTools
 
         static void Build(BuildTarget target, string path, BuildOptions opt, Action then = null)
         {
-            ProjectSetup.Run();
-            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(), locationPathName = path, target = target, targetGroup = BuildPipeline.GetBuildTargetGroup(target), options = opt });
-            AssetReport.Write(r, path); if (r.summary.result == BuildResult.Succeeded) then?.Invoke(); Debug.Log($"BUILD {r.summary.result} {r.summary.totalSize / 1048576} MB {r.summary.totalTime}");
-            if (Application.isBatchMode) EditorApplication.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 1);
+            ProjectSetup.Run(); var r = Make(target, path, opt); AssetReport.Write(r, path);
+            try { if (r.summary.result == BuildResult.Succeeded) then?.Invoke(); } catch (Exception e) { Debug.LogException(e); Debug.Log("BUILD failed while packing: " + e.Message); if (Application.isBatchMode) EditorApplication.Exit(1); return; }
+            Finish(r);
+        }
+        static BuildReport Make(BuildTarget target, string path, BuildOptions opt) => BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(), locationPathName = path, target = target, targetGroup = BuildPipeline.GetBuildTargetGroup(target), options = opt });
+        static void Finish(BuildReport r)
+        {
+            Debug.Log($"BUILD {r.summary.result} {r.summary.totalSize / 1048576} MB {r.summary.totalTime}"); if (Application.isBatchMode) EditorApplication.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 1);
         }
     }
 }

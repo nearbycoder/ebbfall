@@ -81,7 +81,7 @@ namespace Ebbfall
                 var m = Mast(i); float side = MastAt[i].y > 0 ? -1 : 1; b.Paint(m, 4.6f, Surface.Road); b.Prop("auth_pump_mast", m.x, m.y, 0, "mast" + i);
                 // Each mast feeds a slurry main that runs to the canyon wall, and has its own floodlight and stores.
                 b.TilesH("auth_pipe_h", side > 0 ? m.x + 1.4f : m.x - 9.4f, side > 0 ? m.x + 9.4f : m.x - 1.4f, m.y + 0.6f, "lamps" + i); b.Prop("auth_floodlight", m.x + side * 2.3f, m.y - 2, 0, "lamps" + i).Prop("auth_crate", m.x + side * 4.1f, m.y + 2, 10, null).Prop("auth_crate", m.x + side * 6.1f, m.y + 1.9f, 10, null);   // hard against the pipe: nothing to get wedged behind
-                b.Prop("decal_oil", m.x - side * 3, m.y - 2, i * 70).Prop("decal_tracks", m.x - side * 4, m.y - 5.6f, 20 + i * 31);
+                b.Prop("decal_tracks", m.x - side * 4, m.y - 5.6f, 20 + i * 31);
             }
             // ---- the strip: one runway ending in mid-air
             b.Prop("windmill", 8, 25).Prop("shack_b", 22, 29.5f).Prop("shack_a", 33, 9).Prop("water_tower", 24, 8).Prop("flag_halyard", 14.5f, 21.5f).Prop("pump_house", 14, 30).Prop("crates", 27, 12.2f).Prop("barrel", 29.4f, 11.2f).Prop("barrel", 30.6f, 12).Prop("tyre_stack", 19, 23.2f).Prop("tyre_stack", 27, 26.8f).Prop("tyre_stack", 35, 30.2f).Prop("lamp_post", 11, 10.5f).Prop("lamp_post", 37, 18.2f).Prop("crates", 18, 10.2f).Prop("fence_rope", 41, 31.4f, 0).Prop("wreck_rowboat", 5.5f, 18);

@@ -20,7 +20,7 @@ def marrow():
     bed.add(pit); bed.tracks([(1.2, -1), (1.3, 5), (.2, 9), (-5, 16), (-11, 27), (-9, 44)], .62, .17, depth=.06).tracks([(1.9, -1), (2.0, 5), (.9, 9.6), (-4, 16.6), (-10, 27.6), (-8, 44)], .62, .17, depth=.05); bed.build(silt('iron', dry='#85503A', wet='#3A211A', salt='#A98A74'), far=1500)
     z = bed.z(8, 62); h = put('marrow', (9, 66, z - .6), 196, scale=3.3)
     for n, x, y, r in (('hauler', -9.6, 42, 112), ('tanker', -13.6, 49, 100), ('hauler', -12, 57, 80), ('bailiff', 8.6, 47, 160), ('usher', 19, 52, 200)): put(n, (x, y, 0), r, bed=bed)
-    crowd([(-1.2, 43.2, 80, 'cap'), (-1.9, 43.6, 95, 'hood'), (-.1, 44.4, 70, 'walker'), (4.3, 47, 110, 'mechanic'), (5.0, 47.4, 80, 'cap')], bed=bed); many('auth_floodlight', [(-17, 36, bed.z(-17, 36), 130), (18.5, 38, bed.z(18.5, 38), 220)]); put('auth_pipe_h', (14, 31.5, bed.z(14, 31.5)), 20); put('auth_pipe_h', (25.5, 35.6, bed.z(25.5, 35.6)), 20)
+    crowd([(-1.2, 43.2, 80, 'cap'), (-1.9, 43.6, 95, 'hood'), (-.1, 44.4, 70, 'walker'), (4.3, 47, 110, 'mechanic'), (5.0, 47.4, 80, 'cap')], bed=bed); many('auth_floodlight', [(-17, 36, bed.z(-17, 36), 130), (18.5, 38, bed.z(18.5, 38), 220)]); pass
     for i in range(9): mist((-14 + q.uniform(-7, 8), 60 + q.uniform(-6, 6), q.uniform(1, 10)), (q.uniform(4, 8), 4, q.uniform(3, 6)), q.uniform(.03, .075), (1.1, .72, .50), f=.16)
     stones(bed, 9000 * OPT['detail'], -13, 13, 18.5, 42, (.015, .18), seed=5, m=stone('istone', '#6A4232')); sunmap((2, 50, 8), 120)
 

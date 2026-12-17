@@ -146,11 +146,12 @@ namespace Ebbfall
         void LateUpdate()
         {
             foreach (var t in Trucks) if (t.Back != null && (!t.Alive || t.Brain.Arrived)) { t.Back = null; if (!t.Alive) continue; t.Astray = false; t.Unit.Brain.SetOrder(Order.FollowPath(Path)); }
-            foreach (var t in Trucks) { Resume(t); t.Held = t.Alive && !t.Astray && t.Brain != null && t.Brain.Waiting == "enemy" ? t.Held + Time.deltaTime : 0; } Apply(false); Mend(); var me = SquadController.I != null ? SquadController.I.Active : null; bool cut = SquadController.I == null || !SquadController.I.InputEnabled;
+            foreach (var t in Trucks) { Resume(t); t.Held = t.Alive && !t.Astray && t.Brain != null && t.Brain.Waiting == "enemy" ? t.Held + Time.deltaTime : 0; } Apply(false); Mend(); var me = SquadController.I != null ? SquadController.I.Active : null; bool cut = SquadController.I == null || !SquadController.I.InputEnabled, over = MissionDirector.I == null || MissionDirector.I.Over;
             foreach (var t in Trucks)
             {
                 if (!t.Alive) { if (t.Sign != null) { Destroy(t.Sign.gameObject); t.Sign = null; } continue; } float near = me != null ? (me.Position - t.Unit.Position).magnitude : 99, want = cut ? 0 : Mathf.Clamp01((11 - near) / 3) * 0.95f; if (Time.time - t.HurtAt < 2.5f && !cut) want = 1; if (me != null && near < 2.4f) want = 0; if (RollCall) want = 1;
-                t.SignA = Mathf.MoveTowards(t.SignA, want, Time.deltaTime * 2.5f); if (t.SignA > 0.01f) t.Sign.transform.position = new Vector3(t.Unit.Position.x, t.Unit.Position.y - 2.0f, 0); Painted.Fade(t.Sign, HudNear.Sign(t.Unit, t.Name, t.SignA) ? 0 : t.SignA);
+                // The report follows the last shot at once, and the names would stand behind it.
+                if (over) { t.SignA = 0; Painted.Fade(t.Sign, 0); HudNear.Sign(t.Unit, t.Name, 0); continue; } t.SignA = Mathf.MoveTowards(t.SignA, want, Time.deltaTime * 2.5f); if (t.SignA > 0.01f) t.Sign.transform.position = new Vector3(t.Unit.Position.x, t.Unit.Position.y - 2.0f, 0); Painted.Fade(t.Sign, HudNear.Sign(t.Unit, t.Name, t.SignA) ? 0 : t.SignA);
             }
         }
     }

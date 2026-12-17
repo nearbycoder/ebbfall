@@ -6,7 +6,7 @@ namespace Ebbfall
     /// <summary>Drawing. Picks the nearest pre-rendered heading, rotates by the few degrees left over, and layers the small motion that sells weight.</summary>
     public partial class Unit
     {
-        SpriteRenderer _hull, _turret, _shadow, _ring, _barBack, _barFill, _aimLine, _mark; Transform _hullT, _turretT, _shadowT; SpriteRenderer[] _lampGlow, _rotors, _rotorShadows; internal BossDress Dress; Light2D _head; Transform _visual;
+        SpriteRenderer _hull, _turret, _shadow, _ring, _bar, _aimLine, _mark; Transform _hullT, _turretT, _shadowT; SpriteRenderer[] _lampGlow, _rotors, _rotorShadows; internal BossDress Dress; Light2D _head; Transform _visual;
         int _hullFrame = -1, _turretFrame = -1, _shadowFrame = -1, _rotorFrame = -1; bool _visible = true, _hasBlock, _blockTurret; float _rock, _rockV, _bobT, _smokeT, _dustT, _deploy, _barShow, _wakeT, _alertShow; bool _wasAlert; Vector2 _lastTrack; static MaterialPropertyBlock _mpb;
         static readonly int FxId = Shader.PropertyToID("_Fx"), FlashId = Shader.PropertyToID("_FlashColor"), TintId = Shader.PropertyToID("_TintColor"), WaterId = Shader.PropertyToID("_WaterColor");
         static readonly Vector2 Sun = new Vector2(0.72f, -0.69f) * 0.9f;
@@ -63,7 +63,7 @@ namespace Ebbfall
             }
             // ---- shadow ----
             var shSheet = _hullSheetDeployed && Art.DeployedShadow != null ? Art.DeployedShadow : Art.Shadow;
-            if (shSheet != null) { SetFrame(_shadow, _shadowT, shSheet, Heading, ref _shadowFrame); _shadowT.localPosition = Sun * Height; float a = Sinking ? 0 : IsAir ? 0.72f : Mathf.Lerp(1, 0.6f, Height / 2.5f); if (_shadow.color.a != a) _shadow.color = new Color(1, 1, 1, a); float ss = 1 + Height * 0.015f; _shadowT.localScale = new Vector3(ss, ss, 1); } else _shadow.enabled = false;
+            if (shSheet != null) { SetFrame(_shadow, _shadowT, shSheet, Heading, ref _shadowFrame); _shadowT.localPosition = Sun * Height; float a = Sinking ? 0 : IsAir ? 0.72f : Def.IsBoss ? 0.62f : Mathf.Lerp(1, 0.6f, Height / 2.5f); if (_shadow.color.a != a) _shadow.color = new Color(1, 1, 1, a); float ss = 1 + Height * 0.015f; _shadowT.localScale = new Vector3(ss, ss, 1); } else _shadow.enabled = false;
             TickBlock(); Dress?.Tick(dt, at, order, HitFlash, _hasBlock ? _mpb : null); TickRing(now); TickBar(dt); TickLights(now, order); TickAimLine(); TickTracks(true); TickSmoke(dt, speed);
         }
         bool _hullSheetDeployed; UnitSheet _hullSheet;
@@ -89,17 +89,17 @@ namespace Ebbfall
         void TickRing(float now)
         {
             bool on = IsPlayerControlled && SquadController.I != null && SquadController.I.Active == this && !Sinking; if (!on) { if (_ring != null && _ring.enabled) _ring.enabled = false; return; }
-            if (_ring == null) { _ring = Proc.Renderer("ring", transform, Proc.Marker, Proc.Unlit, Layers.Decal, 950); }
+            if (_ring == null) { _ring = Proc.Renderer("ring", transform, Proc.Marker, Proc.Unlit, Layers.Shadow, -100); }
             _ring.enabled = true; float s = (Def.Radius * 2.75f + 0.5f) * (1 + 0.1f * Mathf.Exp(-6 * Mathf.Max(0, now - _ringSince))); _ring.transform.localScale = new Vector3(s, s, 1); _ring.transform.localRotation = Quaternion.Euler(0, 0, 45 + now * 14); Color c = SaveSystem.Data.Settings.HighContrastMarkers ? new Color(1, 0.95f, 0.2f) : Color.Lerp(Palette.TeamColor(Team), Palette.Salt, 0.18f); c.a = 0.85f; _ring.color = c;
         }
         float _ringSince; internal void PulseRing() => _ringSince = Time.time;
 
         void TickBar(float dt)
         {
-            if (Time.time - LastHitAt < 3.5f || Parent != null) _barShow = 1; else _barShow = Mathf.MoveTowards(_barShow, Team == Team.Halyard && Hp01 < 0.999f && !IsPlayerControlled ? 0.75f : 0, dt * 1.5f); bool on = _barShow > 0.01f && !Def.IsBoss && !Sinking && (Hp01 < 0.999f || Parent != null); if (!on) { if (_barBack != null && _barBack.enabled) _barBack.enabled = _barFill.enabled = false; TickAlert(); return; }
-            if (_barBack == null) { _barBack = Proc.Renderer("bar", transform, Proc.Bar, Proc.Unlit, Layers.Overlay, 10); _barFill = Proc.Renderer("fill", transform, Proc.Bar, Proc.Unlit, Layers.Overlay, 11); }
-            _barBack.enabled = _barFill.enabled = true; float w = Mathf.Clamp(Def.Radius * 1.5f, 0.9f, 2.6f), h = 1.15f, y = (Height + 0.7f) * Proj.HeightToY + Def.Radius * 1.05f + 0.28f; _barBack.transform.localPosition = new Vector3(0, y, 0); _barBack.transform.localScale = new Vector3(w + 0.09f, h * 1.6f, 1); _barFill.transform.localPosition = new Vector3(-w * 0.5f * (1 - Hp01), y, 0); _barFill.transform.localScale = new Vector3(w * Hp01, h * 0.78f, 1);
-            Color f = Team == Team.Authority ? new Color(0.55f, 0.66f, 1) : Hp01 < 0.35f ? new Color(1, 0.36f, 0.2f) : Palette.Foam; f.a = _barShow; _barFill.color = f; _barBack.color = new Color(0.05f, 0.08f, 0.11f, 0.78f * _barShow); TickAlert();
+            if (Time.time - LastHitAt < 3.5f || Parent != null) _barShow = 1; else _barShow = Mathf.MoveTowards(_barShow, Team == Team.Halyard && Hp01 < 0.999f && !IsPlayerControlled ? 0.75f : 0, dt * 1.5f); bool on = _barShow > 0.01f && !Def.IsBoss && !Sinking && (Hp01 < 0.999f || Parent != null); if (!on) { if (_bar != null && _bar.enabled) _bar.enabled = false; TickAlert(); return; }
+            if (_bar == null) _bar = Proc.Renderer("bar", transform, null, Proc.Unlit, Layers.Overlay, 10);
+            _bar.enabled = true; _bar.sprite = Proc.Stroke(Hp01); float w = Mathf.Clamp(Def.Radius * 1.55f, 1.05f, 2.7f), y = (Height + 0.7f) * Proj.HeightToY + Def.Radius * 1.05f + 0.28f; _bar.transform.localPosition = new Vector3(0, y, 0); _bar.transform.localScale = new Vector3(w, 1.5f, 1); _bar.transform.localRotation = Quaternion.Euler(0, 0, -1.5f + _phase % 3);
+            Color f = Team == Team.Authority ? new Color(0.62f, 0.73f, 1) : Hp01 < 0.35f ? new Color(1, 0.42f, 0.24f) : Palette.Foam; f.a = _barShow; _bar.color = f; TickAlert();
         }
         /// <summary>Stealth read-out over a machine's head: an eye that fills while it is unsure, a bang when it has you.</summary>
         void TickAlert()
@@ -138,7 +138,7 @@ namespace Ebbfall
         }
         void TickSmoke(float dt, float speed)
         {
-            if (Hp01 < 0.4f && !Def.IsBoss && !Sinking) { _smokeT -= dt; if (_smokeT <= 0) { _smokeT = Mathf.Lerp(0.07f, 0.24f, Hp01 / 0.4f); Fx.Play(Hp01 < 0.2f && Random.value < 0.3f ? "damage_fire" : "damage_smoke", Pos - Forward * Def.Radius * 0.35f, 0, Mathf.Clamp(Def.Radius, 0.6f, 1.6f), Height + 0.9f); } }
+            if (Hp01 < 0.4f && !Def.IsBoss && !Sinking) { _smokeT -= dt; if (_smokeT <= 0) { _smokeT = Mathf.Lerp(0.07f, 0.24f, Hp01 / 0.4f) * (Parent != null ? 3.5f : 1); Fx.Play(Hp01 < 0.2f && Random.value < 0.3f ? "damage_fire" : "damage_smoke", Pos - Forward * Def.Radius * 0.35f, 0, Mathf.Clamp(Def.Radius, 0.6f, Parent != null ? 0.8f : 1.6f), Height + 0.9f); } }
             if (IsAir || Sinking) { if (IsAir && World.I != null && Height < 5) { _dustT -= dt; if (_dustT <= 0 && Def.Radius > 0.8f) { _dustT = 0.22f; Fx.Play(World.I.Map.DepthAt(Pos) > 0.1f ? "wash_water" : "wash_dust", Pos + Random.insideUnitCircle, Random.value * 360, 1); } } return; }
             _dustT -= dt; float slip = Mathf.Abs(SideSlip); bool hover = Def.Move == MoveKind.Hover; if (_dustT > 0 || speed < 2.2f && slip < 1.2f && !(hover && _wade > 0)) return; var s = World.I != null ? World.I.Map.SurfaceAt(Pos) : Surface.Silt; float k = Mathf.Clamp01(speed / Mathf.Max(1, Def.Speed)); _dustT = Mathf.Lerp(0.2f, 0.07f, k);
             if (_wade > 0.04f) { Fx.Play(hover ? "spray" : "splash_small", Pos - Velocity.normalized * Def.Radius * 0.8f + Random.insideUnitCircle * 0.5f, Heading + 180, 0.6f + 0.5f * k); return; }

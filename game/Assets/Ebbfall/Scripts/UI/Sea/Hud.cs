@@ -17,15 +17,15 @@ namespace Ebbfall
         public readonly List<DialogueLine> Log = new List<DialogueLine>(128);
         static SettingsData Settings => SaveSystem.Data.Settings;
 
-        readonly VisualElement _stage = Ui.Layer(), _moor = Ui.Layer(), _top = Ui.Layer(); readonly HudFloor _floor = new HudFloor(); readonly HudEdge _edge = new HudEdge(); readonly HudGulls _gulls = new HudGulls(); readonly HudNear _near = new HudNear(); readonly HudHalyard _flags; readonly Porthole _hull = new Porthole(); readonly HudFloats _crew = new HudFloats();
-        readonly HudBits _bits = new HudBits(); readonly HudRadio _radio = new HudRadio(); readonly HudBell _bell = new HudBell(); readonly HudSpeech _speech = new HudSpeech(); readonly HudCount _count = new HudCount(); readonly HudPeek _peek = new HudPeek(); readonly HudAim _aim = new HudAim(); readonly Moorings _shade; readonly HudTeach _teach = new HudTeach();
+        readonly VisualElement _stage = Ui.Layer(), _moor = Ui.Layer(), _top = Ui.Layer(); readonly HudFloor _floor = new HudFloor(); readonly HudEdge _edge = new HudEdge(); readonly HudGulls _gulls = new HudGulls(); readonly HudNear _near = new HudNear(); readonly HudHalyard _flags; readonly Porthole _hull = new Porthole { Counted = true }; readonly HudFloats _crew = new HudFloats();
+        readonly HudBits _bits = new HudBits(); readonly HudTally _tally = new HudTally(); readonly HudRadio _radio = new HudRadio(); readonly HudBell _bell = new HudBell(); readonly HudSpeech _speech = new HudSpeech(); readonly HudCount _count = new HudCount(); readonly HudPeek _peek = new HudPeek(); readonly HudAim _aim = new HudAim(); readonly Moorings _shade; readonly HudTeach _teach = new HudTeach();
         Vector2 _size = new Vector2(1920, 1080), _hullAt; float _k = 1, _in, _age, _bellFor, _bossIn; bool _ended, _touch; int _afloat = -1; Unit _me; readonly UnitArt[] _arts = new UnitArt[HudFloats.Slots]; readonly Unit[] _who = new Unit[HudFloats.Slots]; readonly float[] _heads = new float[HudFloats.Slots];
         ChainBar _chain; HudJaw _jaw; VisualElement _boss; Unit _bossUnit; string _bossWanted; float _bossDead; float _bossFoot; PlayerAction? _told; string _toldWords;
 
         public UiHud()
         {
             _flags = new HudHalyard(_floor); _shade = new Moorings(_moor); _moor.style.position = Position.Absolute; _moor.style.transformOrigin = new TransformOrigin(0, 0); _moor.style.width = 760; _moor.style.height = 268; _crew.At(304, 93); _hull.At(0, 0); _moor.Add(_crew); _moor.Add(_hull);
-            foreach (var e in new VisualElement[] { _edge, _gulls, _shade, _near, _top, _flags, _moor, _bits, _radio, _bell, _count, _speech, _peek, _aim }) _stage.Add(e); Ui.Show(Root, false); GameEvents.MissionStarted += OnStarted; GameEvents.MissionEnded += OnEnded; GameEvents.ObjectiveChanged += o => { if (_live) _flags.Raise(o); _teach.Forgive(); };
+            foreach (var e in new VisualElement[] { _edge, _gulls, _shade, _near, _top, _flags, _moor, _tally, _bits, _radio, _bell, _count, _speech, _peek, _aim }) _stage.Add(e); Ui.Show(Root, false); GameEvents.MissionStarted += OnStarted; GameEvents.MissionEnded += OnEnded; GameEvents.ObjectiveChanged += o => { if (_live) _flags.Raise(o); _teach.Forgive(); };
             GameEvents.DialogueStarted += OnLine; GameEvents.DialogueEnded += () => _radio.Hush(); GameEvents.Toast += OnToast; GameEvents.CheckpointReached += OnCheckpoint; GameEvents.AlarmChanged += OnAlarm; GameEvents.BossChanged += OnBoss; GameEvents.SalvageChanged += (_, n) => { if (Visible && n > 0) _bits.Gain(n); };
             GameEvents.SupportChargesChanged += n => _flags.Shells(n); GameEvents.SquadOrderChanged += o => { if (Visible && !_ended && _age > 1 && SquadController.I != null && SquadController.I.Rigs.Count > 1) _near.Order(o); }; GameEvents.HintChanged += (a, w) => { _told = a; _toldWords = w; _teach.Told(a, w); }; GameEvents.UnitDamaged += OnDamaged; GameEvents.UnitDestroyed += OnDestroyed;
             GameEvents.WorldWords = (text, at, c) => { if (!Visible || c.a <= 0 || string.IsNullOrEmpty(text)) return false; _near.Words(text, at, c); return true; };
@@ -40,21 +40,24 @@ namespace Ebbfall
         bool _snug; float _left; float Type(float size) => _snug ? Mathf.Round(size * 0.82f) : size;
         void Layout()
         {
-            float W = _size.x, H = _size.y; _touch = PlayerInput.UsingTouch; _snug = H < 900; _k = _touch ? 0.8f : Mathf.Clamp(H / 1000, 0.82f, 1); HudView.Size = _size; int afloat = Mathf.Max(1, _crew.Afloat); float deep = 268 * _k, wide = (304 + afloat * 146) * _k; _moor.style.scale = new Scale(new Vector3(_k, _k, 1));
-            _hullAt = _touch ? new Vector2((W - wide) * 0.5f, 24) : new Vector2(46, H - deep - 40); _moor.style.left = _hullAt.x; _moor.style.top = _hullAt.y; _flags.Span(_touch ? Mathf.Min(560, _hullAt.x - 40) : Mathf.Min(900, W * 0.48f)); _flags.ShowShells = !_touch; _crew.Tap = _touch; _left = _hullAt.x + wide + 26;
+            float W = _size.x, H = _size.y; _touch = PlayerInput.UsingTouch; Notch(H); _snug = H < 900; _k = _touch ? 0.8f : Mathf.Clamp(H / 1000, 0.82f, 1); HudView.Size = _size; int afloat = Mathf.Max(1, _crew.Afloat); float deep = 268 * _k, wide = (304 + afloat * 146) * _k; _moor.style.scale = new Scale(new Vector3(_k, _k, 1));
+            _hullAt = _touch ? new Vector2((W - wide) * 0.5f, 24) : new Vector2(46, H - deep - 40); _moor.style.left = _hullAt.x; _moor.style.top = _hullAt.y; _flags.Inset = _notch.x; _flags.Span(_touch ? Mathf.Min(560 + _notch.x, _hullAt.x - 40) : Mathf.Min(900, W * 0.48f)); _flags.ShowShells = !_touch; _crew.Tap = _touch; _left = _hullAt.x + wide + 26;
             for (int i = 0; i < HudView.Keep.Length; i++) HudView.Keep[i] = default; HudView.Keep[HudView.Corner] = _touch ? new Rect(_hullAt.x - 10, 0, wide + 20, deep + 44) : new Rect(0, _hullAt.y - 20, _hullAt.x + wide + 14, H); Thumbs(W, H);
             // The radio gets what is left of the foot of the screen. Where that is too short for words the crew's floats are drawn together while somebody speaks.
             float pane = _snug || _touch ? 0.8f : 1, right = W - 44, left = _left; _bunch = false; if (_touch) { left = HudView.Keep[HudView.LeftThumb].xMax + 14; right = HudView.Keep[HudView.RightThumb].xMin - 14; pane = 0.7f; } else if (afloat > 1 && HudRadio.Paper(left, right, pane) < 640) { _bunch = true; left -= (afloat * 146 - (afloat * HudFloats.Close + 42)) * _k; }
-            _radio.Layout(_size, left, right, pane, _snug ? 40 : 46); _peek.Layout(_size); _peek.Left = _touch ? 40 : _left; _bits.To = _hullAt + Vector2.one * 134 * _k; _bits.Girth = 100 * _k; _bell.Size = _size; _bossFoot = _touch ? deep + 34 : 8; if (_boss != null) Hang();
-            _gulls.Limit = _snug || _touch ? 1 : H < 1200 ? 2 : 3; _gulls.Head = _touch ? 60 : _snug ? 130 : 190; _gulls.Foot = _snug || _touch ? 90 : 150; _shade.Touch = _touch; _shade.K = _k; _shade.Place(_hullAt, _size);
+            _radio.Layout(new Vector2(W, H - _notch.w * 0.6f), left, right, pane, _snug ? 40 : 46); _peek.Layout(_size); _peek.Left = _touch ? 40 : _left; _bits.To = _hullAt + Vector2.one * 134 * _k; _bits.Girth = 100 * _k; _bell.Size = _size; _bossFoot = _touch ? deep + 34 : 8; if (_boss != null) Hang();
+            _gulls.Limit = _snug || _touch ? 1 : H < 1200 ? 2 : 3; _gulls.Head = _touch ? 60 : _snug ? 130 : 190; _gulls.Foot = _snug || _touch ? 90 : 150; _shade.Touch = _touch; _shade.K = _k; _shade.Place(_hullAt, _size); _tally.Spot = _touch ? new Vector2(_hullAt.x + 262 * _k, deep + 4) : new Vector2(_hullAt.x + 238 * _k, _hullAt.y - 30);
         }
         bool _bunch;
         /// <summary>The thumb sticks and buttons of a touch screen, in interface units.</summary>
         void Thumbs(float W, float H)
         {
-            if (!_touch) return; float k = H / Mathf.Max(1, TouchInput.View.y), r = TouchInput.Ring * k, edge = r * 0.34f; float stick = edge + r * 2.55f, fan = edge + r * 1.25f + r * 1.95f + r * 0.7f; bool swap = Settings.SwapSticks; HudView.Keep[HudView.LeftThumb] = new Rect(0, H - (swap ? fan : stick), swap ? fan : stick, H); HudView.Keep[HudView.RightThumb] = new Rect(W - (swap ? stick : fan), H - (swap ? stick : fan), W, H); HudView.Keep[HudView.Menu] = new Rect(W - edge - r * 1.2f, 0, W, edge + r * 1.2f); _ring = TouchInput.Ring;
+            if (!_touch) return; float r = TouchInput.Ring * H / Mathf.Max(1, TouchInput.View.y), stick = r * TouchControls.Stick, wide = r * TouchControls.FanWide, tall = r * TouchControls.FanTall, menu = r * TouchControls.MenuSize, foot = _notch.w; bool swap = Settings.SwapSticks; float lw = _notch.x + (swap ? wide : stick), rw = _notch.z + (swap ? stick : wide), lh = foot + (swap ? tall : stick), rh = foot + (swap ? stick : tall);
+            HudView.Keep[HudView.LeftThumb] = new Rect(0, H - lh, lw, lh); HudView.Keep[HudView.RightThumb] = new Rect(W - rw, H - rh, rw, rh); HudView.Keep[HudView.Menu] = new Rect(W - _notch.z - menu, 0, _notch.z + menu, _notch.y + menu); _ring = TouchInput.Ring;
         }
-        float _ring;
+        float _ring; Vector4 _notch, _inset;
+        /// <summary>What a notch, a rounded corner or a home bar takes from each side of a touch screen, in interface units: left, top, right, bottom.</summary>
+        void Notch(float H) { _inset = TouchInput.Inset; _notch = _touch ? _inset * (H / Mathf.Max(1, TouchInput.View.y)) : Vector4.zero; }
         /// <summary>The words across the screen: beside or under the bell, under a chain, right of whatever hangs on the rope, or between the thumbs.</summary>
         void Say(string main, string sub, Color colour, float size)
         {
@@ -69,7 +72,7 @@ namespace Ebbfall
         /// <summary>What has moved since the last frame, for everyone who looks for a free place.</summary>
         void Keep()
         {
-            HangBell(); var k = HudView.Keep; k[HudView.Bell] = _bell.Up > 0.1f ? new Rect(_bell.X - 80, 0, 160, 190) : default; k[HudView.Flags] = new Rect(0, 0, _flags.Used + 10, _flags.Foot); k[HudView.Names] = _flags.Reads; k[HudView.Radio] = _radio.Up > 0.25f ? _radio.Area : default; var say = _speech.Area; k[HudView.Words] = say.width > 0 ? new Rect(say.x - 20, say.y - 10, say.width + 40, say.height + 20) : default; k[HudView.Boss] = _boss != null && _bossIn > 0.5f ? new Rect(_bossAt, 0, _bossWide, _bossFoot + 140) : default; _crew.Bunch = _bunch && _radio.Up > 0.02f;
+            HangBell(); var k = HudView.Keep; k[HudView.Bell] = _bell.Up > 0.1f ? new Rect(_bell.X - 80, 0, 160, 190) : default; k[HudView.Flags] = new Rect(0, 0, Mathf.Max(_flags.Used + 10, _flags.Rests.xMax), Mathf.Max(_flags.Foot, _flags.Rests.yMax)); k[HudView.Names] = _flags.Reads; k[HudView.Radio] = _radio.Up > 0.25f ? _radio.Area : default; var say = _speech.Area; k[HudView.Words] = say.width > 0 ? new Rect(say.x - 20, say.y - 10, say.width + 40, say.height + 20) : default; k[HudView.Boss] = _boss != null && _bossIn > 0.5f ? new Rect(_bossAt, 0, _bossWide, _bossFoot + 140) : default; _crew.Bunch = _bunch && _radio.Up > 0.02f;
             _count.Spot = _touch ? new Vector2(_size.x * 0.5f, _radio.Up > 0.1f ? 268 * _k + 110 : _size.y - 120) : new Vector2(Mathf.Max(_size.x * 0.5f, _flags.Used + 130), _boss != null && !_bossFar ? _bossFoot + 230 : _snug ? 110 : 150);
         }
 
@@ -85,7 +88,7 @@ namespace Ebbfall
         /// <summary>The name of the job goes on the ground once, at the first start and not on a retry, and nothing else speaks until the wave has taken it.</summary>
         void Title()
         {
-            _titled = true; var d = MissionDirector.I; if (d == null || d.Stage > 0) return; var m = d.Def; string place = m.IsSkirmish ? m.Location : string.IsNullOrEmpty(m.Time) ? m.Location : m.Location + "     " + m.Time; HudTitle.Show(m.Title, place); _floor.Ask(HudVoice.Title, "title", HudTitle.Lasts, null, null, 1);
+            _titled = true; var d = MissionDirector.I; if (d == null || d.Stage > 0) return; var m = d.Def; string place = m.IsSkirmish ? m.Location : string.IsNullOrEmpty(m.Time) ? m.Location : m.Location + ", " + m.Time.ToLowerInvariant(); HudTitle.Show(m.Title, place); _floor.Ask(HudVoice.Title, "title", HudTitle.Lasts, null, null, 1);
         }
         void OnEnded(MissionResult r)
         {
@@ -124,7 +127,7 @@ namespace Ebbfall
         void Big(float dt)
         {
             if (_boss == null) return; bool on = _bossWanted != null && !_ended; if (on && _bossUnit is null) FindBoss(); if (_bossFar) { var me = SquadController.I.Active; if (on && me != null && _bossUnit != null && (_bossUnit.Hp01 < 0.995f || (me.Position - _bossUnit.Position).sqrMagnitude < 23 * 23)) Announce(); else on = false; } bool dead = !(_bossUnit is null) && (_bossUnit == null || !_bossUnit.Alive); if (dead) { _bossDead += dt; if (_bossDead > 2.6f) on = false; } float full = _bossUnit is null ? 1 : dead ? 0 : _bossUnit.Hp01; if (_chain != null) _chain.Full = full; else _jaw.Full = full;
-            if (!_touch && Mathf.Abs(_flags.Right + 24 - _bossAt) > 3 && (_flags.Right + 24 > _bossAt || _bossIn < 0.5f)) Hang(); float want = on && _in > 0.3f ? 1 : 0; _bossIn = Sea.Ease(_bossIn, want, 0.07f, dt); Ui.Move(_boss, 0, -380 * (1 - _bossIn)); if (!on && _bossIn < 0.01f) NoBoss();
+            if (!_touch && Mathf.Abs(_flags.Right + 24 - _bossAt) > 3 && (_flags.Right + 24 > _bossAt || _bossIn < 0.5f)) Hang(); float want = on && _in > 0.3f ? 1 : 0; _bossIn = Sea.Ease(_bossIn, want, 0.07f, dt); Ui.Move(_boss, 0, -380 * (1 - _bossIn)); if (!on && _bossIn < 0.01f && (!_bossFar || dead)) NoBoss();
         }
 
         // ---- blows ----
@@ -141,10 +144,10 @@ namespace Ebbfall
         /// <summary>Called after the camera moved. dt is game time, so nothing advances while paused.</summary>
         public void Tick(float dt)
         {
-            var sq = SquadController.I; var rig = CameraRig.I; var d = MissionDirector.I; if (sq == null || rig == null || World.I == null || d == null) return; if (_touch != PlayerInput.UsingTouch || _touch && TouchInput.Ring != _ring) Layout(); _age += dt; if (!_titled && _age > 0.1f && !UiRoot.I.Washing) Title();
+            var sq = SquadController.I; var rig = CameraRig.I; var d = MissionDirector.I; if (sq == null || rig == null || World.I == null || d == null) return; if (_touch != PlayerInput.UsingTouch || _touch && (TouchInput.Ring != _ring || TouchInput.Inset != _inset)) Layout(); _age += dt; if (!_titled && _age > 0.1f && !UiRoot.I.Washing) Title();
             var me = sq.Active; HudView.Cam = rig.Cam; HudView.Size = _size; if (me != null) { HudView.Rig = HudView.At(me.Position, me.Height); HudView.Girth = me.Def.Radius * HudView.Scale; }
             bool on = sq.InputEnabled && !_ended && !HudTitle.Speaking && _age > 0.2f; float real = Mathf.Min(Time.unscaledDeltaTime, 0.05f); if (Time.captureFramerate > 0) real = 1f / Time.captureFramerate; _in = Sea.Ease(_in, on ? 1 : 0, on ? 0.075f : 0.13f, real); bool peek = on && PlayerInput.Peek;
-            float hide = (1 - _in) * (_touch ? -420 : 440); Ui.Move(_moor, 0, hide); _shade.Show(_in, _peek.Up); Rigs(sq, me, dt); _flags.Away = !on; _flags.Peek = peek; _crew.Peek = peek; _near.Away = !on; _near.Peek = peek; _peek.On = peek; _gulls.Away = !on || peek; _gulls.Gather(d.Objectives, me, dt); _gulls.Look(rig.Cam, _size, HudView.Rig); _radio.Duck = peek; Keep();
+            float hide = (1 - _in) * (_touch ? -420 : 440); Ui.Move(_moor, 0, hide); _shade.Show(_in, _peek.Up); Rigs(sq, me, dt); _flags.Away = !on; _flags.Peek = peek; _tally.Set(on && d.Def != null && d.Def.IsSkirmish && d.Wave > 0, d.Wave, d.Salvage); _crew.Peek = peek; _near.Away = !on; _near.Peek = peek; _peek.On = peek; _gulls.Away = !on || peek; _gulls.Gather(d.Objectives, me, dt); _gulls.Look(rig.Cam, _size, HudView.Rig); _radio.Duck = peek; Keep();
             _floor.Tick(dt, _radio.On || _near.Speaking || !on && !_ended && !HudTitle.Speaking); _near.Quiet = !_radio.On && !_floor.Busy; _radio.Yield = _touch && _floor.Busy; _radio.Tick(real); if (!_ended && _bellFor > 0) { _bellFor -= dt; if (_bellFor <= 0) _bell.Leave(); }
             Hints(sq, me, dt, on); Aim(sq, me, on && !peek, rig.Cam, dt); Big(real); Clocks(d); _flags.Counting = _count.On; _flags.Remind(dt, on && !_radio.On && !_floor.Busy && !_near.Hinting && Count(d) > 0); if (!_ended) { float low = me == null || !on ? 0 : Mathf.Clamp01((0.34f - me.Hp01) / 0.26f), wet = me != null && on ? me.Drown01 : 0; _edge.Drown = wet > low; _edge.Low = Mathf.Max(low, wet); }
         }
@@ -162,12 +165,12 @@ namespace Ebbfall
             _aim.On = on && me != null; if (!_aim.On) return; Vector2 at = HudView.At(sq.AimPoint);
             // The mark sits on the raw pointer when there is one, so it never trails the camera by a frame.
             if (!PlayerInput.UsingStick && sq.ControlOverride == null && Mouse.current != null && Screen.width > 0) { var mp = Mouse.current.position.ReadValue(); at = new Vector2(mp.x / Screen.width * _size.x, (1 - mp.y / Screen.height) * _size.y); }
-            float d = Vector2.Distance(me.Position, sq.AimPoint), min = me.Primary != null ? me.Primary.Def.MinRange : 0; _aim.Set(at, me, sq.AimTarget != null && Unit.Hostile(sq.AimTarget.Team, me.Team), d > me.PrimaryRange + 0.5f ? 1 : d < min ? 2 : 0, me.Control.Primary, Mathf.Max(dt, 0.001f));
+            float d = Vector2.Distance(me.Position, sq.AimPoint), min = me.Primary != null ? me.Primary.Def.MinRange : 0; _aim.Set(at, me, sq.AimTarget != null && Unit.Hostile(sq.AimTarget.Team, me.Team), me.HoldFire ? 0 : d > me.PrimaryRange + 0.5f ? 1 : d < min ? 2 : 0, me.Control.Primary, Mathf.Max(dt, 0.001f));
         }
         /// <summary>What the mission wants to teach comes first; when it has nothing to say, the things nobody has tried yet.</summary>
         void Hints(SquadController sq, Unit me, float dt, bool on)
         {
-            var a = _told; string w = _toldWords; if (on && !_ended) _teach.Watch(sq, me, dt); if (!a.HasValue && on && !_ended) { _teach.Tick(sq, me, dt, !_radio.On && !_floor.Busy); a = _teach.Action; w = _teach.Words; } if (_ended) a = null; _near.Hint(a, w);
+            var a = _told; string w = _toldWords; if (on && !_ended) _teach.Watch(sq, me, dt); if (!a.HasValue && on && !_ended) { _teach.Tick(sq, me, dt, !_radio.On && !_floor.Busy && !_count.On); a = _teach.Action; w = _teach.Words; } if (_ended) a = null; _near.Hint(a, w);
             int slot = a == PlayerAction.Slot1 ? 0 : a == PlayerAction.Slot2 ? 1 : a == PlayerAction.Slot3 ? 2 : a == PlayerAction.Slot4 ? 3 : -1; _crew.Point = slot >= 0 && sq.InSlot(slot) != null && sq.InSlot(slot) != me ? slot : -1; _flags.Point = a == PlayerAction.DeckGun;
         }
         static int Count(MissionDirector d) { int n = 0; for (int i = 0; i < d.Objectives.Count; i++) if (d.Objectives[i].State == ObjectiveState.Active) n++; return n; }
@@ -184,13 +187,32 @@ namespace Ebbfall
         }
     }
 
+    /// <summary>The watch's own count, painted by the floats while Tidewatch is played: which wave this is, and what there is to build with.</summary>
+    public class HudTally : SeaThing
+    {
+        readonly SeaText _wave = new SeaText(), _sum = new SeaText(); readonly SeaPen.Brush _cream = new SeaPen.Brush(), _amber = new SeaPen.Brush { Colour = SeaPaint.Amber }; readonly HudPiece _gear = HudArt.Get("bit2"); bool _on; int _w = -1, _n = -1; float _in, _bump, _turn, _room;
+        /// <summary>Left end of the line, in interface units.</summary>
+        public Vector2 Spot; public HudTally() { At(0, 0); }
+        public void Set(bool on, int wave, int salvage)
+        {
+            _on = on; if (!on) return; if (wave != _w) { _w = wave; _wave.Set("Wave " + Ui.Num(wave), 50); _bump = 1; _room = _wave.Width; } if (salvage != _n) { if (salvage > _n) _bump = 1; _n = salvage; _sum.Set(Ui.Num(salvage) + " salvage", 50); }
+        }
+        protected override void Shown() { _w = _n = -1; }
+        protected override bool Step(float dt) { float was = _in; _in = Sea.Ease(_in, _on ? 1 : 0, 0.12f, dt); if (_in < 0.004f && !_on) { _in = 0; return was > 0; } _bump *= Mathf.Pow(0.93f, dt * 60); _turn += _bump * dt * 5 * Sea.Motion; return true; }
+        protected override void Paint(SeaPen pen)
+        {
+            if (_in < 0.01f || _w < 0) return; float x = Spot.x, y = Spot.y + (1 - _in) * 30, g = x + _room + 52; pen.Alpha = _in; pen.Text(_wave, x, y, _cream); float mid = y + _wave.Height * 0.5f; pen.Pool(g + 3, mid + 5, 34, 34, new Color(0.02f, 0.02f, 0.022f), 0.8f); pen.Expose = 0.9f + _bump * 0.5f; pen.Hud(_gear, g, mid, 50 * (1 + 0.2f * _bump * Sea.Motion), _turn); pen.Expose = 0; pen.Text(_sum, g + 30, y, _amber); pen.Alpha = 1;
+        }
+    }
+
     /// <summary>
     /// Controls the missions never explain, offered once each when nothing else is going on and something nearby makes them useful. Doing it, or being shown it
-    /// twice, ends the lesson for good. What a mission did explain but nobody has tried comes back after a while, until it is done or the job has moved on.
+    /// twice, ends the lesson for good; the chart is mentioned once and makes way for anybody who speaks. What a mission did explain but nobody has tried comes
+    /// back twice at most, unless it is done or the job has moved on.
     /// </summary>
     public sealed class HudTeach
     {
-        const string Key = "ebb.taught"; static int _known = -1; int _now = -1, _shown; float _quiet, _for, _rest, _age, _was2 = 1, _was3 = 1; bool _foe; float _look; Unit _me;
+        const string Key = "ebb.taught"; const int Look = 2; int _again; static int _known = -1; int _now = -1, _shown; float _quiet, _for, _rest, _age, _was2 = 1, _was3 = 1; bool _foe; float _look; Unit _me;
         public PlayerAction? Action { get; private set; } public string Words { get; private set; }
         static int Known { get { if (_known < 0) _known = SaveSystem.ReadOnly ? 0 : PlayerPrefs.GetInt(Key, 0); return _known; } }
         static void Learn(int i) { if ((Known & 1 << i) != 0) return; _known |= 1 << i; if (!SaveSystem.ReadOnly) PlayerPrefs.SetInt(Key, _known); }
@@ -198,18 +220,19 @@ namespace Ebbfall
         public void Tick(SquadController sq, Unit me, float dt, bool quiet)
         {
             if (me == null) { Action = null; _now = -1; return; } if (me != _me) { _me = me; _was2 = me.SecondaryReady01; _was3 = me.AbilityReady01; } _age += dt; _rest -= dt; _quiet = quiet ? _quiet + dt : 0; if (me.SecondaryReady01 < _was2 - 0.2f) Learn(0); if (me.AbilityReady01 < _was3 - 0.2f) Learn(1); if (PlayerInput.Peek) Learn(2); _was2 = me.SecondaryReady01; _was3 = me.AbilityReady01;
-            if (_owed.HasValue) { _now = -1; _owedFor += dt; bool say = _owedFor > 9 && (quiet || Action.HasValue); Action = say ? _owed : null; Words = _owedWords; if (_owedFor > 19) _owedFor = -6; return; } if (_now < 0) Action = null; if (_now >= 0) { _for += dt; if ((Known & 1 << _now) != 0 || _for > 8) { if (_for > 8 && (_shown & 1 << (_now + 4)) != 0) Learn(_now); _shown |= _for > 8 ? 1 << (_now + 4) : 0; _now = -1; Action = null; _rest = 14; } return; }
+            if (_owed.HasValue) { _now = -1; _owedFor += dt; bool say = _owedFor > 9 && (quiet || Action.HasValue); Action = say ? _owed : null; Words = _owedWords; if (_owedFor > 19) { _owedFor = -6; if (++_again > 1) { _owed = null; Action = null; } } return; } if (_now < 0) Action = null; if (_now == Look && !quiet && _for > 0.2f) { if (_for > 2.5f) Learn(Look); _now = -1; Action = null; _rest = 25; return; }
+            if (_now == Look && _for > 6) Learn(Look); if (_now >= 0) { _for += dt; if ((Known & 1 << _now) != 0 || _for > 8) { if (_for > 8 && (_shown & 1 << (_now + 4)) != 0) Learn(_now); _shown |= _for > 8 ? 1 << (_now + 4) : 0; _now = -1; Action = null; _rest = 14; } return; }
             _look -= dt; if (_look <= 0) { _look = 0.5f; _foe = Unit.Nearest(me.Position, 15, Foe) != null; } if (_rest > 0 || _quiet < 1.2f || _age < 30) return;
             if ((Known & 1) == 0 && _foe && me.Secondary != null && me.SecondaryReady01 >= 1) Offer(0, PlayerAction.Secondary, Low(me.Secondary.Def.Name)); else if ((Known & 2) == 0 && _foe && _age > 55 && !string.IsNullOrEmpty(me.Def.Ability) && me.AbilityReady01 >= 1) Offer(1, PlayerAction.Ability, What(me.Def.Ability)); else if ((Known & 4) == 0 && !_foe && _age > 45 && _quiet > 5 && me.MissilesInbound == 0 && Time.time - me.LastHitAt > 6 && Unit.Nearest(me.Position, 26, Foe) == null) Offer(2, PlayerAction.Peek, "hold to see everything");
         }
         // ---- what the mission explained ----
         PlayerAction? _given, _owed; string _givenWords, _owedWords; bool _tried; float _owedFor; Vector2 _from; Unit _first; SquadOrder _order; int _shells;
-        public void Told(PlayerAction? a, string words) { if (a.HasValue) { _given = a; _givenWords = words; _tried = false; _owed = null; _from = new Vector2(1e6f, 0); } else { if (_given.HasValue && !_tried) { _owed = _given; _owedWords = _givenWords; _owedFor = 0; } _given = null; } }
+        public void Told(PlayerAction? a, string words) { if (a.HasValue) { _given = a; _givenWords = words; _tried = false; _owed = null; _from = new Vector2(1e6f, 0); } else { if (_given.HasValue && !_tried) { _owed = _given; _owedWords = _givenWords; _owedFor = 0; _again = 0; } _given = null; } }
         /// <summary>The job has moved on, so the old advice no longer fits.</summary>
         public void Forgive() { _owed = null; }
         public void Watch(SquadController sq, Unit me, float dt)
         {
-            var a = _given ?? _owed; if (!a.HasValue || me == null || _tried) return; if (_from.x > 1e5f) { _from = me.Position; _first = me; _order = sq.Order; _shells = sq.DeckGunCharges; _was = me.AbilityReady01; } bool did = a.Value switch { PlayerAction.Move => (me.Position - _from).sqrMagnitude > 4, PlayerAction.Primary => me.Control.Primary, PlayerAction.Secondary => me.Control.Secondary, PlayerAction.Ability => me.AbilityReady01 < _was - 0.2f, PlayerAction.Peek => PlayerInput.Peek, _ => me != _first || sq.Order != _order || sq.DeckGunCharges < _shells }; _was = me.AbilityReady01; if (!did) return; _tried = true; _owed = null;
+            var a = _given ?? _owed; if (!a.HasValue || me == null || _tried) return; if (_from.x > 1e5f) { _from = me.Position; _first = me; _order = sq.Order; _shells = sq.DeckGunCharges; _was = me.AbilityReady01; } bool did = a.Value switch { PlayerAction.Move => (me.Position - _from).sqrMagnitude > 4, PlayerAction.Primary => me.Control.Primary, PlayerAction.Secondary => me.Control.Secondary, PlayerAction.Ability => me.AbilityReady01 < _was - 0.2f, PlayerAction.Peek => PlayerInput.Peek, PlayerAction.Aim => true, _ => me != _first || sq.Order != _order || sq.DeckGunCharges < _shells }; _was = me.AbilityReady01; if (!did) return; _tried = true; _owed = null;
         }
         float _was;
         static readonly System.Predicate<Unit> Foe = u => u.Team == Team.Authority && !u.Hidden;

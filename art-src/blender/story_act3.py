@@ -21,14 +21,14 @@ def flood():
     J['spray'].update(sigma=1.0, size=.011, cell=.35, amb=(.022, .027, .034), fill=.08, sub=3, slabs=40, keys=[dict(dir=(-.85, .10, .40), c=(.86, .74, .56), soft=1.0), dict(dir=(.8, .25, .35), c=(.20, .27, .34), soft=1.0)])
     crack(W_, (3.2, 8.2), (8.5, 15.8), .16, 6, .22, 240, 7); crack(W_, (-3.2, 8.4), (-7.4, 15.6), .13, 8, .24, 240, 6)
     f = Vector(o) + Vector(n_) * 20; sea(.0, wind=6, dirn=250, height=1.2, seed=6, foam=.6, chop=.8, extra=front(f.x, f.y, 10, 22), m=water_mat('flood', deep='#262A26', milk='#6C6250', silted=.7, small=.012), near=1.6)
-    for x, y, z_, L in ((-41, 44, 9, W_(-2, -1, 9)), (36, 22, 10, W_(9, -1, 9))): floodlamp((x, y, z_), tuple(L), 60, 2600, (1, .84, .60) if x < 0 else (.74, .88, 1), reach=90, outer=7, spread=70, r=.13)
+    for x, y, z_, L in ((-41, 44, 9, W_(-2, -1, 9)), (36, 22, 10, W_(9, -1, 9))): floodlamp((x, y, z_), tuple(L), 60, 2600 if x < 0 else 1500, (1, .84, .60) if x < 0 else (.74, .88, 1), reach=90, outer=7, spread=70, r=.13)
     put('auth_floodlight', (-9.5, 21, -.8), 60, scale=1.2, roll=16); put('auth_pylon', (17, 27, -.9), 20, scale=1.2, roll=-17); put('hauler', (-8.2, 17.5, -.45), 205, roll=24, pitch=-14); put('bailiff', (6.8, 18.5, -.35), 140, roll=-30, pitch=10); kz = put('kestrel', (-3.4, 14.5, .02), 258); lamps(kz, 1.2, watts=60, reach=22, outer=14, air=4); put('crates', (1.2, 11.5, -.1), 40, roll=18); put('auth_crate', (-9.5, 12.5, -.25), 10, roll=-14, pitch=10); put('barrel', (2.6, 8.6, -.1), 0, roll=80); put('driftwood', (-2.8, 8.0, .02), 40); put('auth_office', (19, 37, -2.2), 190, roll=5)
 
 @panel
 def ridge():
     """From the ridge they watch it cover the road, and the wells, and the school."""
     LIT['k'] = 22; GROUND['dry'] = '#85755C'
-    stage('ridge', dict(sun=(78, -2.4), haze=2.4, clouds=[dict(cover=.34, size=1.7, base=2.2, top=2.9, density=17, stretch=2.6, wind=10, seed=113)], cirrus=dict(cover=.5, wind=150)), air=dict(b0=.0055, H=4, b1=.0004, gz=-5), skyk=.72, grade=dict(temp=-.36, tint=-1, sat=.55, ev=.2, amber=.3))
+    stage('ridge', dict(sun=(78, -2.4), haze=2.4, clouds=[dict(cover=.34, size=1.7, base=2.2, top=2.9, density=17, stretch=2.6, wind=10, seed=113)], cirrus=dict(cover=.5, wind=150)), air=dict(b0=.0055, H=4, b1=.0004, gz=-5), skyk=.72, grade=dict(temp=-.36, tint=-1, sat=.55, ev=.2, amber=.5))
     camera((.4, 0, 1.75), (-.2, 14, .72), 33); q = random.Random(7); lvl = -5.2
     bed = Bed(seed=121, swell=.35, rough=.14, ripple=.006)
     def rd(x, y, h, a): c = 8.2 + 1.6 * noise(x * .12, x * 0 + 2, 3) - .02 * x * x * .6; e = y - c; return h * .5 + .42 * np.exp(-((e + .6) / 2.2) ** 2) - 6.8 * sst(.4, 15, e) + .5 * noise(x * .3, y * .3, 9) * sst(0, 5, e) + .22 * np.maximum(-x - 2, 0) ** .9 * np.exp(-((e) / 6) ** 2)
@@ -61,7 +61,7 @@ def sluices():
 @panel
 def tide():
     """It came in at walking pace."""
-    stage('tide', dict(sun=(101, 6.5), haze=2.2, clouds=[dict(cover=.26, size=1.6, base=2.2, top=2.9, density=17, stretch=2.6, wind=0, seed=133)], cirrus=dict(cover=.5, wind=10)), skylight=1.3, air=dict(b0=.0095, H=2.2, b1=.0004, shafts=.4), grade=dict(temp=-.28, sat=.7, ev=.5))
+    stage('tide', disk=dict(on=1, r=.30, power=260, bloom=8), sky=dict(sun=(101, 6.5), haze=2.2, clouds=[dict(cover=.26, size=1.6, base=2.2, top=2.9, density=17, stretch=2.6, wind=0, seed=133)], cirrus=dict(cover=.5, wind=10)), skylight=1.3, air=dict(b0=.0095, H=2.2, b1=.0004, shafts=.4), grade=dict(temp=-.28, sat=.7, ev=.5))
     camera((0, 0, 1.25), (.2, 14, .60), 31); q = random.Random(4)
     bed = Bed(seed=131, swell=.10, scale=.09, rough=.035, ripple=.012, wave=.095, wind=78, wet=.35); bed.add(lambda x, y, h, a: h + .10 - .030 * np.clip(y - 3.3 - 1.3 * noise(x * .22, y * .05, 4) - .22 * x, -8, 60)); bed.build(silt('strand', dry='#9A8B70', wet='#403729'))
     sea(-.02, wind=2.6, dirn=268, height=.9, longest=3, seed=8, foam=0, near=2.2, shore=bed, nx=1900, ny=1900, m=water_mat('lip', deep='#232B28', milk='#6B6351', silted=.5, small=.004, rough=.03, scale=1.6))
@@ -100,7 +100,8 @@ def shore():
 
 def keyart(wide=False):
     LIT['k'] = 3.0
-    stage('title_key_wide' if wide else 'title_key', dict(sun=(154, 6.5), haze=2.8, clouds=[dict(cover=.26, size=1.6, base=2.4, top=3.2, density=18, stretch=2.2, wind=15, seed=5)], cirrus=dict(cover=.22, wind=20)), size=(5120, 2160) if wide else (3840, 2160), air=dict(b0=.0085, H=2.2, b1=.0004, shafts=.75), skylight=1.6, grade=dict(ev=.5, temp=-.20, sat=.82))
+    stage('title_key_wide' if wide else 'title_key', dict(sun=(154, 6.5), haze=2.8, clouds=[dict(cover=.26, size=1.6, base=2.4, top=3.2, density=18, stretch=2.2, wind=15, seed=5)], cirrus=dict(cover=.22, wind=20)), size=(5120, 2160) if wide else (3840, 2160), air=dict(b0=.0085, H=2.2, b1=.0004, shafts=.75), skylight=1.6, grade=dict(ev=.52, temp=-.12, sat=.84))
+    S.fill(222, 22, .12)
     bed = Bed(seed=3, swell=.35, plates=.8, cell=.8, salt=.25, pool=-.085)
     camera((0, 0, .85), (1.2, 20, 2.1), 32 * (3 / 4 if wide else 1))
     put('ferry_constancy', (13.6, 29, -.2), 205, roll=12)

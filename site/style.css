@@ -18,11 +18,11 @@ a { color: inherit }
 /* ---- hero: a film still that dissolves into the ground you are about to drive on ---- */
 #hero { position: absolute; inset: 0 0 auto; height: 100vh; height: 100svh; min-height: 560px; max-height: calc(15 * var(--u)); z-index: 3; color: var(--cream) }
 #hero picture { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(#000 74%, transparent); mask-image: linear-gradient(#000 74%, transparent) }
-#hero picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 9, 8, .80), rgba(10, 9, 8, .42) 38%, transparent 66%), linear-gradient(rgba(10, 9, 8, .25), transparent 30%) }
+#hero picture::after { content: ""; position: absolute; inset: 0; background: radial-gradient(90% 95% at 0 62%, rgba(10, 12, 16, .66), rgba(10, 12, 16, .34) 46%, transparent 76%) }
 #key { width: 100%; height: 100%; object-fit: cover; object-position: 60% 40%; display: block }
-.hero-in { position: relative; height: 100%; max-width: 1480px; margin: auto; padding: clamp(20px, 5vh, 70px) clamp(20px, 5vw, 80px); display: flex; flex-direction: column; justify-content: center }
+.hero-in { position: relative; height: 100%; max-width: max(1480px, 88vw); margin: auto; padding: clamp(20px, 5vh, 70px) clamp(20px, 5vw, 80px); display: flex; flex-direction: column; justify-content: center }
 h1, h2, .last, .drive b, .aside { font-family: Shoulders, Impact, sans-serif; font-weight: 900; text-transform: uppercase; line-height: .86; letter-spacing: -.005em; margin: 0 }
-h1 { font-size: clamp(96px, 19.5vw, 330px); margin-left: -.035em; text-shadow: 0 2px 2px rgba(0, 0, 0, .55), 0 14px 40px rgba(0, 0, 0, .5); -webkit-mask: url(img/ui_wear.webp) center/900px auto; mask: url(img/ui_wear.webp) center/900px auto }
+h1 { font-size: clamp(96px, 19.5vw, 330px); padding: .3em; margin: -.3em -.3em -.3em -.335em; text-shadow: 0 2px 2px rgba(0, 0, 0, .55), 0 14px 40px rgba(0, 0, 0, .5); -webkit-mask: url(img/ui_wear.webp) center/900px auto; mask: url(img/ui_wear.webp) center/900px auto }
 .tag { font-size: clamp(23px, 2.5vw, 38px); line-height: 1.22; font-weight: 700; margin: .7em 0 0; text-shadow: 0 1px 3px rgba(0, 0, 0, .8), 0 0 26px rgba(0, 0, 0, .6) }
 .fine { margin: 14px 0 0; text-shadow: 0 1px 3px rgba(0, 0, 0, .85), 0 0 18px rgba(0, 0, 0, .7) }
 .drive { position: absolute; right: clamp(20px, 5vw, 80px); bottom: 15%; margin: 0; text-align: right; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 20px rgba(0, 0, 0, .7) }
@@ -90,7 +90,7 @@ h1 { font-size: clamp(96px, 19.5vw, 330px); margin-left: -.035em; text-shadow: 0
   .house { width: 130vw }
   .pennant { width: 132px; left: 12px; top: 12px }
   .hero-in { justify-content: flex-end; padding-bottom: 17vh } .drive { display: none }
-  #hero picture::after { background: linear-gradient(transparent 18%, rgba(10, 9, 8, .82) 78%) }
+  #hero picture::after { background: linear-gradient(transparent 22%, rgba(10, 12, 16, .62) 62%, rgba(10, 12, 16, .5) 84%) } #key { object-position: 46% 40% }
   #dispatch { top: 92px }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } .flag, #dispatch, .paint { transition: none } }

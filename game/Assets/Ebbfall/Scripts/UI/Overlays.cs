@@ -14,7 +14,7 @@ namespace Ebbfall
         public ConfirmOverlay(string title, string body, string yes, Action act, string no = "Keep it") { _title = title; _body = body; _yes = yes; _act = act; _no = no; }
         protected override void Build()
         {
-            Borrow(); _show = Again ? 1 : Wait; _going = -1; float w = Host.Size.x, h = Host.Size.y; Root.Add(_all = Ui.Layer()); _all.style.opacity = Mathf.Clamp01(_show); _all.Add(_say = Ui.Layer()); var t = new SeaWord(_title, 118) { Wet = true }; t.At(112, h * 0.13f); _say.Add(t); var b = new SeaWord(_body, 46, null, SeaFace.Plain) { Wrap = Mathf.Min(1180, w - 240), Wet = true }; b.At(120, h * 0.13f + t.TextHeight + 12); _say.Add(b);
+            Borrow(); _show = Again ? 1 : Wait; _going = -1; float w = Host.Size.x, h = Host.Size.y; Root.Add(_all = Ui.Layer()); _all.style.opacity = Mathf.Clamp01(_show); _all.Add(_say = Ui.Layer()); var t = new SeaWord(_title, 118) { Wet = true }; t.At(112, h * 0.13f); _say.Add(t); var b = new SeaWord(_body, 46, null, SeaFace.Plain) { Wrap = Mathf.Min(1180, w - 240), Wet = true }.Even(); b.At(120, h * 0.13f + t.TextHeight + 12); _say.Add(b);
             _menu = new SeaMenu(Water, 84, Mathf.Min(112, h * 0.13f)); _menu.style.position = Position.Absolute; _menu.style.left = 116; _menu.style.top = Mathf.Max(h * 0.50f, h * 0.13f + t.TextHeight + b.TextHeight + 60); _menu.Add(_no, Host.Pop).ClickSound = "ui_back"; _menu.Add(_yes, () => { if (_going >= 0) return; _going = 0; _menu.Release(); Water.Splash(46, 320); Water.Level = Mathf.Max(Water.Level, 0.93f); Water.Pace = 0.07f; AudioDirector.PlayUi("drown_1", 0.6f); }); _all.Add(_menu); _all.Add(_menu.Buoy); FirstFocus = _menu.First;
             _all.Add(Hints((PlayerAction.Confirm, "Select", Choose), (PlayerAction.Back, _no, () => Back())));
         }
@@ -32,12 +32,12 @@ namespace Ebbfall
     public class DifficultyOverlay : UiScreen
     {
         SeaMenu _menu; VisualElement _all, _say; float _show, _gust; int _at = 1;
-        static readonly float[] Height = { 2.5f, 13, 33 }, Gloom = { 0, 0.16f, 0.52f }; internal static readonly string[] Note = { "Tougher rigs, and the Authority is slow to shoot.", "The way the crew would tell it.", "They hit hard, and nobody is coming to tow you." };
+        static readonly float[] Height = { 2.5f, 13, 33 }, Gloom = { 0, 0.16f, 0.52f }; internal static readonly string[] Note = { "Easy. Tougher rigs, and the Authority is slow to shoot.", "Normal. The way the crew would tell it.", "Hard. They hit hard, and nobody is coming to tow you." };
         protected override void Build()
         {
             Borrow(); _show = Again ? 1 : ConfirmOverlay.Wait; if (!Again) _at = 1; float h = Host.Size.y; Root.Add(_all = Ui.Layer()); _all.style.opacity = Mathf.Clamp01(_show); _all.Add(_say = Ui.Layer()); var t = new SeaWord("What is the sea doing?", 118) { Wet = true }; t.At(112, h * 0.13f); _say.Add(t); var b = new SeaWord("This is how hard the jobs are. Change it whenever you like, in Settings.", 42, null, SeaFace.Plain) { Wet = true }; b.At(120, h * 0.13f + t.TextHeight + 8); _say.Add(b);
             _menu = new SeaMenu(Water, 104, Mathf.Min(138, h * 0.13f)); _menu.style.position = Position.Absolute; _menu.style.left = 116; _menu.style.top = h * 0.42f; for (int i = 0; i < 3; i++) { var d = (Difficulty)i; _menu.Add(UiData.DifficultyNames[i], () => Begin(d), Note[i]); } _menu.Changed += i => { if (i == _at) return; _at = i; _gust = 0.5f; if (i == 2) AudioDirector.PlayUi("thunder_" + UnityEngine.Random.Range(1, 4), 0.4f); }; _all.Add(_menu); _all.Add(_menu.Buoy); FirstFocus = _menu.Item(_at);
-            _all.Add(Hints((PlayerAction.Confirm, "Cast off", Choose), (PlayerAction.Back, "Back", () => Back())));
+            _all.Add(Hints((PlayerAction.Confirm, "Start", Choose), (PlayerAction.Back, "Back", () => Back())));
         }
         public override void Tick(float dt)
         {
@@ -63,8 +63,8 @@ namespace Ebbfall
             Water = new SeaTide { Waves = 11, Pace = 0.075f, Dim = Again ? 0.36f : 0, Dusk = Again ? 0.5f : 0 }; Water.Jump(Again ? 0.6f : -0.07f); Root.Add(Water); Water.Snapshot(); Root.Add(_deck = Ui.Layer());
             var name = new SeaWord(def != null ? def.Title : "Paused", Mathf.Min(118, h * 0.11f)) { Wet = true }; name.At(112, h * 0.065f); _deck.Add(name);
             bool check = d != null && d.CheckpointStage > 0; int rows = check ? 5 : 4; float top = h * 0.065f + name.TextHeight + h * 0.045f, row = Mathf.Min(116, (h - top - 100) / rows); _menu = new SeaMenu(Water, Mathf.Min(84, row * 0.8f), row); _menu.style.position = Position.Absolute; _menu.style.left = 116; _menu.style.top = top; _deck.Add(_menu);
-            _menu.Add("Back to work", Resume); if (check) _menu.Add("Last checkpoint", () => Ask("Back to the last bell?", "What has happened since then is undone.", "Go back", Game.I.RetryCheckpoint)); _menu.Add("Start over", () => Ask("Start this job over?", "Everything since the first minute is undone.", "Start over", Game.I.RestartMission));
-            _menu.Add("Settings", () => Host.Push(new SettingsOverlay())); _menu.Add(skirmish ? "Go home" : "Leave the job", () => Ask("Leave them to it?", "Salvage picked up out here stays here.", "Leave", () => Game.I.LeaveMission(skirmish ? GameState.Title : GameState.Campaign)));
+            _menu.Add("Back to work", Resume); if (check) _menu.Add("Last checkpoint", () => Ask("Back to the last checkpoint?", "Everything since then is undone.", "Go back", Game.I.RetryCheckpoint)); _menu.Add("Start over", () => Ask("Start this job over?", "You go back to the first minute.", "Start over", Game.I.RestartMission));
+            _menu.Add("Settings", () => Host.Push(new SettingsOverlay())); _menu.Add(skirmish ? "Go home" : "Leave the job", () => Ask(skirmish ? "Go home?" : "Leave the job?", "You lose the salvage picked up out here.", "Leave", () => Game.I.LeaveMission(skirmish ? GameState.Title : GameState.Campaign)));
             _words.Clear(); for (int i = 0; i < _menu.Count; i++) _words.Add(_menu.Item(i).Q<SeaWord>()); _ride = new float[_words.Count]; FirstFocus = _menu.First;
             float x = Mathf.Max(w * 0.60f, 830); if (d != null && d.Objectives.Count > 0) { _hoist = new SignalHoist(d.Objectives, w - x - 20, h); _hoist.At(x, 0); _deck.Add(_hoist); } else _hoist = null;
             _bottle = new LogBottle(Host.Hud.Log, w, h); _deck.Add(_bottle); _deck.Add(_menu.Buoy); _bottle.X = w >= 1700 ? w * 0.53f : Mathf.Max(w * 0.50f, 735); _deck.Add(_bottle.Sheet); _deck.Add(_hints = Hints((PlayerAction.Confirm, "Select", Choose), (PlayerAction.Back, "Back to work", () => Back()))); _reading = false;
@@ -96,10 +96,12 @@ namespace Ebbfall
         public SignalHoist(List<Objective> jobs, float width, float height)
         {
             Fix(width, height); _rope = new SeaRope(new Vector2(X, -30), new Vector2(X, height + 30), 20, 1.005f); float y = 74;
-            foreach (var o in jobs)
+            // What has to be done now comes first, then the extras, then what is finished.
+            for (int rank = 0; rank < 3; rank++) foreach (var o in jobs)
             {
-                var r = new Row { Flag = SeaArt.Get(SeaFlags.For(o)), H = o.Optional ? 62 : 78, Y = y, Phase = y, Want = o.State == ObjectiveState.Active ? 1 : 0.14f, Lost = o.State == ObjectiveState.Failed }; float left = X + r.H / r.Flag.Aspect + 34; var n = new SeaWord(o.Text, 44) { Wet = true, Wrap = Mathf.Max(220, width - left - 10) };
-                string tally = o.State == ObjectiveState.Done ? "Done" : o.State == ObjectiveState.Failed ? "Lost" : o.Target > 0 ? Mathf.Min(o.Count, o.Target) + " of " + o.Target : o.Optional ? "If you can" : null; float tall = n.TextHeight + (tally != null ? 42 : 0); if (y + Mathf.Max(r.H, tall) > height - 110) break;
+                if (rank != (o.State != ObjectiveState.Active ? 2 : o.Optional ? 1 : 0)) continue;
+                var r = new Row { Flag = SeaArt.Get(SeaFlags.For(o)), H = o.Optional ? 62 : 78, Y = y, Phase = y, Want = o.State == ObjectiveState.Active ? 1 : 0.14f, Lost = o.State == ObjectiveState.Failed }; float left = X + r.H / r.Flag.Aspect + 34; var n = new SeaWord(o.Text, 44) { Wet = true, Wrap = Mathf.Max(220, width - left - 10) }.Even();
+                string tally = o.State == ObjectiveState.Done ? "Done" : o.State == ObjectiveState.Failed ? "Lost" : o.Target > 0 ? Mathf.Min(o.Count, o.Target) + " of " + o.Target : o.Optional ? "If you can" : null; float tall = n.TextHeight + (tally != null ? 42 : 0); if (y + Mathf.Max(r.H, tall) > height - 110) return;
                 n.At(left, y - 6); Add(n); if (tally != null) { var t = new SeaWord(tally, 38, o.State == ObjectiveState.Done ? SeaPaint.Glow : o.State == ObjectiveState.Failed ? SeaPaint.Coral : SeaPaint.Amber) { Wet = true }; t.At(left, y - 6 + n.TextHeight); Add(t); } _rows.Add(r); y += Mathf.Max(r.H, tall) + 42;
             }
         }

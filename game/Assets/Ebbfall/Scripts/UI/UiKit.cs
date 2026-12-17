@@ -27,8 +27,12 @@ namespace Ebbfall
         }
         /// <summary>Full-screen art is loaded per use so Resources.UnloadUnusedAssets can drop it again.</summary>
         public static Texture2D Story(string id) => string.IsNullOrEmpty(id) ? null : Resources.Load<Texture2D>("Art/Story/" + id);
-        /// <summary>A face. Say how many units tall it is drawn and small ones come from the light "_sm" picture.</summary>
-        public static Texture2D Portrait(string id, float unitsTall = 9999) { var t = unitsTall * Sea.PixelsPerUnit <= 340 ? Resources.Load<Texture2D>("Art/Portraits/" + id + "_sm") : null; return t != null ? t : Resources.Load<Texture2D>("Art/Portraits/" + id); }
+        /// <summary>The title picture in the cut that fits the window, so very wide screens get a sharp one with nothing important cut off.</summary>
+        public static Texture2D TitleArt { get { var s = UiRoot.I.Size; var t = s.x > s.y * 2 ? Story("title_key_wide") : null; return t != null ? t : Story("title_key"); } }
+        /// <summary>Where the sky ends in the title pictures, and where the sea stands against the hull in "float": 0 top of the picture, 1 foot. See SeaTide.PictureY.</summary>
+        public const float TitleHorizon = 0.548f, FloatLine = 0.75f;
+        /// <summary>A face, head and shoulders. The porthole it is put in frames the head.</summary>
+        public static Texture2D Portrait(string id) => Resources.Load<Texture2D>("Art/Portraits/" + id);
 
         /// <summary>Absolute, full-bleed, click-through layer.</summary>
         public static VisualElement Layer(string cls = null) { var e = new VisualElement { pickingMode = PickingMode.Ignore }; e.AddToClassList("layer"); if (!string.IsNullOrEmpty(cls)) e.AddToClassList(cls); return e; }

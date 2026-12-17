@@ -45,7 +45,9 @@ namespace Ebbfall
         const float FireOut = 0.80f, FireIn = 0.62f;
         /// <summary>Size of the picture in pixels; not the window's when the game is drawn into a texture.</summary>
         public static Vector2 View = new Vector2(1920, 1080);
-        static int _peek; static readonly int[] _seen = new int[16];
+        /// <summary>What a notch or rounded corner takes from each side, in pixels: left, top, right, bottom.</summary>
+        public static Vector4 Inset;
+        static int _peek; static readonly int[] _seen = new int[16]; static readonly double[] _since = new double[16];
 
         /// <summary>Follow the fingers for one frame. While not playing they only count as "the player is using touch".</summary>
         public static void Read(bool playing)
@@ -55,10 +57,11 @@ namespace Ebbfall
             var all = ts.touches; int n = Mathf.Min(all.Count, _seen.Length);
             for (int i = 0; i < n; i++)
             {
-                TouchControl t = all[i]; int id = t.touchId.ReadValue(); if (id == 0) continue; bool on = t.isInProgress, fresh = id != _seen[i];
-                if (on || fresh) Any = true; if (!playing) { _seen[i] = id; continue; }
-                // A quick tap can begin and end between two frames, so a finger is new when its number is, not when its phase says so.
-                if (fresh) { _seen[i] = id; Land(id, t.startPosition.ReadValue()); } if (on) Move(id, t.position.ReadValue()); else Lift(id);
+                TouchControl t = all[i]; int id = t.touchId.ReadValue(); if (id == 0) continue; double since = t.startTime.ReadValue(); bool on = t.isInProgress, fresh = id != _seen[i] || since != _since[i];
+                if (on || fresh) Any = true; _since[i] = since; if (!playing) { _seen[i] = id; continue; }
+                // A quick tap can begin and end between two frames, so a finger is new when its number or its start is, not when its phase says so. Some browsers give
+                // every single finger the same number, so the number alone is not enough.
+                if (fresh) { _seen[i] = id; Lift(id); Land(id, t.startPosition.ReadValue()); } if (on) Move(id, t.position.ReadValue()); else Lift(id);
             }
             float m = Aim.Push.magnitude; Firing = Aim.Active && m > (Firing ? FireIn : FireOut);
         }

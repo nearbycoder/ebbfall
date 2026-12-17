@@ -59,7 +59,7 @@ namespace Ebbfall
             var roads = new[] { NorthRoad, WestRoad, SouthRoad, Quay, NorthPier, SouthPier, MidPier };
             b.Strew(new[] { "kelp_dry", "kelp_dry", "rock_a", "driftwood" }, V(58, 50), 62, 120, 3.2f, roads, 4.2f).Strew(new[] { "coral_a", "coral_b", "coral_c", "kelp_dry" }, V(24, 72), 20, 26, 2.6f, roads, 4).Strew(new[] { "rock_a", "rock_b", "coral_a" }, V(96, 86), 22, 16, 4, roads, 4).Strew(new[] { "kelp_dry" }, V(96, 46), 24, 40, 2, roads, 3.4f).Strew(new[] { "driftwood", "tyre_stack", "kelp_dry" }, V(86, 18), 18, 14, 3, roads, 4);
 
-            b.Point("start", 58.6f, 7).Point("start1", 53, 46).Point("start2", 55, 47).Point("start3", 53, 48).Point("start4", 53, 48).Zone("square", Square.x, Square.y, 6).Zone("gate", 51.5f, 65.5f, 5).Zone("pond", 76, 46, 5).Zone("pans", 38, 38, 5);
+            b.Point("start", 58.6f, 13).Point("start1", 53, 46).Point("start2", 55, 47).Point("start3", 53, 48).Point("start4", 53, 48).Zone("square", Square.x, Square.y, 6).Zone("gate", 51.5f, 65.5f, 5).Zone("pond", 76, 46, 5).Zone("pans", 38, 38, 5);
         }
         /// <summary>A timber platform.</summary>
         static void Boards(MapBuilder b, float x0, float y0, float x1, float y1)

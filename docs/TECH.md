@@ -1,7 +1,7 @@
 # EBBFALL - Technical guide
 
 Unity **7000.0.0b1** (Unity 7 beta; tag `unity-6.3` is the last state on 6000.3.29f1), URP 2D 17.7, Input System 7, UI Toolkit. Linear colour. CoreCLR on desktop, IL2CPP on the web.
-Target: WebGL2 in desktop browsers at 60 fps, plus macOS (Apple silicon), Windows and Linux. Published on GitHub Pages: no file may reach 100 MB, and the host cannot send the headers web threads need.
+Target: WebGL2 in browsers at 60 fps (phones too, with their own picture file), plus macOS (Apple silicon), Windows and Linux. Published on GitHub Pages: no file may reach 100 MB, and the host cannot send the headers web threads need.
 
 Unity 7 features we use or may use: custom shaders on interface elements (`style.unityMaterial = new MaterialDefinition(mat)`, HLSL on `UnityUIE.cginc` in the editor's `CGIncludes`), interface filters
 (`FilterFunctionDefinition`, `backdropFilter`, `boxShadow`), PhysicsCore2D (`Unity.U2D.Physics`, incl. `PhysicsDestructor`). API docs: the `*.xml` files in `<editor>/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine/`.
@@ -34,7 +34,12 @@ tools/           Build, check and playtest scripts
 ## Everyday commands (run from the repo root)
 - `tools/check.sh` - type-check all C# in ~1 s. Run it after every edit.
 - `tools/unity.sh <workspace> Dev` - real build (about 1 min) in a private clone `.work/<workspace>`. Safe to run in parallel with other workspaces. Use your own workspace name. Never open Unity on `game/` directly.
-- `tools/play.sh <workspace> -mission sandbox -autopilot -seconds 30 -shotdir "$PWD/shots/<you>" -shotevery 5` - headless run with screenshots and a `DEVRESULT {...}` summary. `-screen Campaign` etc. for menus. See DevBoot.cs for flags. **Look at the screenshots.** Work is not done until it looks right in the running game.
+- `tools/play.sh <workspace> -mission sandbox -autopilot -seconds 30 -shotdir "$PWD/shots/<you>" -shotevery 5` - headless run with screenshots and a `DEVRESULT {...}` summary. `-screen Campaign` etc. for menus. **Look at the screenshots.** Work is not done until it looks right in the running game.
+- Flags: `-mission m01..m10|tidewatch|sandbox [-stage N] [-squad a,b,c] [-difficulty ..]`, `-screen Title|Campaign|Briefing|Garage|Debrief|Epilogue|Credits`, `-autopilot [-god] [-profile]`, `-seconds S`, `-shotdir DIR -shotevery S [-shotfrom S]`, `-res WxH -fps 60`, `-nohud`, `-device touch|pad|key`, `-uiscale 1` (otherwise the size saved on this machine counts), `-nodebris`. `-mission sandbox -stage 10` runs the in-game checks (about 7 minutes). With `-mission` or `-screen` time runs in fixed steps, so nothing is saved and the Fidelity ladder rests.
+- The same flags work in the browser: `?dev=-mission+m03+-autopilot`. `?pack=phone` or `?pack=desk` overrules which pictures are fetched.
+- `node tools/webtest.mjs <build dir> <out prefix> ...` plays a web build in a private headless Chrome: time to play, frame times, graphics memory by format, pictures, keys, touches (`--tap`, `--drag`, `--turn`), slow lines (`--mbps`, `--cpu`), other chips (`--mask s3tc,bptc` is a phone), a subfolder (`--sub ebbfall/play`). The options are listed at its top.
+- `swift tools/safaritest.swift <build dir> <out prefix> ...` does the same in Safari's engine, off screen, and prints what the page's process holds.
+- `tools/check.sh` compiles against `.work/_base`. After a change to `Packages/manifest.json` run `tools/unity.sh _base Dev` again, or code that uses a removed module passes the check and fails in the build.
 
 ## World conventions
 - 1 world unit ~ 1 metre. Ground plane = world XY, 1:1 on screen. Height z is drawn as +Y * 0.7002 (`Proj.HeightToY`).
@@ -58,6 +63,19 @@ Props are not rotated at runtime except `flat` ones (decals) since light is bake
 **Portraits/** `<character>.png` 768 x 960, transparent outside the bust shape allowed. **Story/** `<id>.png` 1920 x 1080.
 **Audio/Music/** `<id>_calm`, `<id>_combat` equal-length loops (OGG/WAV 44.1k stereo) or a single `<id>`. **Audio/Sfx/** `<id>.wav` mono, variants `<id>_1.wav`, `<id>_2.wav`...; `voice_<character>_<n>.wav`; `amb_*` stereo loops.
 Loading code must tolerate missing files (fallback shape or silence, one warning) so modules can land in any order.
+
+## Effects and speed
+- **Debris** (`FX/DebrisField*.cs`): the picture of whatever dies is cut up by `PhysicsDestructor`; each piece is a body in a private PhysicsCore2D world seen from above, with height, tumbling and floating added. At most 300 pieces; resting ones cost nothing. Without the module, plain shards take over.
+- **Fidelity** (`FX/Fidelity.cs`): the quality setting is the ceiling. While frames come late the picture goes down one rung at a time (grain, fine bloom, render scale 0.88, effects grade, then down to scale 0.5), and up again after a long steady stretch. World and effects code reads `Fidelity.Grade`, never the setting.
+
+## The web build
+`tools/unity.sh <ws> Web` (`UNITY_ARGS=-quick` for a fast, larger one without the phone file). Read the `BUILD web pack` lines and `size-report-WebGL*.txt` beside the build.
+- **Two picture files, one code base.** `Editor/WebTextures.cs` builds twice. Computers get crunched DXT and BC7. Phones cannot read those: the player would unpack every sheet to four bytes a pixel (566 MB of graphics memory in m03 instead of 222). They get ASTC with the sheets at 0.7 and the painted pages at 0.8, because the page renders at most 900 lines there (about 150 MB). `Fit` is called last in every import rule and turns the web settings into phone settings; a sheet that code cuts by pixel numbers must be listed there as `whole`. The pack step stops if the two builds do not share the same code.
+- **Packing** (`Editor/WebPack.cs`, `Editor/WebAudio.cs`): GitHub Pages cannot announce a Content-Encoding, so data and code are cut into gzipped pieces named after their contents. The page fetches them side by side, unpacks them with `DecompressionStream` and keeps them in the browser's cache. Sounds are encoded again with `afconvert`, so make releases on a Mac.
+- **The page** (`WebGLTemplates/Ebbfall/index.html`) picks the file (ASTC on handhelds and wherever DXT or BC7 is missing), waits for a tap on phones, holds the game while a phone is upright, keeps clear of the notch, and wakes the sound. It also works around two faults, both explained there: `invalidateFramebuffer` is kept from Safari (it cost 20 ms a frame), and Chrome's `WebAssembly.promising` is hidden from the engine (7000.0.0b1 stopped at the first touch). Try without them after every Unity update.
+
+## Releasing
+`tools/release.sh 1.0.0` on a Mac builds everything in `.work/release` (about 20 minutes) and writes `dist/ebbfall-1.0.0-{mac,windows,linux}.zip` (game, README.txt, licences), `dist/SHA256SUMS.txt` and `dist/pages`, which is the website with the game in `play/`. `PLATFORMS="Web"` builds only some, `PLATFORMS=none` only packs. It refuses files GitHub would refuse. The Mac app is sealed without a certificate, which macOS needs in order to offer "Open Anyway". Publishing is done by hand.
 
 ## Code rules
 - Namespace `Ebbfall`. Public surface in `Types.cs`, `GameEvents.cs`, `Unit.cs`, `World.cs`, `MissionScript.cs`, `SquadController.cs`, `Fx.cs`, `AudioDirector.cs` is a contract: you may add members, never change or remove them.

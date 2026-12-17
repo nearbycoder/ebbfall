@@ -52,7 +52,8 @@ namespace Ebbfall
         void Pop(bool now)
         {
             if (_stack.Count == 0) return; var top = _stack[_stack.Count - 1]; _stack.RemoveAt(_stack.Count - 1); float drain = now ? 0 : top.Screen.Drain();
-            if (drain > 0) { Ui.IgnorePicking(top.Screen.Root); _drains.Add(new Draining { Screen = top.Screen, Left = drain }); } else Clear(top.Screen);
+            // A page that is draining away keeps no key: Enter or pad A just after "Back to work" used to press the line that was still lit.
+            if (drain > 0) { if (_root.focusController?.focusedElement is VisualElement held && top.Screen.Root.Contains(held)) held.Blur(); Ui.IgnorePicking(top.Screen.Root); _drains.Add(new Draining { Screen = top.Screen, Left = drain }); } else Clear(top.Screen);
             if (_stack.Count == 0) Hud.Root.style.opacity = 1; Top?.Covered(false); if (top.Return != null && top.Return.panel != null) Focus(top.Return);
         }
         struct Draining { public UiScreen Screen; public float Left; } readonly List<Draining> _drains = new List<Draining>();

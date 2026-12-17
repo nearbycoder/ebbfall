@@ -6,20 +6,21 @@ namespace Ebbfall
     /// <summary>The Authority does not feed tape. Its words come out of a machine on white stock, a jerk at a time, letters already typed.</summary>
     public class HudSlip : SeaThing
     {
-        readonly HudPiece _p = HudArt.Get("slip"); readonly SeaText _t = new SeaText(), _n = new SeaText(), _no = new SeaText(); readonly SeaPen.Brush _ink = new SeaPen.Brush { Print = true, Stain = 0, Wear = 0.35f, Colour = new Color(0.085f, 0.135f, 0.42f) }, _head = new SeaPen.Brush { Print = true, Stain = 0, Wear = 0.45f, Colour = new Color(0.085f, 0.135f, 0.42f) }, _who = new SeaPen.Brush { Colour = SeaPaint.Cream }; float _w = 1080, _out, _step, _h = 170, _wait, _jerk, _t0, _hold; bool _on, _numbered; int _form = 7114; float _tail;
-        public float Tuck; public bool Open => _on; public bool Done => _out >= 1 && _t0 > _hold;
+        readonly HudPiece _p = HudArt.Get("slip"); readonly SeaText _t = new SeaText(), _n = new SeaText(), _no = new SeaText(); readonly SeaPen.Brush _ink = new SeaPen.Brush { Print = true, Stain = 0, Wear = 0.35f, Colour = new Color(0.085f, 0.135f, 0.42f) }, _head = new SeaPen.Brush { Print = true, Stain = 0, Wear = 0.45f, Colour = new Color(0.085f, 0.135f, 0.42f) }, _who = new SeaPen.Brush { Colour = SeaPaint.Cream }; float _w = 1080, _out, _step, _h = 170, _wait, _jerk, _t0, _hold; bool _on, _numbered; int _form = 7114; float _tail, _dry;
+        public float Tuck, NameAt = 34; public bool Open => _on; public bool Done => _out >= 1 && _t0 > _hold; public float Top => 230 - _h;
         public HudSlip(float width) { Width(width); }
         public void Width(float w) { if (_w == w) return; _w = w; Fix(w, 240); if (_on) Lay(_n.Text, _t.Text); }
-        public void Say(string who, string text, float seconds) { _on = true; _out = 0; _step = 0; _wait = 0.05f; _t0 = 0; _hold = seconds * 0.55f; _form += 1 + text.Length % 7; Lay(who, text); }
+        public void Say(string who, string text, float seconds) { _on = true; _dry = 1; _out = 0; _step = 0; _wait = 0.05f; _t0 = 0; _hold = seconds * 0.55f; _form += 1 + text.Length % 7; Lay(who, text); }
         void Lay(string who, string text)
         {
             float s = 44, room = _w - 150 - Tuck; _t.Set(text, s, SeaFace.Form, room, 0, 1.1f); while (_t.Height > 150 && s > 28) { s -= 2; _t.Set(text, s, SeaFace.Form, room, 0, 1.1f); }
             _n.Set(who, 56); _no.Set("Form " + _form, 24, SeaFace.Form); _h = Mathf.Max(132, _t.Height + 72); _tail = 0; float low = -1; for (int i = 0; i < _t.Count; i++) { if (_t.Glyphs[i].W <= 0) continue; if (_t.Y[i] > low + 4) { low = _t.Y[i]; _tail = 0; } _tail = Mathf.Max(_tail, _t.X[i] + s * 0.7f); } _numbered = _w - Tuck - _no.Width - 26 > 74 + _tail + 24;
         }
+        public void Resume() { _out = _step = 1; _t0 = _hold; }
         public void Roll() => _on = false;
         protected override bool Step(float dt)
         {
-            if (!_on) { if (_out <= 0) return false; _out = Mathf.MoveTowards(_out, 0, dt * 3.2f); return true; }
+            if (!_on) { if (_out <= 0) return false; _dry = Mathf.MoveTowards(_dry, 0, dt * 9); if (_dry <= 0) _out = Mathf.MoveTowards(_out, 0, dt * 3.2f); return true; }
             _t0 += dt; _jerk *= Mathf.Pow(0.80f, dt * 60); _wait -= dt; if (_step < 1 && _wait <= 0) { _step = Mathf.Min(1, _step + 0.115f); _wait = 0.055f; _jerk = 1; AudioDirector.PlayUi("ui_hover", 0.35f); } _out = Mathf.MoveTowards(_out, _step, dt * 4.5f); return true;
         }
         protected override void Paint(SeaPen pen)
@@ -27,7 +28,7 @@ namespace Ebbfall
             if (_out < 0.01f) return; float w = _w * _out, x0 = _w - w, y0 = 230 - _h, dy = _jerk * 2.5f * Sea.Jolt; pen.HudShadow(_p, _w + 8, y0 + _h * 0.5f + 15 + dy, w, 0, 1, 0.5f, 0.5f * _out);
             // The strip is pushed out from under the porthole, so it is drawn in three parts: torn head, middle, and what is still inside the machine.
             var uv = _p.Uv; float head = 120, hu = 0.10f; Part(pen, uv, 0, hu, x0, y0 + dy, Mathf.Min(head, w)); if (w > head) Part(pen, uv, hu, hu + (1 - hu) * Mathf.Clamp01((w - head) / (_w - head)), x0 + head, y0 + dy, w - head);
-            pen.Text(_t, x0 + 74, y0 + (_h - _t.Height) * 0.5f + 4 + dy, _ink); if (_out > 0.6f && _numbered) pen.Text(_no, _w - Tuck - _no.Width - 26, y0 + _h - 62 + dy, _head); pen.Alpha = Mathf.Clamp01(_out * 2 - 0.6f); pen.Text(_n, 34, y0 - 74, _who); pen.Alpha = 1;
+            pen.Alpha = _dry; pen.Ripple(0, 0, 0, _w, 0, 0, _w - Tuck * 0.5f); pen.Text(_t, x0 + 74, y0 + (_h - _t.Height) * 0.5f + 4 + dy, _ink); pen.Ripple(); if (_out > 0.6f && _numbered) pen.Text(_no, _w - Tuck - _no.Width - 26, y0 + _h - 62 + dy, _head); pen.Alpha = Mathf.Clamp01(_out * 2 - 0.6f) * _dry; pen.Text(_n, NameAt, y0 - 74, _who); pen.Alpha = 1;
         }
         void Part(SeaPen pen, Rect uv, float a, float b, float x, float y, float w) => pen.Image(HudArt.Sheet, new Rect(uv.x + uv.width * a, uv.y, uv.width * (b - a), uv.height), x, y, w, _h, 0, 0, 0);
     }
@@ -41,16 +42,20 @@ namespace Ebbfall
         public bool Yield; /// <summary>0 below the edge, 1 up. Others make room by it.</summary>
         public float Up => _in;
         public HudRadio() { pickingMode = PickingMode.Ignore; style.position = Position.Absolute; _pane.At(0, 0); Add(_slip); Add(_pane); Add(_name); _name.style.position = Position.Absolute; Ui.Show(this, false); }
-        /// <summary>Where the pane and its words stand when they are up, name included.</summary>
-        public Rect Area { get; private set; }
-        const float Pane = 344;
+        /// <summary>Where the pane and its words stand when they are up, name included. Longer lines stand taller.</summary>
+        public Rect Area { get { float up = _form ? _slipY + _slip.Top - 82 : _tapeY + _tape.Top - 80; return new Rect(_left - 12, _topY + Mathf.Min(up, _stack ? PaneAt : 0), _wide + 34, _size.y); } } float _left, _topY, _wide, _tapeY, _slipY; bool _stack;
+        /// <summary>The narrow way: the face stands over the near end of its own paper, which then has the whole width for words.</summary>
+        float PaneAt => (_form ? _slipY + _slip.Top : _tapeY + _tape.Top) + 34 - Pane * _pk; float _pk = 1;
+        const float Pane = 344; float _asked;
         /// <summary>How long the paper would be between these two lines.</summary>
         public static float Paper(float left, float right, float pane) => Mathf.Min(1060, right - left - (Pane - 84) * pane);
         /// <param name="left">Free from here</param><param name="right">to here.</param><param name="pane">Size of the porthole, 1 on a full-sized screen.</param><param name="type">Size of the words.</param>
         public void Layout(Vector2 size, float left, float right, float pane, float type)
         {
-            if (_tape != null && size == _size && _in > 0) { _later = (left, right, pane, type); return; } _later = null; _size = size; float w = Paper(left, right, pane); bool talking = _on; _slip.Tuck = 12 + 84 * pane; if (_tape == null || Mathf.Abs(w - _w) > 1 || type != _type) { _type = type; _tape?.RemoveFromHierarchy(); _tape = new SignalTape(w, type); Insert(0, _tape); _slip.Width(w); _w = w; } _tape.Tuck = _slip.Tuck;
-            float y = 172 * pane - 102, wide = w + (Pane - 84) * pane, tall = Pane * pane; _tape.At(0, y); _slip.At(0, y - 6); _nameY = y + 150; _pane.style.transformOrigin = new TransformOrigin(0, 0); _pane.style.scale = new Scale(new Vector3(pane, pane, 1)); _pane.style.left = w - 84 * pane; style.width = wide; style.height = tall; float x = right - wide, top = size.y - tall - (pane < 1 ? 14 : 26); style.left = x; style.top = top; Area = new Rect(x - 10, top + Mathf.Min(0, y - 10), wide + 40, size.y); if (talking && _last != null) Say(_last, _words);
+            if (_tape != null && size == _size && pane == _asked && _in > 0) { _later = (left, right, pane, type); return; } _later = null; _asked = pane; _size = size; float w = Paper(left, right, pane); _stack = w < 700; if (_stack) { pane *= 0.82f; w = Mathf.Min(1060, right - left); } _pk = pane; bool talking = _on; _slip.Tuck = _stack ? 0 : 12 + 84 * pane; if (_tape == null || Mathf.Abs(w - _w) > 1 || type != _type) { _type = type; _tape?.RemoveFromHierarchy(); _tape = new SignalTape(w, type); Insert(0, _tape); _slip.Width(w); _w = w; } _tape.Tuck = _slip.Tuck;
+            // The foot of the paper stays inside the glass's own height, so nothing of it hangs over the edge of the screen.
+            float tall = _stack ? 236 + Pane * pane : Pane * pane, y = _stack ? tall - 246 : tall * 0.855f - 224; _tapeY = y; _slipY = y - 6; _wide = _stack ? w : w + (Pane - 84) * pane; _tape.At(0, y); _slip.At(0, _slipY); _nameY = y + 150; _pane.style.transformOrigin = new TransformOrigin(0, 0); _pane.style.scale = new Scale(new Vector3(pane, pane, 1)); _pane.style.left = _stack ? 0 : w - 84 * pane; _pane.style.top = _stack ? PaneAt : 0; _tape.NameAt = _stack ? Pane * pane + 14 : 30; _slip.NameAt = _tape.NameAt + 4;
+            style.width = _wide; style.height = tall; _left = right - _wide; _topY = size.y - tall - (pane < 1 ? 14 : 26); style.left = _left; style.top = _topY; if (talking && _last != null) { Say(_last, _words); if (_words && _in > 0.5f) { if (_form) _slip.Resume(); else _tape.Resume(); } }
         }
         /// <summary>The crew changed while somebody was speaking: the paper gets its new length when the pane is down again.</summary>
         (float, float, float, float)? _later; DialogueLine _last;
@@ -58,27 +63,28 @@ namespace Ebbfall
         static bool Official(string id) => id == "stroud" || id == "lyle" || id == "dispatch";
         public void Say(DialogueLine l, bool words)
         {
-            _last = l; var c = CharacterCatalog.Get(l.Speaker); _on = true; _words = words; _form = Official(l.Speaker); _quiet = 0; _pane.Portrait = Ui.Portrait(l.Speaker, _pane.Glass * 2.2f); Ui.Show(_name, !words); float cps = Mathf.Max(40, l.Text.Length / Mathf.Max(0.8f, l.Seconds * 0.6f));
-            if (!words) { _tape.Roll(); _slip.Roll(); _name.Text = c.Name; _name.Colour = _form ? SeaPaint.Cream : SeaPaint.Coral; _name.style.left = _w - 100 - _name.TextWidth; _name.style.top = _nameY; } else if (_form) { _tape.Roll(); _slip.Say(c.Name, l.Text, l.Seconds); } else { _slip.Roll(); _tape.Say(c.Name, l.Text, cps); }
+            _last = l; var c = CharacterCatalog.Get(l.Speaker); _on = true; _words = words; _form = Official(l.Speaker); _quiet = 0; _pane.Portrait = Ui.Portrait(l.Speaker); Ui.Show(_name, !words); float cps = Mathf.Max(40, l.Text.Length / Mathf.Max(0.8f, l.Seconds * 0.6f));
+            if (!words) { _tape.Roll(); _slip.Roll(); _name.Text = c.Name; _name.Colour = _form ? SeaPaint.Cream : SeaPaint.Coral; _name.style.left = _stack ? _tape.NameAt : _w - 100 - _name.TextWidth; _name.style.top = _stack ? PaneAt + Pane * _pk * 0.5f - _name.TextHeight * 0.5f : _nameY; } else if (_form) { _tape.Roll(); _slip.Say(c.Name, l.Text, l.Seconds); } else { _slip.Roll(); _tape.Say(c.Name, l.Text, cps); } _paneWant = _stack ? PaneAt : 0;
         }
+        float _paneWant, _paneY;
         public void Hush() { _on = false; }
         public void Strike() { _on = false; _in = 0; _tape?.Roll(); _slip.Roll(); Ui.Show(this, false); }
         public void Tick(float dt)
         {
             if (_on) _quiet = 0; else _quiet += dt; bool up = !Duck && (_on || _quiet < 0.45f && _in > 0.01f && !Yield); if (!_on && _quiet > 0.3f) { if (_tape.Open) _tape.Roll(); if (_slip.Open) _slip.Roll(); }      // the pane stays for a breath, so two lines in a row do not pump it up and down
-            _pane.Talk = _on && (!_words || (_form ? !_slip.Done : !_tape.Done)) ? 1 : 0; float was = _in; _in = Sea.Ease(_in, up ? 1 : 0, up ? 0.13f : 0.11f, dt); if (_in < 0.004f && !up) { _in = 0; if (_later.HasValue) { var n = _later.Value; Layout(_size, n.Item1, n.Item2, n.Item3, n.Item4); } } if (_in != was) { Ui.Show(this, _in > 0); Ui.Move(this, 0, (1 - _in) * 430); }
+            _pane.Talk = _on && (!_words || (_form ? !_slip.Done : !_tape.Done)) ? 1 : 0; float was = _in; _in = Sea.Ease(_in, up ? 1 : 0, up ? 0.13f : 0.11f, dt); if (_in < 0.004f && !up) { _in = 0; if (_later.HasValue) { var n = _later.Value; Layout(_size, n.Item1, n.Item2, n.Item3, n.Item4); } } if (_in != was) { Ui.Show(this, _in > 0); Ui.Move(this, 0, (1 - _in) * 500); } if (_stack && Mathf.Abs(_paneY - _paneWant) > 0.3f) { _paneY = was <= 0.02f ? _paneWant : Sea.Ease(_paneY, _paneWant, 0.2f, dt); _pane.style.top = _paneY; }
         }
     }
 
     /// <summary>Words painted across the head of the screen, letter by letter like a stencil brush going over them: notices, bells, the name of something big.</summary>
     public class HudSpeech : SeaThing
     {
-        readonly SeaText _a = new SeaText(), _b = new SeaText(); readonly SeaPen.Brush _ba = new SeaPen.Brush(), _bb = new SeaPen.Brush { Wear = 0.3f }; float _shown, _alpha, _y, _t; bool _on; string _s1 = "", _s2 = ""; float _size = 66, _room = 1200, _from, _to = 1920; public float Lit;
+        readonly SeaText _a = new SeaText(), _b = new SeaText(); readonly SeaPen.Brush _ba = new SeaPen.Brush(), _bb = new SeaPen.Brush { Wear = 0.3f }; float _alpha, _y, _t; bool _on; string _s1 = "", _s2 = ""; float _size = 66, _room = 1200, _from, _to = 1920; public float Lit;
         public HudSpeech() { At(0, 0); }
         /// <summary>Where the words are while they are being read.</summary>
         public Rect Area => _on || _alpha > 0.05f ? new Rect(_mid - Wide * 0.5f, _y, Wide, _a.Height + (_b.Count > 0 ? _b.Height : 0)) : default; float Wide => Mathf.Max(_a.Width, _b.Width);
         /// <param name="from">The words stay right of this line</param><param name="to">and left of this one, as near the middle of the screen as that allows.</param>
-        public void Say(string main, string sub, Color colour, float y, float size, float from, float to) { _from = from; _to = to; _s1 = main ?? ""; _s2 = sub ?? ""; _size = size; _ba.Colour = colour; _bb.Colour = SeaPaint.Cream; _y = y; _on = true; _shown = 0; _alpha = 1; _t = 0; Lay(); Touch(); }
+        public void Say(string main, string sub, Color colour, float y, float size, float from, float to) { _from = from; _to = to; _s1 = main ?? ""; _s2 = sub ?? ""; _size = size; _ba.Colour = colour; _bb.Colour = SeaPaint.Cream; _y = y; _on = true; _alpha = 1; _t = 0; Lay(); Touch(); }
         public void Hush() => _on = false;
         /// <summary>The place is needed: the same words go on somewhere else.</summary>
         public void Shift(float y, float from, float to) { if (!_on) return; _y = y; _from = from; _to = to; _t = 0; Lay(); Touch(); }
@@ -89,10 +95,10 @@ namespace Ebbfall
             float s = _size; _room = _to - _from; for (; ; s -= 4) { _a.Set(_s1, s, SeaFace.Stencil, _room, 0.5f); if (_a.Lines < 2 || s <= _size * 0.72f) break; } _b.Set(_s2, Mathf.Max(38, s * 0.56f), SeaFace.Plain, _room, 0.5f); _mid = Mathf.Clamp(HudView.Size.x * 0.5f, _from + Wide * 0.5f, Mathf.Max(_from + Wide * 0.5f, _to - Wide * 0.5f));
         }
         protected override void Shown() => Lay();
-        protected override bool Step(float dt) { if (!_on && _alpha <= 0) return false; _t += dt; _shown += dt * Mathf.Max(38, _a.Count / 0.45f); _alpha = Mathf.MoveTowards(_alpha, _on ? 1 : 0, dt * 3.5f); _ba.Lit = Sea.Ease(_ba.Lit, Lit, 0.12f, dt); return true; }
+        protected override bool Step(float dt) { if (!_on && _alpha <= 0) return false; _t += dt; _alpha = Mathf.MoveTowards(_alpha, _on ? 1 : 0, dt * 3.5f); _ba.Lit = Sea.Ease(_ba.Lit, Lit, 0.12f, dt); return true; }
         protected override void Paint(SeaPen pen)
         {
-            if (_alpha <= 0) return; float x = _mid - _room * 0.5f; pen.Alpha = Sea.Smooth(0, 1, _alpha); float pop = 1 + 0.10f * Mathf.Exp(-_t * 9) * Sea.Motion; pen.Around(_mid, _y + _a.Height * 0.5f, 0, pop); pen.Text(_a, x - _mid, -_a.Height * 0.5f, _ba, _shown); pen.Home(); if (_b.Count > 0) { pen.Alpha *= Mathf.Clamp01(_t * 4 - 0.9f); pen.Text(_b, x, _y + _a.Height - 4, _bb); } pen.Alpha = 1;
+            if (_alpha <= 0) return; float x = _mid - _room * 0.5f; pen.Alpha = Sea.Smooth(0, 1, _alpha) * Mathf.Clamp01(_t * 8); float pop = 1 + 0.10f * Mathf.Exp(-_t * 9) * Sea.Motion; pen.Around(_mid, _y + _a.Height * 0.5f, 0, pop); pen.Text(_a, x - _mid, -_a.Height * 0.5f, _ba); pen.Home(); if (_b.Count > 0) { pen.Alpha *= Mathf.Clamp01(_t * 4 - 0.9f); pen.Text(_b, x, _y + _a.Height - 4, _bb); } pen.Alpha = 1;
         }
         float _mid = 960;
     }

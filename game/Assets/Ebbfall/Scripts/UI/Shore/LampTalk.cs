@@ -34,7 +34,7 @@ namespace Ebbfall
         {
             _lines = lines; _done = done; Act = Advance; ClickSound = null; _r = radius; _y = y; style.position = Position.Absolute; style.left = style.top = style.right = style.bottom = 0; Add(new Light { Of = this });
             foreach (var l in lines) { if (_seats.Exists(s => s.Id == l.Speaker) || _seats.Count == 4) continue; _seats.Add(new Seat { Id = l.Speaker }); } int n = _seats.Count; float gap = Mathf.Min(radius * 2.5f, page.x * 0.30f);
-            for (int i = 0; i < n; i++) { var s = _seats[i]; s.X = page.x * 0.5f + (i - (n - 1) * 0.5f) * gap; s.Glass = new Porthole(radius) { Portrait = Ui.Portrait(s.Id, radius * 1.5f), Charge = -1 }; s.Glass.At(s.X - radius, y - radius); s.Glass.usageHints = UsageHints.DynamicTransform; Add(s.Glass); }
+            for (int i = 0; i < n; i++) { var s = _seats[i]; s.X = page.x * 0.5f + (i - (n - 1) * 0.5f) * gap; s.Glass = new Porthole(radius) { Portrait = Ui.Portrait(s.Id), Charge = -1 }; s.Glass.At(s.X - radius, y - radius); s.Glass.usageHints = UsageHints.DynamicTransform; Add(s.Glass); }
             Add(new Light { Of = this, Above = true }); Add(_words); float size = Mathf.Clamp(page.y * 0.058f, 54, 64), wide = Mathf.Min(1480, page.x - 240), x = (page.x - wide) * 0.5f; _who = new SeaWord("", size * 1.42f, SeaPaint.Amber); _role = new SeaWord("", size * 0.74f, null, SeaFace.Plain); _say = new SeaWord("", size, null, SeaFace.Plain) { Wrap = wide, Leading = 1.14f }; _who.At(x, y + radius * 1.16f); _say.At(x, y + radius * 1.16f + size * 1.75f); _words.Add(_who); _words.Add(_role); _words.Add(_say);
         }
         void Next()

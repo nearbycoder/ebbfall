@@ -34,12 +34,15 @@ def camera(loc, look, lens=35, roll=0, shift=(0, 0), fstop=0, focus=None, near=.
     bpy.context.view_layer.update(); J['camera'] = dict(matrix=[list(r) for r in o.matrix_world], lens=lens, sensor=36.0, shift=list(shift)); return o
 def sunmap(center=(0, 20, 0), size=60, res=4096): J['_sunmap'] = (Vector(center), size, res)
 def light(kind, loc, energy, color=(1, .72, .42), r=.05, look=None, size=None, angle=None, blend=.35, cam=False):
-    l = bpy.data.lights.new('L', kind); l.energy = energy; l.color = color; o = bpy.data.objects.new('L', l); bpy.context.scene.collection.objects.link(o); o.location = loc; o.visible_camera = cam
+    l = bpy.data.lights.new('L', kind); l.energy = energy; l.color = color; o = bpy.data.objects.new('L', l); bpy.context.scene.collection.objects.link(o); o.location = loc; o.visible_camera = cam; o.visible_transmission = cam
     if kind == 'AREA': l.shape = 'RECTANGLE'; l.size, l.size_y = size
     else: l.shadow_soft_size = r
     if kind == 'SPOT': l.spot_size = math.radians(angle); l.spot_blend = blend
     if look is not None: o.rotation_euler = (Vector(look) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
     return o
+def fill(az, el, k=.15, soft=50, c=(1, .90, .78)):
+    """The grip's white sheet: a broad weak light from one side, k of the sun's strength. Never seen in pools."""
+    s = bpy.data.objects['Sun']; l = bpy.data.lights.new('Fill', 'SUN'); l.energy = s.data.energy * k; l.color = c; l.angle = math.radians(soft); o = bpy.data.objects.new('Fill', l); bpy.context.scene.collection.objects.link(o); a, e = math.radians(az), math.radians(el); o.rotation_euler = (-Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))).to_track_quat('-Z', 'Y').to_euler(); o.visible_glossy = False; return o
 def beam(p, look=None, c=(1, .8, .5), k=1.0, outer=14, inner=3, reach=40, g=.55, size=.06):
     """A shaft of light in the air (story_film draws it). Without look: a bare lamp's glow."""
     b = dict(p=list(p), c=[x * k for x in c], reach=reach, g=g, size=size)

@@ -7,7 +7,8 @@ Shader "Ebbfall/PropSprite"
         _MainTex ("Sprite", 2D) = "white" {}
         _Mode ("0 body, 1 shadow, 2 flat", Float) = 0
         _Float ("0 stands on the bottom, 1 floats high, between: how deep it rides", Float) = 0
-        _Sand ("Has a sand skirt", Float) = 0
+        _Sand ("Sand skirt: 1 rock, 2 fallen crane, 3 ship, 4 small tan thing lying in a ring of it", Float) = 0
+        _Keel ("Ships: how far above the footprint's front edge the hull meets the sand", Float) = 0
         _Lamp ("Has lit windows", Float) = 0
         _LampAt ("Lamp head: x, y, radius, 1 warm or 2 cold", Vector) = (0,0,0,0)
     }
@@ -26,7 +27,7 @@ Shader "Ebbfall/PropSprite"
             #pragma multi_compile _ USE_SHAPE_LIGHT_TYPE_1
             #include "EbbCommon.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
-            CBUFFER_START(UnityPerMaterial) float4 _MainTex_ST, _LampAt; float _Mode, _Float, _Sand, _Lamp; CBUFFER_END
+            CBUFFER_START(UnityPerMaterial) float4 _MainTex_ST, _LampAt; float _Mode, _Float, _Sand, _Lamp, _Keel; CBUFFER_END
             float _EbbNight;       // 0 day .. 1 night
             float4 _EbbFocus;      // screen position of the active rig (xy), its ground y, radius of the see-through circle (0 = off)
             // foot: half width and half depth of the footprint, roundness of its front edge, height of the prop
@@ -59,6 +60,12 @@ Shader "Ebbfall/PropSprite"
                     float wob = (EbbNoise(i.world.xy * 0.19 + _EbbClock.x * 0.035).r - 0.5) * 0.22 + sin(i.world.x * 4.1 + _EbbClock.x * 2.2) * 0.022;
                     // Rocks come with a ring of drifted sand. It lies on the ground, so it goes under first: warm pixels around the footprint (anywhere on the fallen crane, where pale tells it from rust).
                     float ring = length(i.local.xy / max(i.foot.xy, 0.1)); half sand = smoothstep(0.18, 0.215, 1 - sqrt(t.b / max(t.r, 0.001))) * (_Sand > 1.5 ? smoothstep(0.62, 0.74, t.g / max(t.r, 0.001)) * smoothstep(0.10, 0.18, t.g) : _Sand * smoothstep(0.65, 0.90, ring) * (1 - smoothstep(1.75, 2.1, ring)));
+                    if (_Sand > 2.5)
+                    {
+                        // Wrecks are as brown as the sand they lie in. Told apart by tone (drifted sand keeps to one narrow hue, rust and planks do not) and by place: below the keel line, or round the ends.
+                        float3 g = pow(abs(t.rgb), 0.4545); float br = g.b / max(g.r, 0.02), gr = g.g / max(g.r, 0.02), rise = i.local.y - front; half warm = smoothstep(0.70, 0.75, br) * (1 - smoothstep(0.90, 0.94, br)) * smoothstep(0.86, 0.885, gr) * (1 - smoothstep(0.95, 0.97, gr));
+                        half low = 1 - smoothstep(_Keel - 0.25, _Keel + 0.1, rise), ends = warm * smoothstep(0.82, 0.98, over) * max(1 - smoothstep(_Keel + 0.4, _Keel + 0.9, rise), smoothstep(0.50, 0.60, g.r)); sand = _Sand > 3.5 ? warm * smoothstep(0.70, 0.95, ring) : max(low, ends);
+                    }
                     float z = (i.local.y - front) / EBB_HEIGHT_TO_Y * (1 - smoothstep(1.02, 1.22, over)) * (1 - sand) + wob, under = depth - z;
                     half sub = saturate(under * 5.0), gone = 1 - exp(-max(0, under) * 1.5);
                     c = lerp(c, _EbbWaterDeep.rgb * EbbLight(i.screenUV) * 0.8, sub * (0.30 + 0.5 * gone)); a *= 1 - sub * saturate(gone * 1.05);

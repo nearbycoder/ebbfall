@@ -43,7 +43,7 @@ namespace Ebbfall
             b.Grade(new[] { V(75, 108), V(75, 105), V(75, 97) }, 6, Surface.Deck, new[] { Bed, Bed, 0.9f }, 1.6f);
             b.EachCell((p, s) => s != Surface.Deck && s != Surface.Road && Steep(b, p) ? Surface.Rock : s);
 
-            b.Point("start", 75, 9).Point("start1", 75, 25).Point("start2", 129.5f, 47).Point("start3", 20.5f, 47).Point("start4", 75, 30).Point("start5", 62, 119).Point("start6", 128, 108).Point("start7", 22, 108).Point("start8", 75, 47);
+            b.Point("start", 75, 13).Point("start1", 75, 25).Point("start2", 129.5f, 47).Point("start3", 20.5f, 47).Point("start4", 75, 30).Point("start5", 62, 119).Point("start6", 128, 108).Point("start7", 22, 108).Point("start8", 75, 47);
             b.Zone("crossroads", 75, 24, 8).Zone("yard", 75, 80, 18); Dress(b);
         }
         /// <summary>The grade of a road as the ground was before the canal was dug, so it crosses on a bank instead of dipping in.</summary>
@@ -86,7 +86,7 @@ namespace Ebbfall
             var keep = new[] { South, WestRoad, EastRoad, WestGate, EastGate }; foreach (var r in keep) b.Beside("decal_tracks", r, 7.5f, 0.6f, 4, 1e4f, null, 0.5f); foreach (var c in new[] { WestArm, EastArm }) b.Beside("decal_tracks", c, 9, -0.8f, 8, 1e4f, null, 0.5f);
             int from = b.Map.Props.Count; foreach (var (x, y, r, n) in new[] { (60, 30, 12, 8), (90, 26, 12, 8), (30, 32, 13, 9), (122, 24, 13, 9), (48, 14, 12, 7), (102, 15, 12, 7), (12, 20, 11, 7), (138, 18, 10, 7), (44, 46, 11, 8), (106, 44, 11, 8), (9, 48, 8, 5), (142, 50, 7, 4), (62, 60, 7, 3), (88, 60, 7, 3), (14, 118, 11, 7), (136, 118, 11, 7), (48, 107, 8, 5), (102, 107, 8, 5) }) b.Scatter(Stones, V(x, y), r, n / 2, 3.6f).Scatter(Weeds, V(x, y), r, n, 2.6f);
             foreach (var c in new[] { WestArm, EastArm, Stem }) b.Beside("kelp_dry", c, 11, 2.8f, 5, 1e4f, null, 3).Beside("driftwood", c, 17, -3, 9, 1e4f, null, 3);
-            for (int i = b.Map.Props.Count - 1; i >= from; i--) { var q = b.Map.Props[i]; float near = 99; foreach (var l in keep) near = Mathf.Min(near, MapBuilder.DistanceToLine(l, q.Pos, out _)); bool solid = q.Id.StartsWith("rock") || q.Id.StartsWith("coral"); if (near < (solid ? 4.6f : 2.8f) || solid && ToCanal(q.Pos) < 6 || solid && b.Map.SurfaceAt(q.Pos) == Surface.Deck || b.Map.SurfaceAt(q.Pos) == Surface.Road) b.Map.Props.RemoveAt(i); }
+            for (int i = b.Map.Props.Count - 1; i >= from; i--) { var q = b.Map.Props[i]; float near = 99; foreach (var l in keep) near = Mathf.Min(near, MapBuilder.DistanceToLine(l, q.Pos, out _)); bool solid = q.Id.StartsWith("rock") || q.Id.StartsWith("coral"); if (near < (solid ? 4.6f : 2.8f) || (solid || q.Id == "driftwood") && ToCanal(q.Pos) < (q.Pos.y > 100 ? 13 : 6) || solid && b.Map.SurfaceAt(q.Pos) == Surface.Deck || b.Map.SurfaceAt(q.Pos) == Surface.Road) b.Map.Props.RemoveAt(i); }
             foreach (var (x, y, n) in new[] { (27, 88, 3), (122, 74, 3), (66, 74, 3), (84, 74, 2), (49, 121, 2) }) for (int i = 0; i < n; i++) b.Prop(i % 2 == 0 ? "decal_oil" : "decal_crater", x + b.Rand(-4, 4), y + b.Rand(-3, 3), b.Rand(0, 360));
         }
     }

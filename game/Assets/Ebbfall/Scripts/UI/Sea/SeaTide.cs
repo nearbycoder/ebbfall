@@ -76,6 +76,13 @@ namespace Ebbfall
         }
         /// <summary>Height of the surface at x, in units from the top: the same sum the shaders draw.</summary>
         public float LineAt(float x) { float a = Waves * Sea.Motion, t = _clock; return (float.IsNaN(_line) ? _want : _line) * _size + (Mathf.Sin(x * 0.0051f + t * 1.1f) + 0.5f * Mathf.Sin(x * 0.0119f - t * 0.9f) + 0.16f * Mathf.Sin(x * 0.034f + t * 2.2f)) * a + SurgeAt(x); }
+        /// <summary>Where a height in the picture, 0 top to 1 foot, is on the screen, in units from the top: to lay the water against a horizon.</summary>
+        public float PictureY(float v) { float w = layout.width, h = layout.height; if (!(w > 8)) { w = UiRoot.I.Size.x; h = UiRoot.I.Size.y; } return h * ((v - 0.5f) / Tall(w / h) + 0.5f) + Drift.y; }
+        /// <summary>The same across: 0 the left edge of the picture, 1 the right.</summary>
+        public float PictureX(float u) { float w = UiRoot.I.Size.x, pa = w / UiRoot.I.Size.y, ta = _behind != null ? _behind.width / (float)_behind.height : pa; return w * ((u - 0.5f) * Zoom * (ta > pa ? ta / pa : 1) + 0.5f) + Drift.x; }
+        /// <summary>How far the picture can be moved up or down before its edge shows.</summary>
+        public float Slack { get { float w = UiRoot.I.Size.x, h = UiRoot.I.Size.y; return h * (1 / Tall(w / h) - 1) * 0.5f; } }
+        float Tall(float pa) { float ta = _behind != null ? _behind.width / (float)_behind.height : pa; return (ta > pa ? 1 : ta / pa) / Zoom; }
         /// <summary>Slope of the surface at x, for things that ride it.</summary>
         public float SlopeAt(float x) => (LineAt(x + 14) - LineAt(x - 14)) / 28;
         float SurgeAt(float x) { float f = Mathf.Clamp01(x / Mathf.Max(1, layout.width)) * (Nodes - 1.001f); int i = (int)f; return Mathf.Lerp(_y[i], _y[i + 1], f - i); }

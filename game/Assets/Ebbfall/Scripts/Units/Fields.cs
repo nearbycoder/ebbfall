@@ -35,7 +35,7 @@ namespace Ebbfall
         /// <summary>Buoy that repairs allies in range by `rate` of their hull per second.</summary>
         public void AddRepair(Vector2 at, float radius, float seconds, Team team, float rate)
         {
-            var ring = Proc.Renderer("buoy", _root, Proc.Ring(0.03f, 36, 0.5f), Proc.Unlit, Layers.Decal, 890); ring.transform.position = at; var body = Proc.Renderer("body", ring.transform, BuoySprite, Proc.Lit, Layers.World, Layers.SortY(at.y)); body.transform.localPosition = Vector3.zero; var lamp = Proc.Renderer("lamp", body.transform, Proc.Glow, Proc.Additive, Layers.World, Layers.SortY(at.y, 1)); lamp.transform.localPosition = new Vector3(0, 0.62f, 0);
+            var ring = Proc.Renderer("buoy", _root, Proc.Ring(0.03f, 36, 0.5f), Proc.Unlit, Layers.Decal, World.OverWater + 890); ring.transform.position = at; var body = Proc.Renderer("body", ring.transform, BuoySprite, Proc.Lit, Layers.World, Layers.SortY(at.y)); body.transform.localPosition = Vector3.zero; var lamp = Proc.Renderer("lamp", body.transform, Proc.Glow, Proc.Additive, Layers.World, Layers.SortY(at.y, 1)); lamp.transform.localPosition = new Vector3(0, 0.62f, 0);
             _buoys.Add(new Buoy { Go = ring.gameObject, Ring = ring, Lamp = lamp, P = at, R = radius, Life = seconds, Rate = rate, Team = team });
         }
         static Sprite BuoySprite => Proc.Make("buoy", 64, 96, 96, (x, y) =>
@@ -76,7 +76,7 @@ namespace Ebbfall
     /// <summary>Scrap left by wrecked machines. Rolls toward squad rigs that come close.</summary>
     public class Pickups
     {
-        class Scrap { public GameObject Go; public SpriteRenderer Body, Glow, Shadow; public Vector2 P, V; public float Z, Vz, Age; public int Value; public Unit Chase; }
+        class Scrap { public GameObject Go; public SpriteRenderer Body, Glow, Shadow; public Vector2 P, V; public float Z, Vz, Age, Leaving; public int Value; public Unit Chase; }
         readonly List<Scrap> _live = new List<Scrap>(); readonly Stack<Scrap> _free = new Stack<Scrap>(); readonly Transform _root; int _streak; float _streakT;
         const float Magnet = 5.5f;
         public Pickups(Transform root) { _root = new GameObject("Pickups").transform; _root.SetParent(root, false); }
@@ -87,12 +87,21 @@ namespace Ebbfall
         {
             int n = Mathf.Clamp(Mathf.CeilToInt(amount / 12f), 1, 14); for (int i = 0; i < n; i++)
             {
-                int v = amount / n + (i < amount % n ? 1 : 0); if (v <= 0) continue; var s = _free.Count > 0 ? _free.Pop() : Make(); s.P = at; s.Z = 0.5f; s.Vz = Random.Range(3.5f, 6.5f); s.V = Proj.Dir(Random.value * 360) * Random.Range(1.2f, 3.4f + n * 0.15f); s.Age = 0; s.Value = v; s.Chase = null; s.Go.SetActive(true); s.Body.sprite = Sprites[Random.Range(0, 3)]; _live.Add(s);
+                int v = amount / n + (i < amount % n ? 1 : 0); if (v <= 0) continue; var s = _free.Count > 0 ? _free.Pop() : Make(); s.P = at; s.Z = 0.5f; s.Vz = Random.Range(3.5f, 6.5f); s.V = Proj.Dir(Random.value * 360) * Random.Range(1.2f, 3.4f + n * 0.15f); s.Age = s.Leaving = 0; s.Go.transform.localScale = Vector3.one; s.Value = v; s.Chase = null; s.Go.SetActive(true); s.Body.sprite = Sprites[Random.Range(0, 3)]; _live.Add(s);
             }
             // Keep the field tidy: fold the oldest piece into a neighbour instead of losing it.
-            while (_live.Count > 70) { _live[1].Value += _live[0].Value; Recycle(0); }
+            while (_live.Count > 70 && _live[0].Leaving <= 0) { _live[1].Value += _live[0].Value; Recycle(0); }
         }
-        Scrap Make() { var b = Proc.Renderer("scrap", _root, null, Proc.Lit, Layers.World); return new Scrap { Go = b.gameObject, Body = b, Glow = Proc.Renderer("glow", b.transform, Proc.Glow, Proc.Additive, Layers.Decal, 880), Shadow = Proc.Renderer("shadow", b.transform, Proc.Glow, Proc.Unlit, Layers.Shadow) }; }
+        Scrap Make() { var b = Proc.Renderer("scrap", _root, null, Proc.Lit, Layers.World); return new Scrap { Go = b.gameObject, Body = b, Glow = Proc.Renderer("glow", b.transform, Proc.Glow, Proc.Additive, Layers.Decal, World.OverWater + 880), Shadow = Proc.Renderer("shadow", b.transform, Proc.Glow, Proc.Unlit, Layers.Shadow) }; }
+        /// <summary>
+        /// Everything still lying about goes on the books at once and without a sound: the pieces shrink away where they are. For endings that should stay
+        /// quiet, and for anything the player can no longer turn back for.
+        /// </summary>
+        public int SendHome()
+        {
+            int sum = 0; for (int i = _live.Count - 1; i >= 0; i--) { if (_live[i].Leaving > 0) continue; sum += _live[i].Value; _live[i].Value = 0; _live[i].Leaving = Random.Range(0.5f, 1.1f); _live[i].Chase = null; } _streak = 0; _streakT = 0;
+            if (sum > 0 && MissionDirector.I != null && !MissionDirector.I.Over) MissionDirector.I.AddSalvage(sum); return sum;
+        }
         void Recycle(int i) { var s = _live[i]; s.Go.SetActive(false); s.Chase = null; _live.RemoveAt(i); _free.Push(s); }
 
         public void Tick(float dt)
@@ -101,9 +110,9 @@ namespace Ebbfall
             var rigs = SquadController.I != null ? SquadController.I.Rigs : null;
             for (int i = _live.Count - 1; i >= 0; i--)
             {
-                var s = _live[i]; s.Age += dt;
+                var s = _live[i]; s.Age += dt; if (s.Leaving > 0) { s.Leaving -= dt; if (s.Leaving <= 0) { Recycle(i); continue; } s.Go.transform.localScale = Vector3.one * Mathf.Clamp01(s.Leaving * 2.5f); }
                 if (s.Z > 0 || s.Vz > 0) { s.Vz -= 15 * dt; s.Z += s.Vz * dt; if (s.Z <= 0) { s.Z = 0; s.Vz = s.Vz < -3 ? -s.Vz * 0.35f : 0; s.V *= 0.5f; } }
-                if (s.Chase == null || !s.Chase.Alive) { s.Chase = null; if (s.Age > 0.55f && rigs != null) { float b = Magnet * Magnet; for (int r = 0; r < rigs.Count; r++) { float d = (rigs[r].Pos - s.P).sqrMagnitude; if (d < b && !rigs[r].Sinking) { b = d; s.Chase = rigs[r]; } } } }
+                if (s.Chase == null || !s.Chase.Alive) { s.Chase = null; if (s.Leaving <= 0 && s.Age > 0.55f && rigs != null) { float b = Magnet * Magnet; for (int r = 0; r < rigs.Count; r++) { float d = (rigs[r].Pos - s.P).sqrMagnitude; if (d < b && !rigs[r].Sinking) { b = d; s.Chase = rigs[r]; } } } }
                 if (s.Chase != null)
                 {
                     Vector2 to = s.Chase.Pos - s.P; float d = to.magnitude; s.V = Vector2.MoveTowards(s.V, to / Mathf.Max(0.1f, d) * (16 + s.Chase.Velocity.magnitude), 60 * dt); s.Z = Mathf.MoveTowards(s.Z, 0.6f, 3 * dt); s.Vz = 0;

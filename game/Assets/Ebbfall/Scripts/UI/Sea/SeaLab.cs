@@ -56,7 +56,7 @@ namespace Ebbfall
         }
         void Tide()
         {
-            _tide = new SeaTide { Behind = Resources.Load<Texture2D>("UI/Sea/title_old"), PictureAbove = true, Dusk = 0.6f }; _tide.Jump(0.2f); Root.Add(_tide); var m = new SeaMenu(_tide); Put(m, 120, 200); foreach (var w in new[] { "Back to it", "Last checkpoint", "Start over", "Settings", "Leave" }) m.Add(w, () => _tide.Splash(40)); Root.Add(m.Buoy); FirstFocus = m.First;
+            _tide = new SeaTide { Behind = Ui.TitleArt, PictureAbove = true, Dusk = 0.6f }; _tide.Jump(0.2f); Root.Add(_tide); var m = new SeaMenu(_tide); Put(m, 120, 200); foreach (var w in new[] { "Back to it", "Last checkpoint", "Start over", "Settings", "Leave" }) m.Add(w, () => _tide.Splash(40)); Root.Add(m.Buoy); FirstFocus = m.First;
         }
         protected override void Closed() => _live.Clear();
     }
@@ -82,7 +82,7 @@ namespace Ebbfall
         /// <summary>Pools of shade behind the two clusters, so bright objects sit on any ground.</summary>
         sealed class Shade : SeaThing { public Shade() { style.position = Position.Absolute; style.left = style.right = style.top = style.bottom = 0; } protected override void Paint(SeaPen pen) { float h = contentRect.height; var c = new Color(0.03f, 0.03f, 0.035f); pen.Pool(215, h - 130, 420, 310, c, 0.62f, 0, 0.9f); pen.Pool(560, h - 60, 420, 170, c, 0.50f, 0, 0.9f); } }
         void OnGoal(Objective o) { if (o.State == ObjectiveState.Active) { string t = o.Target > 0 ? Mathf.Min(o.Count, o.Target) + " of " + o.Target : null; if (_flags.Find(o.Id) == null) _flags.Hoist(o.Id, SeaFlags.For(o), o.Text, t, o.Optional, _flags.Count * 2.6f); else _flags.Say(o.Id, o.Text, t); } else _flags.Lower(o.Id, o.State == ObjectiveState.Failed); }
-        void OnSay(DialogueLine l) { var c = CharacterCatalog.Get(l.Speaker); _tape.Say(c.Name, l.Text, 40, l.Speaker == "stroud" || l.Speaker == "dispatch"); _radio.Portrait = Ui.Portrait(l.Speaker, _radio.Glass * 2.2f); _talk = l.Seconds; }
+        void OnSay(DialogueLine l) { var c = CharacterCatalog.Get(l.Speaker); _tape.Say(c.Name, l.Text, 40, l.Speaker == "stroud" || l.Speaker == "dispatch"); _radio.Portrait = Ui.Portrait(l.Speaker); _talk = l.Seconds; }
         void OnHush() => _talk = Mathf.Min(_talk, 0.4f);
         void OnBoss(string unit, string title) { _bossName = unit; _boss = null; if (unit != null) _chain.Announce(title ?? unit, "", 5); }
         void OnBell(string id) { _bellUp = 2.6f; _bell.Ring(1, 0); }

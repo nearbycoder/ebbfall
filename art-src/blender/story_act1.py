@@ -42,14 +42,14 @@ def ebb_a():
 def ebb_b():
     """Decades on: the ferry where it settled, a town hung off it, lamps in the windows."""
     LIT['k'] = 14
-    stage('ebb_b', dict(sun=(150, -4.3), haze=2.2, clouds=[dict(cover=.30, size=1.8, base=2.4, top=3.1, density=16, stretch=2.4, wind=5, seed=12)], cirrus=dict(cover=.35, wind=10), stars=.08), air=dict(b0=.006, H=3.5, b1=.0004), grade=dict(temp=-.34, tint=-1.2, sat=.46, ev=-.02, amber=.34))
+    stage('ebb_b', dict(sun=(150, -4.3), haze=2.2, clouds=[dict(cover=.30, size=1.8, base=2.4, top=3.1, density=16, stretch=2.4, wind=5, seed=12)], cirrus=dict(cover=.35, wind=10), stars=.08), air=dict(b0=.006, H=3.5, b1=.0004), grade=dict(temp=-.34, tint=-1.2, sat=.46, ev=-.02, amber=1.0))
     camera((0, 0, .95), (1.3, 20, 2.9), 29)
     bed = Bed(seed=5, swell=.30, plates=.5, cell=.7, salt=.2, pool=-.10); bed.level(5, 30, 18, 9).level(-9, 13, 4, 3).level(-3.6, 12.2, 5.2, 2.5, .02).level(9, 13, 4, 3).mound(1.4, 5.2, 1.7, -.22, sx=1.7, rot=15); bed.tracks([(-2.2, 0), (-1.4, 6), (-2.6, 14), (-6, 22)], .55, .13); bed.build()
     f = put('ferry_constancy', (5.5, 30, 0), 197, roll=6); portholes(f, np.arange(-13, 12, 1.35), 4.05, 1, .62, seed=3, r=.095, k=6); portholes(f, np.arange(-12, 10.5, 1.35), 2.75, 1, .4, seed=5, r=.095, k=6); put('shack_b__2', (-.2, 21.2, 0), 200); put('shack_c', (6.4, 20.8, 0), 170); put('shack_a__3', (2.9, 22.0, 0), 185, scale=.95)
     many('shack_a', [(-10.2, 14.5, 0, 35)]); put('shack_b', (-13.5, 22, 0), 20); put('shack_c__2', (10.6, 13.2, 0), 205); put('shack_a', (14.5, 18.5, 0), 190); put('shack_a__2', (-5.8, 24, 0), 10); put('water_tower', (-16.5, 30, 0), 0); put('windmill', (19, 27, 0), 40); put('market_awning', (-7.0, 10.2, 0), 60); put('net_rack', (6.4, 9.4, 0), 25, bed=bed); put('barrel', (-4.9, 8.2, 0), 0, bed=bed); put('crates', (7.7, 7.4, 0), 40, bed=bed); put('flag_halyard', (-2.4, 19, 0), 0)
     lit_string((-9.0, 12.6, 2.5), (-3.2, 22.4, 4.3), 11, .7); lit_string((9.2, 11.6, 2.9), (2.6, 23.5, 4.8), 12, .8); lit_string((-5.4, 23.5, 2.7), (-2.0, 24.6, 3.4), 5, .2)
     for p, w in (((-9.3, 12.9, 1.5), 22), ((9.4, 11.9, 1.6), 22), ((-6.6, 9.9, 1.2), 14), ((1.5, 21.6, 1.7), 9), ((7.5, 22.0, 1.4), 9), ((12.8, 17, 1.5), 18), ((-4.6, 22.8, 1.5), 18)): lantern(p, 1, watts=w, reach=7)
-    fire = (-1.9, 10.6); cyl(.17, .42, (fire[0], fire[1], .21), M.rust2, None, n=20); [glowdot((fire[0] + U(-.1, .1), fire[1] + U(-.1, .1), .42 + i * .035), .075 - i * .011, (1, .38, .08), 7 - i) for i in range(6)]; light('POINT', (fire[0], fire[1], .75), 11, (1, .46, .15), .12); beam((fire[0], fire[1], .6), None, (1, .5, .18), 1.0, reach=5); mist((fire[0] + .35, fire[1] + .5, 2.3), (.45, .45, 1.6), .5, (.5, .5, .5), (.05, .025, .01), 1.6)
+    fire = (-1.9, 10.6); cyl(.17, .42, (fire[0], fire[1], .21), M.rust2, None, n=20); [setattr(glowdot((fire[0] + .12 * math.cos(i * 2.4) * (i % 3) / 2, fire[1] + .10 * math.sin(i * 2.4), .45 + .02 * (i % 4)), .040 - .0022 * i, (1, .36, .07), 4.5 - .3 * i), 'scale', (.75, .75, 2.1 + .5 * (i * 7 % 5) / 4)) for i in range(9)]; light('POINT', (fire[0], fire[1], .75), 11, (1, .46, .15), .12); beam((fire[0], fire[1], .6), None, (1, .5, .18), 1.0, reach=5); mist((fire[0] + .35, fire[1] + .5, 2.3), (.45, .45, 1.6), .5, (.5, .5, .5), (.05, .025, .01), 1.6)
     crowd([(-2.55, 10.35, 20, 'cap'), (-2.1, 11.3, -70, 'shawl'), (-1.15, 10.95, 200, 'hood'), (-1.45, 10.0, 125, 'child'), (3.0, 14.6, 200, 'walker'), (-3.9, 16.5, 100, 'shawl'), (-4.2, 16.9, 110, 'child'), (5.2, 19, 240, 'lantern'), (8.6, 12.0, 170, 'mechanic')], bed=bed); p = flame(COLSLAST('p_lantern')); lantern(p, 1, watts=5)
     stones(bed, 5000 * OPT['detail'], -5, 6, 1.5, 12, (.006, .05), seed=3)
 
@@ -102,7 +102,7 @@ def storm():
 def pilings():
     """The stilt town at dusk, over the only water it has left."""
     LIT['k'] = 18; GROUND['dry'] = '#5E5240'
-    stage('pilings', dict(sun=(96, -2.4), haze=2.4, clouds=[dict(cover=.30, size=1.3, base=2.4, top=3.1, density=16, stretch=2.6, wind=0, seed=45)], cirrus=dict(cover=.55, wind=20), stars=.12), air=dict(b0=.0075, H=3.5, b1=.0004), skyk=.48, grade=dict(temp=-.20, tint=-.5, sat=.56, ev=.0, amber=.36))
+    stage('pilings', dict(sun=(96, -2.4), haze=2.4, clouds=[dict(cover=.30, size=1.3, base=2.4, top=3.1, density=16, stretch=2.6, wind=0, seed=45)], cirrus=dict(cover=.55, wind=20), stars=.12), air=dict(b0=.0075, H=3.5, b1=.0004), skyk=.48, grade=dict(temp=-.20, tint=-.5, sat=.56, ev=.0, amber=1.0))
     camera((-.6, 0, 1.0), (.5, 18, 2.35), 30); q = random.Random(9)
     bed = Bed(seed=61, swell=.25, pool=-.06, ripple=.008); bed.add(lambda x, y, h, a: h - .34 * np.exp(-((x - .8 * np.sin(y * .12)) / (5.5 + .22 * y)) ** 4) + .10 * fbm(x * .35, y * .35, 4, .5, 2)); bed.build(silt('tidal', dry='#5E5240', wet='#26221C', chop=.0018))
     H = [('a', -6.2, 10.5, 25), ('c', 6.0, 9.6, 150), ('b', -5.4, 17.5, 10), ('a', 6.9, 16.6, 175), ('b', 2.6, 24, 200), ('c', -9.5, 24, 0), ('b', 10.5, 24.5, 160), ('a', -3.6, 28.5, 20), ('c', 5.6, 33, 190), ('b', -9, 36, 10), ('a', 12, 36, 200), ('c', .2, 41, 0), ('b', 7, 46, 170), ('a', -6, 48, 10), ('c', -14, 46, 0), ('b', 17, 50, 180), ('a', 1.5, 58, 0), ('b', -10, 62, 0), ('c', 11, 63, 0)]
@@ -119,13 +119,13 @@ def pilings():
 @panel
 def night_station():
     """Station Nine: searchlights over a drowned survey station, no moon."""
-    LIT['k'] = 22; GROUND['dry'] = '#4E4A42'
-    stage('night_station', dict(sun=(70, -8.5), haze=1.6, clouds=[dict(cover=.22, size=2.2, base=2.6, top=3.4, density=14, stretch=2.5, wind=0, seed=51)], stars=1.0), skylight=1.0, air=dict(b0=.010, H=2.6, b1=.0006, tint=(.7, .85, 1.1)), grade=dict(ev=-1.6, temp=-.1, sat=.8), beamair=dict(dens=.05, turb=.5, tf=.3))
+    LIT['k'] = 7; GROUND['dry'] = '#4E4A42'
+    stage('night_station', dict(sun=(70, -8.5), haze=1.6, clouds=[dict(cover=.22, size=2.2, base=2.6, top=3.4, density=14, stretch=2.5, wind=0, seed=51)], stars=1.0), skylight=1.0, air=dict(b0=.010, H=2.6, b1=.0006, tint=(.7, .85, 1.1)), grade=dict(exposure=16.64, ev=-1.2, temp=-.1, sat=.8), beamair=dict(dens=.05, turb=.5, tf=.3))
     camera((0, 0, .72), (1.0, 22, 2.7), 32); q = random.Random(2)
     bed = Bed(seed=71, swell=.3, pool=-.06, ripple=.008); bed.add(lambda x, y, h, a: h * (1 - .7 * sst(4, 9, y)) - .30 * sst(3.2, 8, y + 1.4 * noise(x * .3, y * .3, 4)) + .55 * sst(46, 70, y) + .22 * np.exp(-((x + 4.2) ** 2 + (y - 5) ** 2) / 3)); bed.build(silt('lake', dry='#35322B', wet='#171511', chop=.0022))
     put('survey_dome', (2.2, 27, -.15), 200, scale=1.5); put('survey_station', (-5.2, 30, -.1), 200, scale=1.25); put('radio_mast', (9.2, 31, -.3), 0, scale=1.25); put('auth_dish', (-11.5, 29, -.2), 210); put('tide_gauge', (-3.6, 19.5, -.6), 16, scale=.8); put('walkway_h', (6.6, 20.6, .05), 100); put('pier_piling', (9.5, 17, -.3), 0); put('auth_tank', (13.5, 33, -.2), 0); put('lamp_post', (-2.4, 24.4, 0), 0)
-    light('POINT', (2.2, 27, 2.0), 140, (.75, .92, 1), .9); light('AREA', (2.2, 25.4, 3.6), 70, (.75, .92, 1), look=(2.2, 18, 0), size=(3, 2)); beam((2.2, 26, 2.6), None, (.7, .9, 1), 6, reach=22, size=1.2)
-    for x, y, L in ((-15.5, 24, (3.0, 15, 0)), (14.2, 25, (-3.5, 13.5, 0)), (24, 46, (-30, 60, 26)), (-22, 48, (60, 75, 34))): h = put('ledger', (x, y, -.1), 0, 0, scale=1.25); p = (x, y - .3, 4.9); floodlamp(p, L, 420, 1800 if y < 30 else 4000, reach=80, outer=3.2, spread=10)
+    light('POINT', (2.2, 27, 2.0), 60, (.75, .92, 1), .9); light('AREA', (2.2, 25.4, 3.6), 24, (.75, .92, 1), look=(2.2, 18, 0), size=(3, 2)); beam((2.2, 26, 2.6), None, (.7, .9, 1), 6, reach=22, size=1.2)
+    for x, y, L in ((-15.5, 24, (3.0, 15, 0)), (14.2, 25, (-3.5, 13.5, 0)), (24, 46, (-30, 60, 26)), (-22, 48, (60, 75, 34))): h = put('ledger', (x, y, -.1), 0, 0, scale=1.25); p = (x, y - .3, 4.9); floodlamp(p, L, 420, 40 if y < 30 else 60, reach=80, outer=3.2, spread=10, dot=7500)
     k_ = put('sandpiper', (-3.1, 8.4, -.02), 62, 20, scale=1.0); put('kestrel', (-5.9, 6.4, .05), 55, 10, bed=bed)
     reeds(bed, 2600, [(-6.2, 5.6, 2.6, 1.5), (5.2, 4.6, 1.8, 1.2), (-2.2, 10.8, 1.0, .6), (7.5, 9, 2, 1)], seed=3)
     crowd([(-1.75, 7.3, 80, 'hood')], bed=bed)

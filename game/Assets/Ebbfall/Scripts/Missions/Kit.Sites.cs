@@ -102,25 +102,7 @@ namespace Ebbfall
                 int stage = k < 0.3f ? 3 : k < 0.55f ? 2 : k < 0.8f ? 1 : 0; if (stage <= s.Stage) continue; s.Stage = stage; var p = Standing(s); if (p == null) continue; Vector2 at = p.Position + Random.insideUnitCircle * p.Reach * 0.5f;
                 Fx.Play("impact_arc", at, 0, 2, 1.2f); Fx.Loop("sparks", at, 0.8f, 90, p.transform, 1.4f); Fx.Light(at, Spark, 9, 1.8f, 0.3f, 1.2f); AudioDirector.Play("impact_arc", at); if (stage == 2) Fx.Loop("smolder", at, 1.2f, 90, p.transform, 1.6f); if (stage == 3) Fx.Loop("fire_loop", at, 0.8f, 90, p.transform, 0.6f);
             }
-            TickDark(dt); TickDead(dt); TickWires(dt); TickWelder();
-        }
-        Unit _welder; int _welds;
-        /// <summary>An arc welder only looks for machines. Pointed at a site it shorts the thing out, which is what an engineer would do.</summary>
-        void TickWelder()
-        {
-            var rigs = SquadController.I != null ? SquadController.I.Rigs : null; if (rigs == null || Battle.I == null) return; for (int r = 0; r < rigs.Count; r++)
-            {
-                var u = rigs[r]; var w = u.Primary; if (w == null || w.Def.Projectile != ProjectileKind.Arc) continue; if (u != _welder) { _welder = u; _welds = w.Shots; return; } int n = w.Shots - _welds; _welds = w.Shots; if (n <= 0 || !u.Control.HasAim) return;
-                for (int i = 0; i < _all.Count; i++)
-                {
-                    var s = _all[i]; if (s.Down) continue; for (int k = 0; k < s.Parts.Count; k++)
-                    {
-                        var p = s.Parts[k]; if (p == null || p.Destroyed || p.DistanceTo(u.Control.AimPoint) > 1.6f || p.DistanceTo(u.Pos) > u.PrimaryRange) continue; var mz = u.Muzzle(false, w.Shots); Vector2 from = mz, dir = (p.Position - from).normalized, at = from + dir * Mathf.Max(0.5f, p.DistanceTo(from) + 0.5f);
-                        Battle.I.Shots.BoltLine(from, mz.z, at, 1.4f, 1); Fx.Play("impact_arc", at + Random.insideUnitCircle * 0.5f, 0, 1.1f, 1.4f); p.TakeDamage(new DamageInfo { Amount = w.Def.DamageAmount * u.DamageMultiplier * 4 * n, Kind = DamageKind.Arc, Source = u, Point = at, Direction = dir }); return;
-                    }
-                }
-                return;
-            }
+            TickDark(dt); TickDead(dt); TickWires(dt);
         }
         static readonly Color Spark = new Color(0.55f, 0.85f, 1);
         static Prop Standing(Site s) { foreach (var p in s.Parts) if (p != null && !p.Destroyed) return p; return null; }

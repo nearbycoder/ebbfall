@@ -44,7 +44,7 @@ namespace Ebbfall
             b.Ruts(Track, 6, 1e4f, 0.5f); var keep = new[] { Track, Causeway }; b.Strew(new[] { "driftwood", "rock_a", "coral_a", "coral_b" }, V(60, 52), 66, 70, 4, keep, 3.6f).Strew(new[] { "coral_c", "coral_a", "driftwood" }, V(60, 12), 50, 24, 3, keep, 3.4f);
             for (int i = b.Map.Props.Count - 1; i >= 0; i--) { var p = b.Map.Props[i]; if (p.Id == "rock_a" || p.Id == "driftwood" || p.Id.StartsWith("coral")) if ((p.Pos - Landing).magnitude < 4 || (p.Pos - V(56.6f, 22.6f)).magnitude < 2.8f || (p.Pos - Winch).magnitude < 4.5f || (p.Pos - V(62.5f, 55)).magnitude < 5 || p.Pos.y > 83 && p.Pos.x > 43 && p.Pos.x < 85 || Vector2.Distance(p.Pos, TideHut) < 6 || Vector2.Distance(p.Pos, Gauge) < 6) b.Map.Props.RemoveAt(i); }
 
-            b.Point("start", 108.5f, 13).Point("start1", Landing.x, Landing.y).Point("start2", Landing.x, Landing.y).Point("start3", 63, 54.6f).Point("start4", 70, 54.4f);
+            b.Point("start", 108.5f, 13).Point("start1", Landing.x, Landing.y).Point("start2", Landing.x, Landing.y).Point("start3", 63, 54.6f).Point("start4", 42.4f, 60.4f);
             b.Zone("landing", Landing.x, Landing.y, 4).Zone("isle", 62.5f, 54.8f, 4).Zone("winch", Winch.x, Winch.y, 3.4f).Zone("out", Out.x, Out.y, 6).Zone("tidehut", TideHut.x, TideHut.y - 1.6f, 3.4f).Zone("gauge", Gauge.x + 1.4f, Gauge.y - 1.6f, 3.4f);
         }
     }

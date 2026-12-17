@@ -47,7 +47,7 @@ namespace Ebbfall
         void Job()
         {
             _part = Part.Job; _heard = _m.Id; _talk = null; _t = 0; _line = 0; _refused = 0; _chalk.Clear(); _text.Clear(); Vector2 size = Host.Size; float w = size.x, h = size.y, s = Mathf.Min(h / 1080, w / 1720); float side = Side, room = w - side - 250;
-            string over = _m.IsSkirmish ? _m.Location + ", all night" : "Haul order " + _m.Number + ", " + _m.Location + ", " + (_m.Time ?? "").ToLowerInvariant(); var o = new SeaWord(over, 46, SeaPaint.Amber); o.At(104, h * 0.163f); Root.Add(o); var t = new SeaWord(_m.Title, 150 * s); if (t.TextWidth > room) t.Size = 150 * s * room / t.TextWidth; float y = h * 0.163f + o.TextHeight - 8 * s; t.At(98, y); Root.Add(t); y += t.TextHeight - 2 * s; foreach (var e in new[] { o, t }) { var k = e; if (Again) continue; k.style.opacity = 0; UiMotion.Play(k, 0.1f, 0.4f, a => { k.style.opacity = a; Ui.Move(k, -46 * (1 - UiMotion.Out(a)), 0); }); }
+            string over = _m.IsSkirmish ? _m.Location + ", all night" : "Haul order " + _m.Number + ", " + _m.Location + ", " + (_m.Time ?? "").ToLowerInvariant(); var o = new SeaWord(over, 46, SeaPaint.Amber); o.At(104, h * 0.163f); Root.Add(o); var t = new SeaWord(_m.Title, 150 * s); if (t.TextWidth > room) t.Size = 150 * s * room / t.TextWidth; float y = h * 0.163f + o.TextHeight - 8 * s; t.At(98, y); Root.Add(t); y += t.TextHeight - 2 * s + t.Tail * 0.8f; foreach (var e in new[] { o, t }) { var k = e; if (Again) continue; k.style.opacity = 0; UiMotion.Play(k, 0.1f, 0.4f, a => { k.style.opacity = a; Ui.Move(k, -46 * (1 - UiMotion.Out(a)), 0); }); }
             // The job in chalk, a line at a time.
             int n = _m.Goals.Length + (string.IsNullOrEmpty(_m.Optional) ? 0 : 1); float row = Mathf.Min(60 * s, (h * 0.585f - y) / Mathf.Max(1, n)), px = Mathf.Clamp(row * 0.86f, 34, 50);
             for (int i = 0; i < n; i++) { bool extra = i == _m.Goals.Length; var c = Shore.Chalked("", px); c.Colour = extra ? SeaPaint.Amber : Shore.Chalk; c.At(104, y + i * row); _chalk.Add(c); _text.Add(extra ? "If you can: " + char.ToLowerInvariant(_m.Optional[0]) + _m.Optional.Substring(1) : (i + 1) + ".  " + _m.Goals[i]); Root.Add(c); }
@@ -61,7 +61,7 @@ namespace Ebbfall
             float rx = eye.x + 74 * s; Root.Add(_count = new SeaWord("", 54, SeaPaint.Amber)); _count.At(rx, h * 0.598f); Root.Add(_about = new SeaWord("", 40, null, SeaFace.Plain) { Wrap = w - rx - 60 }); _about.At(rx, h * 0.598f + _count.TextHeight); _side = new Vector2(rx, h * 0.598f); Root.Add(_go = new HeadOut(this, Launch, Mathf.Min(150 * s, (w - rx - 60) / 3.55f))); _go.style.left = rx - 8; _go.style.top = h * 0.715f; FirstFocus = _go;
             Root.Add(_hints = Hints((PlayerAction.Confirm, "Head out", Choose), (PlayerAction.DeckGun, "Garage", Garage), (PlayerAction.Back, _m.IsSkirmish ? "Title" : "Chart", () => Back()))); if (Again) foreach (var c in _chalk) { c.Text = _text[_line++]; } Rehang(true); Look(null);
         }
-        void Terms(float side) { string gun = _m.DeckGunCharges == 0 ? "no deck gun" : "deck gun " + (_m.DeckGunCharges == 1 ? "once" : _m.DeckGunCharges == 2 ? "twice" : _m.DeckGunCharges + " times"); var c = Shore.Chalked(_m.ParTime > 0 && !_m.IsSkirmish ? "Good time " + Ui.Clock(_m.ParTime) + ", " + gun : char.ToUpperInvariant(gun[0]) + gun.Substring(1), 40); float room = Host.Size.x - 70 - _side.x + 24; if (c.TextWidth > room) c.Size = 40 * room / c.TextWidth; c.At(Host.Size.x - 70 - c.TextWidth, Host.Size.y * 0.168f + side - 2); Root.Add(c); c.style.opacity = 0; UiMotion.Play(c, Again ? 0 : 1.2f, 0.4f, k => c.style.opacity = k); }
+        void Terms(float side) { string gun = _m.DeckGunCharges == 0 ? "no deck gun" : "deck gun " + (_m.DeckGunCharges == 1 ? "once" : _m.DeckGunCharges == 2 ? "twice" : _m.DeckGunCharges + " times"); var c = Shore.Chalked(_m.ParTime > 0 && !_m.IsSkirmish ? "Good time " + Ui.Clock(_m.ParTime) + ", " + gun : char.ToUpperInvariant(gun[0]) + gun.Substring(1), 40); float room = Host.Size.x - 60 - _side.x; if (c.TextWidth > room) c.Size = 40 * room / c.TextWidth; c.At(_side.x, Host.Size.y * 0.168f + side - 2); Root.Add(c); c.style.opacity = 0; UiMotion.Play(c, Again ? 0 : 1.2f, 0.4f, k => c.style.opacity = k); }
         /// <summary>What a rig is for, in a few words.</summary>
         public static string Role(string rig) { var b = UnitCatalog.Get(rig).Blurb ?? ""; int dot = b.IndexOf('.'); return dot > 0 ? b.Substring(0, dot) : b; }
 
@@ -122,8 +122,8 @@ namespace Ebbfall
     class CrewRope : SeaThing
     {
         sealed class Rig { public string Id; public float X, Y, V, Hot, Shake, Fall = -1; public int Place = -1, Knot; public bool Lit, Gone; public Swing S; public float Wait; }
-        readonly SeaRope _rope; readonly SeaPiece _strand = SeaArt.Get("hawser"), _thin = SeaArt.Get("rope"), _ring = SeaArt.Get("ring"); readonly SeaPiece[] _tally = new SeaPiece[4]; readonly List<Rig> _r = new List<Rig>(); readonly Vector2 _a, _b; readonly Vector2[] _two = new Vector2[2]; readonly float _wide, _s, _full; readonly SeaTide _sea;
-        public CrewRope(Vector2 a, Vector2 b, float wide, float scale, SeaTide sea, int count) { _full = Mathf.Clamp01((count - 2) / 4f); _a = a; _b = b; _wide = wide; _s = scale; _sea = sea; _rope = new SeaRope(a, b, 24, 0.992f + 0.014f * _full); for (int i = 0; i < 4; i++) _tally[i] = SeaArt.Get("tally" + (i + 1)); At(0, 0); }
+        readonly SeaRope _rope; readonly SeaPiece _strand = SeaArt.Get("hawser"), _thin = SeaArt.Get("rope"), _ring = SeaArt.Get("ring"); readonly SeaPiece[] _tally = new SeaPiece[4]; readonly SeaWord[] _no = new SeaWord[4]; readonly List<Rig> _r = new List<Rig>(); readonly Vector2 _a, _b; readonly Vector2[] _two = new Vector2[2]; readonly float _wide, _s, _full; readonly SeaTide _sea;
+        public CrewRope(Vector2 a, Vector2 b, float wide, float scale, SeaTide sea, int count) { _full = Mathf.Clamp01((count - 2) / 4f); _a = a; _b = b; _wide = wide; _s = scale; _sea = sea; _rope = new SeaRope(a, b, 24, 0.992f + 0.014f * _full); for (int i = 0; i < 4; i++) { _tally[i] = SeaArt.Get("tally" + (i + 1)); Add(_no[i] = new SeaWord((i + 1).ToString(), 50 * scale)); _no[i].At(0, 0); _no[i].visible = false; _no[i].usageHints = UsageHints.DynamicTransform; } At(0, 0); }
         public int Add(string id, float x) { _r.Add(new Rig { Id = id, X = x, Knot = Mathf.Clamp(Mathf.RoundToInt((x - _a.x) / (_b.x - _a.x) * 23), 1, 22) }); return _r.Count - 1; }
         float Low => 96 * _s;
         /// <summary>place: 0.. in the crew, -1 stays behind.</summary>
@@ -143,8 +143,18 @@ namespace Ebbfall
                 if (r.Fall >= 0) { if ((r.Wait -= dt) > 0) continue; if (r.Fall == 0) { _rope.Pluck(r.Knot, new Vector2(0, -9)); AudioDirector.PlayUi("ui_open", 0.6f); } r.Fall += dt; r.V += 3600 * dt; r.Y += r.V * dt; if (!r.Gone && r.Y > 90 * _s) { r.Gone = true; _sea.Splash(46, r.X); AudioDirector.PlayUi("splash_large", 0.8f); } continue; }
                 float to = r.Place >= 0 ? -12 * r.Hot * _s : Low; for (float l = dt; l > 0; l -= 0.0167f) { float q = Mathf.Min(l, 0.0167f); r.V += ((to - r.Y) * 46 - r.V * 8.4f) * q; r.Y += r.V * q; } _rope.Load[r.Knot] += (r.Place >= 0 ? 0.9f : 0.25f) * (0.25f + 0.75f * _full);
             }
-            _rope.Step(dt, Sea.Wind * 0.5f * Sea.Motion); return true;
+            _rope.Step(dt, Sea.Wind * 0.5f * Sea.Motion); Numbers(); return true;
         }
+        /// <summary>The number stamped in the brass is hard to read, so the same number is painted over it.</summary>
+        void Numbers()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                Rig on = null; foreach (var r in _r) if (r.Place == i && r.Fall < 0) on = r; _no[i].visible = on != null; if (on == null) continue; var p = Hook(on); float a = Tilt(on); var n = _no[i];
+                n.style.rotate = new Rotate(new Angle(a, AngleUnit.Radian)); n.style.translate = new Translate(p.x + 30 * _s - Mathf.Sin(a) * 28 * _s - n.TextWidth * 0.5f, p.y + 14 * _s + Mathf.Cos(a) * 28 * _s - n.TextHeight * 0.5f);
+            }
+        }
+        static float Tilt(Rig r) => Mathf.Sin(Sea.T * 1.7f + r.X) * 0.07f * Sea.Motion + r.S.Angle - 0.12f;
         Vector2 Hook(Rig r) => _rope.At(Mathf.InverseLerp(_a.x, _b.x, r.X), out _);
         protected override void Paint(SeaPen pen)
         {
@@ -152,7 +162,7 @@ namespace Ebbfall
             pen.Pool(_b.x, _b.y, 46 * _s, 46 * _s, new Color(0.01f, 0.01f, 0.01f), 0.9f); _rope.Paint(pen, _strand, 19 * _s);
             foreach (var r in _r) { var p = Hook(r); if (r.Y > 3 && r.Fall < 0) { _two[0] = p; _two[1] = p + new Vector2(0, r.Y + 8); pen.Rope(_thin, _two, 2, 8 * _s); } pen.Shadow(_ring, p.x + 4, p.y + 8, 52 * _s, 0, 0.5f, 0.5f, 0.6f, 6); pen.Pic(_ring, p.x, p.y + 6 * _s, 52 * _s); }
             foreach (var r in _r) { var p = Hook(r); float shake = Mathf.Sin(r.Shake * 26) * 9 * r.Shake; pen.Wet = true; pen.Shade = r.Place < 0 ? -0.20f * (1 - r.Hot) : 0; pen.Expose = 0.16f + r.Hot * 0.22f; pen.Around(p.x + shake, p.y + r.Y - 2 * _s, r.S.Angle); Shore.Hung(pen, r.Id, 0, 0, _wide); pen.Home(); pen.Reset(); }
-            foreach (var r in _r) if (r.Place >= 0 && r.Fall < 0) { var p = Hook(r); float a = Mathf.Sin(Sea.T * 1.7f + r.X) * 0.07f * Sea.Motion + r.S.Angle; var t = _tally[Mathf.Clamp(r.Place, 0, 3)]; pen.Around(p.x + 30 * _s, p.y + 14 * _s, a - 0.12f); pen.Shadow(t, 4, 34 * _s, 66 * _s, 0, 0.5f, 0.5f, 0.6f, 8); pen.Expose = 0.25f; pen.Pic(t, 0, 28 * _s, 66 * _s); pen.Reset(); pen.Home(); }
+            foreach (var r in _r) if (r.Place >= 0 && r.Fall < 0) { var p = Hook(r); var t = _tally[Mathf.Clamp(r.Place, 0, 3)]; pen.Around(p.x + 30 * _s, p.y + 14 * _s, Tilt(r)); pen.Shadow(t, 4, 34 * _s, 66 * _s, 0, 0.5f, 0.5f, 0.6f, 8); pen.Expose = 0.25f; pen.Pic(t, 0, 28 * _s, 66 * _s); pen.Reset(); pen.Home(); }
         }
     }
 }

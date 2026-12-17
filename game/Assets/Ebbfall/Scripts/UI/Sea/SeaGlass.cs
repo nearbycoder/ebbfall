@@ -9,8 +9,8 @@ namespace Ebbfall
     /// </summary>
     public class Porthole : SeaThing
     {
-        readonly SeaPiece _frame = SeaArt.Get("porthole"), _glass = SeaArt.Get("glass"), _crack = SeaArt.Get("crack"), _crack2 = SeaArt.Get("crack2"), _hawser = SeaArt.Get("hawser"), _sand = SeaArt.Get("paper"), _knot = SeaArt.Get("knot");
-        readonly Vector2[] _arc = new Vector2[49]; Slosh _water = new Slosh(0.7f); float _full = 1, _shown = 1, _charge = 1, _wound = 1, _ready, _hit, _flash, _talk, _lamp, _swap = 1; UnitArt _rig, _next; Texture _face; Swing _sway;
+        readonly SeaPiece _brass = SeaArt.Get("porthole"), _glass = SeaArt.Get("glass"), _crack = SeaArt.Get("crack"), _crack2 = SeaArt.Get("crack2"), _hawser = SeaArt.Get("hawser"), _sand = SeaArt.Get("paper"), _knot = SeaArt.Get("knot");
+        readonly Vector2[] _arc = new Vector2[49]; Slosh _water = new Slosh(0.7f); float _full = 1, _shown = 1, _charge = 1, _wound = 1, _ready, _hit, _flash, _talk, _lamp, _swap = 1, _mist; UnitArt _rig, _next; Texture _face; Vector4 _frame; Swing _sway; readonly SeaText _sum = new SeaText(); readonly SeaPen.Brush _paint = new SeaPen.Brush { Wear = 0.2f }; int _said = -1;
         /// <summary>Radius of the brass ring in units.</summary>
         public readonly float R; public float Glass => R * 0.735f;
         public Porthole(float radius = 134) { R = radius; Fix(radius * 2, radius * 2); _sway = default; }
@@ -24,7 +24,9 @@ namespace Ebbfall
         /// <summary>Degrees, 90 is up.</summary>
         public float Heading = 90;
         /// <summary>A face behind the glass instead of a machine: a lamplit radio call.</summary>
-        public Texture Portrait { get => _face; set { if (_face == value) return; _face = value; Touch(); } }
+        public Texture Portrait { get => _face; set { if (_face == value) return; _face = value; _frame = Faces.Frame(value); _mist = 0.62f; Touch(); } }
+        /// <summary>Paint how much of the hull is left across the foot of the glass, as a percentage: the water shows it, this says it.</summary>
+        public bool Counted;
         /// <summary>The face is speaking: the lamp flickers with the voice. 0..1.</summary>
         public float Talk;
         public bool Ready => _charge >= 1;
@@ -35,18 +37,19 @@ namespace Ebbfall
         {
             _shown = Sea.Ease(_shown, _full, 0.06f, dt); _wound = Mathf.MoveTowards(_wound, Mathf.Max(0, _charge), dt * (_charge > _wound ? 0.9f : 3.5f)); _water.Step(dt); _sway.Step(dt, 11, 5); _hit *= Mathf.Pow(0.93f, dt * 60); _flash *= Mathf.Pow(0.95f, dt * 60); _ready = Sea.Ease(_ready, _charge >= 1 ? 1 : 0, 0.10f, dt); _talk = Sea.Ease(_talk, Talk, 0.25f, dt);
             if (_next != null) { _swap += dt * 3.4f; if (_swap >= 0.5f && _next != _rig) { _rig = _next; _water.Kick(0.35f); } if (_swap >= 1) { _swap = 1; _next = null; } }
-            float t = Sea.T; _lamp = Sea.Calm ? 0.78f : Mathf.Lerp(0.66f + 0.05f * Mathf.Sin(t * 5), 0.84f + 0.20f * Mathf.Sin(t * 31) * Mathf.Sin(t * 17 + 1), _talk); return true;
+            float t = Sea.T; _lamp = Sea.Calm ? 0.88f : Mathf.Lerp(0.84f + 0.03f * Mathf.Sin(t * 5), 0.95f + 0.10f * Mathf.Sin(t * 31) * Mathf.Sin(t * 17 + 1), _talk); _mist = Mathf.MoveTowards(_mist, 0, dt * 1.8f); if (Counted) { int n = _full <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(_full * 100)); if (n != _said) { _said = n; _sum.Set(Ui.Num(n) + "%", R * 0.36f); } _paint.Colour = _full < 0.34f ? SeaPaint.Coral : SeaPaint.Cream; } return true;
         }
+        protected override void Shown() => _said = -1;
         protected override void Paint(SeaPen pen)
         {
             float r = Glass, w = R * 2.29f, t = Sea.T, shake = _hit * Sea.Jolt; pen.Around(R + Mathf.Sin(t * 61) * shake * 4, R + Mathf.Cos(t * 53) * shake * 3, _sway.Angle * 0.12f);
-            pen.Shadow(_frame, R * 0.09f, R * 0.14f, w, 0, 0.5f, 0.5f, 0.72f, R * 0.22f); pen.Disc(0, 0, R * 0.9f, new Color(0.05f, 0.045f, 0.04f));
+            pen.Shadow(_brass, R * 0.09f, R * 0.14f, w, 0, 0.5f, 0.5f, 0.72f, R * 0.22f); pen.Disc(0, 0, R * 0.9f, new Color(0.05f, 0.045f, 0.04f));
             if (_charge >= 0 && _wound > 0.01f)
             {
                 int n = Mathf.Max(2, Mathf.RoundToInt(Mathf.Min(1, _wound) * 48) + 1); for (int i = 0; i < n; i++) { float a = 2.25f + i / 48f * Mathf.PI * 2.03f; _arc[i] = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (R * 1.085f); } pen.Heat = _ready * 0.16f * Sea.Lamp + _flash * 0.5f; pen.Expose = _ready * 0.35f + _flash * 0.6f; pen.Shade = -(1 - _ready) * 0.30f; pen.Rope(_hawser, _arc, n, R * 0.115f); if (_wound < 0.985f) pen.RopeEnd(_arc[n - 1], _arc[n - 1] - _arc[n - 2], R * 0.115f); pen.Pic(_knot, _arc[0].x, _arc[0].y, R * 0.50f, 2.25f + Mathf.PI * 0.5f); pen.Reset();
             }
             pen.Cut(0, 0, r);
-            if (_face != null) { pen.Face(_face, 0, 0, r, (Sea.Calm ? 0 : Mathf.Sin(t * 12) * 0.004f * _talk), _lamp, 0.28f + 0.10f * Mathf.Sin(t * 0.8f)); }
+            if (_face != null) { pen.Face(_face, 0, 0, r, _frame, Sea.Calm ? 0 : Mathf.Sin(t * 12) * 0.004f * _talk, _lamp, Sea.Smooth(0, 1, _mist)); }
             else
             {
                 pen.Tint = new Color(0.80f, 0.74f, 0.62f); pen.Pic(_sand, r * 0.1f, -r * 0.3f, r * 4.4f); pen.Tint = Color.white; pen.Pool(-r * 0.2f, -r * 0.3f, r * 1.5f, r * 1.5f, new Color(1, 0.93f, 0.77f), 0.10f, 1, 1);
@@ -54,8 +57,19 @@ namespace Ebbfall
                 if (_ready > 0.01f) pen.Pool(0, -r * 0.5f, r * 1.5f, r * 1.4f, new Color(1, 0.70f, 0.34f), (0.13f + _flash * 0.5f) * _ready * Sea.Lamp, 1, 1.6f);
                 _water.Paint(pen, 0, 0, r, _shown);
             }
-            pen.Uncut(); pen.Pic(_glass, 0, 0, r * 2); float crack = Mathf.Clamp01((0.50f - _shown) * 7); if (_face == null && crack > 0.01f) { pen.Alpha = crack; pen.Pic(_crack, 0, 0, r * 2); pen.Alpha = Mathf.Clamp01((0.26f - _shown) * 9); if (pen.Alpha > 0.01f) pen.Pic(_crack2, 0, 0, r * 2); pen.Alpha = 1; }
-            pen.Rim(0, 0, r, new Color(0.01f, 0.01f, 0.012f), 0.80f, 0.60f); if (_hit > 0.05f) pen.Pool(0, 0, r, r, new Color(1, 0.35f, 0.2f), _hit * 0.22f, 1, 0.8f); pen.Pic(_frame, 0, 0, w); pen.Home();
+            pen.Uncut(); pen.Alpha = _face != null ? 0.42f : 1; pen.Pic(_glass, 0, 0, r * 2); pen.Alpha = 1; float crack = Mathf.Clamp01((0.50f - _shown) * 7); if (_face == null && crack > 0.01f) { pen.Alpha = crack; pen.Pic(_crack, 0, 0, r * 2); pen.Alpha = Mathf.Clamp01((0.26f - _shown) * 9); if (pen.Alpha > 0.01f) pen.Pic(_crack2, 0, 0, r * 2); pen.Alpha = 1; }
+            pen.Rim(0, 0, r, new Color(0.01f, 0.01f, 0.012f), 0.80f, _face != null ? 0.80f : 0.60f); if (_hit > 0.05f) pen.Pool(0, 0, r, r, new Color(1, 0.35f, 0.2f), _hit * 0.22f, 1, 0.8f); pen.Pic(_brass, 0, 0, w); if (Counted && _said >= 0 && _rig != null) { pen.Pool(0, R * 0.79f, _sum.Width * 0.80f, R * 0.24f, new Color(0.02f, 0.02f, 0.022f), 0.62f); pen.Text(_sum, -_sum.Width * 0.5f, R * 0.79f - _sum.Height * 0.5f, _paint); } pen.Home();
+        }
+    }
+
+    /// <summary>Where each head is in its portrait, so that nobody loses a chin or a cap behind the brass, and how much light the face needs to be read at a glance.</summary>
+    static class Faces
+    {
+        /// <summary>x, y: middle of the head; z: half of what the glass shows; all in widths of the picture. w: light.</summary>
+        public static Vector4 Frame(Texture t)
+        {
+            string id = t == null ? "" : t.name; if (id.EndsWith("_sm")) return new Vector4(0.5f, 0.56f, 0.5f, 1.3f);
+            return id switch { "oda" => new Vector4(0.50f, 0.47f, 0.40f, 1.25f), "jory" => new Vector4(0.53f, 0.48f, 0.41f, 1.35f), "brakka" => new Vector4(0.565f, 0.50f, 0.40f, 2.0f), "ilse" => new Vector4(0.50f, 0.46f, 0.37f, 2.8f), "nan" => new Vector4(0.49f, 0.47f, 0.40f, 1.6f), "lyle" => new Vector4(0.53f, 0.50f, 0.37f, 1.6f), "stroud" => new Vector4(0.54f, 0.48f, 0.43f, 1.2f), "dispatch" => new Vector4(0.51f, 0.55f, 0.46f, 1.0f), "marshal" => new Vector4(0.50f, 0.48f, 0.45f, 1.9f), _ => new Vector4(0.5f, 0.5f, 0.45f, 1.3f) };
         }
     }
 

@@ -12,7 +12,7 @@ namespace Ebbfall
     /// </summary>
     public class SettingsOverlay : UiScreen
     {
-        static readonly string[] Pages = { "Sound", "Picture", "Comfort", "Steering", "Buttons" }; const float Line = 152; static int _page;
+        static readonly string[] Pages = { "Sound", "Picture", "Comfort", "Steering", "Controls" }; const float Line = 152; static int _page;
         sealed class Tab : SeaItem { public SeaWord Word; public Tab(Action a) : base(a) { tabIndex = -1; } }
         readonly Tab[] _tabs = new Tab[5]; VisualElement _deck, _head, _body; Buoy _buoy; SeaWord _help; float _show, _size = -1, _sizeWait, _buzz, _jolt, _in; RadioCheck _radio; SeaLantern _lamp; ButtonChart _chart;
         public SettingsOverlay() { if (int.TryParse(UiArgs.Get("setpage"), out int p)) _page = Mathf.Clamp(p, 0, 4); }
@@ -22,14 +22,15 @@ namespace Ebbfall
             // The browser or the window manager may have left full screen behind our back.
             if (!Application.isBatchMode) Save.Settings.Fullscreen = Screen.fullScreen; float w = Host.Size.x, h = Host.Size.y; _show = Again ? 1 : ConfirmOverlay.Wait; _size = -1; Borrow(); Water.LevelY = Line; Water.Pace = 0.06f; if (!Again) Water.Splash(30);
             Root.Add(_deck = Ui.Layer()); _deck.style.opacity = Mathf.Clamp01(_show); _deck.Add(_head = new VisualElement { pickingMode = PickingMode.Ignore }); _head.style.position = Position.Absolute; _head.style.left = 60; _head.style.top = 26; _head.style.flexDirection = FlexDirection.Row; _head.style.alignItems = Align.Center;
-            float word = w < 1500 ? 50 : 62, gap = 0; foreach (var n in Pages) gap += new SeaWord(n, word).TextWidth; gap = Mathf.Clamp((w - 120 - 196 - 80 - gap) / 5, 60, 116);      // the buoy sits in the gap _head.Add(Turner(PlayerAction.SwapPrev, -1));
+            float word = w < 1500 ? 50 : 62, gap = 0; foreach (var n in Pages) gap += new SeaWord(n, word).TextWidth; gap = Mathf.Clamp((w - 120 - 196 - 80 - gap) / 5, 60, 116);      // the buoy sits in the gap
+            _head.Add(Turner(PlayerAction.SwapPrev, -1));
             for (int i = 0; i < 5; i++) { int n = i; var t = _tabs[i] = new Tab(() => Turn(n)) { ClickSound = null }; t.style.height = 96; t.style.justifyContent = Justify.Center; t.style.paddingLeft = 16; t.style.paddingRight = gap; t.Word = new SeaWord(Pages[i], word); t.Add(t.Word); t.HotChanged += on => t.Word.Lit = on; _head.Add(t); }
             _head.Add(Turner(PlayerAction.SwapNext, 1)); _buoy = new Buoy(78); _deck.Add(_buoy);
             _deck.Add(_body = Ui.Layer()); _help = new SeaWord("", w < 1500 ? 32 : 38, null, SeaFace.Plain) { Wrap = Mathf.Max(420, w - 800) }; _help.style.position = Position.Absolute; _help.style.left = 120; _help.style.bottom = 34; _deck.Add(_help); _deck.Add(Hints((PlayerAction.Back, "Done", () => Back())));
-            Open(_page, false);
+            Turned(_page, false);
         }
         VisualElement Turner(PlayerAction key, int d) { var e = new VisualElement(); e.style.width = 84; e.style.height = 96; e.style.alignItems = Align.Center; e.style.justifyContent = Justify.Center; e.style.marginRight = 14; var g = new ControlGlyph(key, 56); e.Add(g); e.AddManipulator(new Clickable(() => { g.Pulse(); Turn(_page + d); })); void Sort() => g.style.visibility = PlayerInput.UsingTouch ? Visibility.Hidden : Visibility.Visible; e.RegisterCallback<AttachToPanelEvent>(_ => { ControlArt.Changed += Sort; Sort(); }); e.RegisterCallback<DetachFromPanelEvent>(_ => ControlArt.Changed -= Sort); return e; }
-        void Turn(int i) { i = (i + 5) % 5; if (i == _page) return; Commit(); AudioDirector.PlayUi("splash_small", 0.5f); Water.Splash(26, _tabs[i].worldBound.center.x); _buoy.Knock(0.8f); Open(i, true); Host.Focus(FirstFocus); }
+        void Turn(int i) { i = (i + 5) % 5; if (i == _page) return; Commit(); AudioDirector.PlayUi("splash_small", 0.5f); Water.Splash(26, _tabs[i].worldBound.center.x); _buoy.Knock(0.8f); Turned(i, true); Host.Focus(FirstFocus); }
 
         // ---- pages ----
         static string Pct(float v) => Mathf.RoundToInt(v * 100) + "%";
@@ -39,27 +40,27 @@ namespace Ebbfall
         void Slide(string name, float v, float min, float max, float inc, Func<float, string> fmt, Action<float> set, string help) => Row(new SoundingLine(name, v, min, max, inc, fmt, set, _name, _track, _text), help);
         void Switch(string name, bool v, Action<bool> set, string help) => Row(new CleatSwitch(name, v, set, _name, _text), help);
 
-        void Open(int page, bool move)
+        void Turned(int page, bool move)
         {
             _page = page; _body.Clear(); _radio = null; _lamp = null; _chart = null; FirstFocus = null; _in = move ? 0 : 1; float w = Host.Size.x, h = Host.Size.y; var s = Save.Settings; bool wide = w >= 1600; _name = wide ? 480 : 400; _track = wide ? 500 : 400; _text = wide ? 52 : 46; _step = Mathf.Clamp((h - Line - 150) / 5, 92, 128); _y = Line + 34;
             for (int i = 0; i < 5; i++) _tabs[i].Word.Colour = i == page ? SeaPaint.Amber : SeaPaint.Cream;
-            float side = 116 + _name + _track + 190, room = w - side - 60;
+            float side = 116 + _name + _track + 204, room = w - side - 60;
             switch (page)
             {
                 case 0:
                     Slide("Everything", s.Master, 0, 1, 0.1f, Pct, v => { Put(() => s.Master = v); AudioDirector.PlayUi("bell_2", 0.7f); }, "All the sound there is."); Slide("Music", s.Music, 0, 1, 0.1f, Pct, v => Put(() => s.Music = v), "The score.");
                     Slide("Guns and engines", s.Sfx, 0, 1, 0.1f, Pct, v => { Put(() => s.Sfx = v); AudioDirector.PlayUi("fire_cannon_light_" + UnityEngine.Random.Range(1, 4), 0.8f); }, "Machines, weapons, wind and water."); Slide("Radio voices", s.Radio, 0, 1, 0.1f, Pct, v => { Put(() => s.Radio = v); if (_radio != null) _radio.Call(); else AudioDirector.Voice("jory", "Radio check.", 0.8f); }, "How loud the crew is.");
-                    Switch("Radio in writing", s.Subtitles, v => { Put(() => s.Subtitles = v); _radio?.Call(); }, "Everything said on the radio, in words."); if (room > 330) { _radio = new RadioCheck(room, Mathf.Min(190, room * 0.36f, (h - Line - 350) * 0.5f)); _radio.style.left = side; _radio.style.top = Line + 60; _body.Add(_radio); } break;
+                    Switch("Subtitles", s.Subtitles, v => { Put(() => s.Subtitles = v); _radio?.Call(); }, "Everything said on the radio, in words."); if (room > 330) { _radio = new RadioCheck(room, Mathf.Min(190, room * 0.36f, (h - Line - 350) * 0.5f)); _radio.style.left = side; _radio.style.top = Line + 60; _body.Add(_radio); } break;
                 case 1:
-                    Slide("Detail", s.Quality, 0, 2, 1, v => v < 0.5f ? "Low" : v < 1.5f ? "Medium" : "High", v => Put(() => s.Quality = Mathf.RoundToInt(v)), "The most the picture will show. It eases off by itself if the machine struggles."); Switch("Full screen", s.Fullscreen, v => Put(() => s.Fullscreen = v), "Fill the whole screen.");
-                    Slide("Interface size", s.UiScale, 0.8f, 1.4f, 0.1f, Pct, v => { _size = v; _sizeWait = 0.45f; }, "Words, flags and dials. Takes hold when you let go."); break;
+                    Slide("Detail", s.Quality, 0, 2, 1, v => v < 0.5f ? "Low" : v < 1.5f ? "Medium" : "High", v => Put(() => s.Quality = Mathf.RoundToInt(v)), "How much is drawn. It drops by itself if the game runs slowly."); Switch("Full screen", s.Fullscreen, v => Put(() => s.Fullscreen = v), "Fill the whole screen.");
+                    Slide("Interface size", s.UiScale, 0.8f, 1.4f, 0.1f, Pct, v => { _size = v; _sizeWait = 0.45f; }, "Size of words, flags and dials. It changes when you let go."); break;
                 case 2:
                     Slide("Difficulty", (int)Save.Difficulty, 0, 2, 1, v => UiData.DifficultyNames[Mathf.RoundToInt(v)], v => { Save.Difficulty = (Difficulty)Mathf.RoundToInt(v); SaveSystem.Save(); _help.Text = DifficultyOverlay.Note[Mathf.RoundToInt(v)]; }, DifficultyOverlay.Note[(int)Save.Difficulty]); ((SoundingLine)FirstFocus).HotChanged += on => { if (on) _help.Text = DifficultyOverlay.Note[(int)Save.Difficulty]; };
                     Switch("Fewer flashes", s.ReduceFlashes, v => Put(() => s.ReduceFlashes = v), "Steady lamps, soft lightning, small waves."); Slide("Camera shake", s.ScreenShake, 0, 1, 0.1f, Pct, v => { Put(() => s.ScreenShake = v); _jolt = 1; }, "How hard blasts rattle the picture."); Switch("Bold markers", s.HighContrastMarkers, v => Put(() => s.HighContrastMarkers = v), "A yellow ring round your rig, and stronger outlines: ours orange, theirs blue."); Switch("Damage numbers", s.DamageNumbers, v => Put(() => s.DamageNumbers = v), "Show what each hit takes off.");
                     if (room > 200) { float lw = Mathf.Min(180, room * 0.5f), lx = side + room * 0.5f; _lamp = new SeaLantern(lw) { Reach = 2.1f }; _lamp.At(lx - lw * 0.5f, Line + 190); _body.Add(new Mooring(Water, lx, Line + 196)); _body.Add(_lamp); } break;
                 case 3:
-                    Slide("Aim assist", s.AimAssist, 0, 1, 0.1f, Pct, v => Put(() => s.AimAssist = v), "How strongly a stick or thumb is drawn to machines. The mouse is never helped."); Slide("Vibration", s.Vibration, 0, 1, 0.1f, Pct, v => { Put(() => s.Vibration = v); _buzz = 0.3f; Haptics.Push(0.6f, 0.4f, 0.25f); }, "The controller's kick, or the phone's buzz.");
-                    Switch("Swap sticks", s.SwapSticks, v => { Put(() => s.SwapSticks = v); ControlArt.Refresh(); }, "Left-handed: drive with the right, aim with the left."); Slide("Thumb buttons", s.TouchScale, 0.75f, 1.35f, 0.1f, Pct, v => Put(() => s.TouchScale = v), "Size of the rings and buttons on a touch screen."); break;
+                    Slide("Aim assist", s.AimAssist, 0, 1, 0.1f, Pct, v => Put(() => s.AimAssist = v), "Helps a stick or a thumb stay on a target. The mouse gets no help."); Slide("Vibration", s.Vibration, 0, 1, 0.1f, Pct, v => { Put(() => s.Vibration = v); _buzz = 0.3f; Haptics.Push(0.6f, 0.4f, 0.25f); }, "The controller's kick, or the phone's buzz.");
+                    Switch("Swap sticks", s.SwapSticks, v => { Put(() => s.SwapSticks = v); ControlArt.Refresh(); }, "Left-handed: drive with the right, aim with the left."); Slide("Touch buttons", s.TouchScale, 0.75f, 1.35f, 0.1f, Pct, v => Put(() => s.TouchScale = v), "Size of the rings and buttons on a touch screen."); break;
                 default: _chart = new ButtonChart(w, h, Line); _body.Add(_chart); FirstFocus = _chart.First; _help.Text = ""; break;
             }
         }
@@ -94,7 +95,7 @@ namespace Ebbfall
         public void Call() => _wait = 0.35f;
         public void Run(float dt)
         {
-            if (_wait > 0 && (_wait -= dt) <= 0) { var l = Lines[_next]; _next = (_next + 1) % Lines.Length; var c = CharacterCatalog.Get(l.who); _glass.Portrait = Ui.Portrait(l.who, _glass.Glass * 2.2f); _glass.Hit(0.2f); _who.Text = c.Name; _talk = Mathf.Max(1.2f, l.text.Length / 24f); if (SaveSystem.Data.Settings.Subtitles) _say.Type(l.text, 34); else _say.Text = ""; AudioDirector.Voice(l.who, l.text, _talk); }
+            if (_wait > 0 && (_wait -= dt) <= 0) { var l = Lines[_next]; _next = (_next + 1) % Lines.Length; var c = CharacterCatalog.Get(l.who); _glass.Portrait = Ui.Portrait(l.who); _glass.Hit(0.2f); _who.Text = c.Name; _talk = Mathf.Max(1.2f, l.text.Length / 24f); if (SaveSystem.Data.Settings.Subtitles) _say.Type(l.text, 34); else _say.Text = ""; AudioDirector.Voice(l.who, l.text, _talk); }
             _talk -= dt; _glass.Talk = _talk > 0 ? 1 : 0;
         }
     }
@@ -111,7 +112,7 @@ namespace Ebbfall
     /// <summary>What every button does: the controller itself with a line from each control to its name, the keys and the mouse, or the thumbs.</summary>
     class ButtonChart : VisualElement
     {
-        static readonly (PlayerAction key, string what)[] Left = { (PlayerAction.Secondary, "Second weapon"), (PlayerAction.SwapPrev, "Last rig"), (PlayerAction.Move, "Drive"), (PlayerAction.Slot1, "Pick a rig") }, Right = { (PlayerAction.Primary, "Main gun"), (PlayerAction.SwapNext, "Next rig"), (PlayerAction.Order, "Squad order"), (PlayerAction.DeckGun, "Deck gun"), (PlayerAction.Ability, "Rig's own trick"), (PlayerAction.Aim, "Aim") };
+        static readonly (PlayerAction key, string what)[] Left = { (PlayerAction.Secondary, "Second weapon"), (PlayerAction.SwapPrev, "Previous rig"), (PlayerAction.Move, "Drive"), (PlayerAction.Slot1, "Pick a rig") }, Right = { (PlayerAction.Primary, "Main gun"), (PlayerAction.SwapNext, "Next rig"), (PlayerAction.Order, "Squad order"), (PlayerAction.DeckGun, "Deck gun"), (PlayerAction.Ability, "Rig's special"), (PlayerAction.Aim, "Aim") };
         static readonly string[] Names = { "Controller", "Keyboard and mouse", "Touch" };
         sealed class Choice : SeaItem { public SeaWord Word; public Choice(Action a) : base(a) { } }
         readonly Choice[] _c = new Choice[3]; readonly VisualElement _page = new VisualElement(); readonly float _w, _h, _top; int _at = -1; public SeaItem First { get; }
@@ -145,11 +146,11 @@ namespace Ebbfall
         {
             bool touch = d == InputDeviceKind.Touch; var all = new List<(PlayerAction[] keys, string what)>
             {
-                (new[] { PlayerAction.Move }, touch ? "Drive: left thumb" : "Drive"), (new[] { PlayerAction.Aim }, touch ? "Aim: right thumb" : "Aim"), (new[] { PlayerAction.Primary }, touch ? "Main gun: past the ring" : "Main gun"), (new[] { PlayerAction.Secondary }, "Second weapon"), (new[] { PlayerAction.Ability }, "Rig's own trick"), (new[] { PlayerAction.DeckGun }, "Deck gun"), (new[] { PlayerAction.Order }, "Squad order"),
-                touch ? (new[] { PlayerAction.Slot1 }, "Change rig: tap its float") : (new[] { PlayerAction.SwapPrev, PlayerAction.SwapNext }, "Change rig"), (new[] { PlayerAction.Peek }, touch ? "See everything: two fingers" : "See everything, held"), (new[] { PlayerAction.Pause }, "Pause")
+                (new[] { PlayerAction.Move }, touch ? "Drive: left thumb" : "Drive"), (new[] { PlayerAction.Aim }, touch ? "Aim: right thumb" : "Aim"), (new[] { PlayerAction.Primary }, touch ? "Main gun: push past the ring" : "Main gun"), (new[] { PlayerAction.Secondary }, "Second weapon"), (new[] { PlayerAction.Ability }, "Rig's special"), (new[] { PlayerAction.DeckGun }, "Deck gun"), (new[] { PlayerAction.Order }, "Squad order"),
+                touch ? (new[] { PlayerAction.Slot1 }, "Change rig: tap its float") : (new[] { PlayerAction.SwapPrev, PlayerAction.SwapNext }, "Change rig"), (new[] { PlayerAction.Peek }, touch ? "See everything: two fingers" : "Hold to see everything"), (new[] { PlayerAction.Pause }, "Pause")
             };
             if (!touch) all.Insert(8, (new[] { PlayerAction.Slot1, PlayerAction.Slot2, PlayerAction.Slot3, PlayerAction.Slot4 }, "Pick a rig")); int rows = (all.Count + 1) / 2; float step = Mathf.Min(116, (_h - _top - 130) / rows), glyph = Mathf.Min(76, step - 12), col = touch ? Mathf.Min(860, (_w - 160) * 0.5f) : glyph * 2.4f + Mathf.Min(480, _w * 0.26f);
-            for (int i = 0; i < all.Count; i++) { bool right = i >= rows; float x = 116 + (right ? col : 0), y = _top + 4 + i % rows * step, keys = glyph * (touch ? 1.3f : right ? 4.4f : 2.4f); var g = new VisualElement { pickingMode = PickingMode.Ignore }; g.style.position = Position.Absolute; g.style.left = x; g.style.top = y; g.style.width = keys; g.style.flexDirection = FlexDirection.Row; foreach (var k in all[i].keys) g.Add(new ControlGlyph(k, glyph, d)); _page.Add(g); var n = new SeaWord(all[i].what, _w < 1500 ? 42 : 50); n.At(x + keys + 18, y + glyph * 0.5f - n.TextHeight * 0.5f); _page.Add(n); }
+            for (int i = 0; i < all.Count; i++) { bool right = i >= rows; float x = 116 + (right ? col : 0), y = _top + 4 + i % rows * step, keys = glyph * (touch ? 1.3f : right ? 4.4f : 2.4f); var g = new VisualElement { pickingMode = PickingMode.Ignore }; g.style.position = Position.Absolute; g.style.left = x; g.style.top = y; g.style.width = keys; g.style.flexDirection = FlexDirection.Row; if (!touch) g.style.justifyContent = Justify.FlexEnd; foreach (var k in all[i].keys) g.Add(new ControlGlyph(k, glyph, d)); _page.Add(g); var n = new SeaWord(all[i].what, _w < 1500 ? 42 : 50); n.At(x + keys + 24, y + glyph * 0.5f - n.TextHeight * 0.5f); _page.Add(n); }
         }
     }
 }

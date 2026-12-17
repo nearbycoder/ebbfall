@@ -13,7 +13,7 @@ namespace Ebbfall.EditorTools
             if (!assetPath.StartsWith("Assets/Ebbfall/Resources/UI/Shore/")) return; var t = (TextureImporter)assetImporter; string n = System.IO.Path.GetFileNameWithoutExtension(assetPath); bool mips = n == "crew" || n == "toys", clear = mips || n.StartsWith("rig_") || n.StartsWith("parts_");
             t.textureType = TextureImporterType.Default; t.npotScale = TextureImporterNPOTScale.None; t.wrapMode = TextureWrapMode.Clamp; t.isReadable = false; t.anisoLevel = 1; t.mipmapEnabled = mips; t.filterMode = mips ? FilterMode.Trilinear : FilterMode.Bilinear; t.alphaIsTransparency = clear; t.alphaSource = clear ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
             if (n == "ground") { t.sRGBTexture = false; One(t, "Standalone", TextureImporterFormat.RGB24); One(t, "WebGL", TextureImporterFormat.RGB24); return; }        // heights: block compression would draw staircases along every shore
-            One(t, "Standalone", TextureImporterFormat.BC7); One(t, "WebGL", clear ? TextureImporterFormat.DXT5Crunched : TextureImporterFormat.DXT1Crunched);
+            One(t, "Standalone", TextureImporterFormat.BC7); One(t, "WebGL", clear ? TextureImporterFormat.DXT5Crunched : TextureImporterFormat.DXT1Crunched); WebTextures.Fit(context, t, assetPath);
         }
         static void One(TextureImporter t, string name, TextureImporterFormat f)
         {

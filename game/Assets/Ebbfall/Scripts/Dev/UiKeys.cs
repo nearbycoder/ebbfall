@@ -12,7 +12,7 @@ namespace Ebbfall.Dev
     /// <summary>
     /// Plays the interface from a list of made-up key presses, pad buttons, clicks and taps, through the real input path: add -keys "..." to a harness run.
     ///   w:1.5 wait | k:DownArrow tap a key | h:S:1 hold it | p:South tap a pad button | s:0,-1 push the left stick | m:.3,.5 move the mouse (share of the screen from
-    ///   the top left) | c:.3,.5 click | d:.3,.5,.6,.5 drag | t:.3,.5 tap with a finger | shot or shot:name save a picture, also while paused | burst:8,0.1 pictures that far apart | until:Playing wait for that state |
+    ///   the top left) | c:.3,.5 click | d:.3,.5,.6,.5 drag | t:.3,.5 tap with a finger | td:.3,.5,.6,.5 drag with a finger | play:1 from here the fingers are for the thumb controls of a mission, play:0 for pages again | shot or shot:name save a picture, also while paused | burst:8,0.1 pictures that far apart | until:Playing wait for that state |
     ///   say log page, state and highlight | is:PauseOverlay an error unless that page is in front | at:Settings an error unless that is highlighted
     /// Its clock is frames, so it works while the game is paused.
     /// </summary>
@@ -21,7 +21,7 @@ namespace Ebbfall.Dev
         static int _n; static string _dir; static Keyboard _kb; static Mouse _ms; static Gamepad _gp; static Touchscreen _ts; static float _t;
         static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
         // The toolkit flips screen positions with the window's height even when the interface is drawn into a picture.
-        static Vector2 At(string x, string y) => new Vector2(F(x) * W, Screen.height - F(y) * H);
+        static Vector2 At(string x, string y) => new Vector2(F(x) * W, (_play ? H : Screen.height) - F(y) * H); static bool _play;
         static int W => UiRoot.I.Panel.targetTexture != null ? UiRoot.I.Panel.targetTexture.width : Screen.width; static int H => UiRoot.I.Panel.targetTexture != null ? UiRoot.I.Panel.targetTexture.height : Screen.height;
         static IEnumerator Frames(int n) { while (n-- > 0) { yield return null; _t += 1f / Mathf.Max(1, Time.captureFramerate); } }
         static IEnumerator Wait(float s) => Frames(Mathf.RoundToInt(s * Mathf.Max(1, Time.captureFramerate)));
@@ -42,6 +42,8 @@ namespace Ebbfall.Dev
                     case "c": var p = At(a[0], a[1]); yield return Point(p + Vector2.one * 3, false); yield return Point(p, false); yield return Point(p, true); yield return Point(p, false); break;
                     case "d": Vector2 from = At(a[0], a[1]), to = At(a[2], a[3]); yield return Point(from, false); for (int i = 0; i <= 8; i++) yield return Point(Vector2.Lerp(from, to, i / 8f), true); yield return Point(to, false); break;
                     case "t": _ts ??= InputSystem.AddDevice<Touchscreen>(); yield return Frames(1); Touch(At(a[0], a[1]), UnityEngine.InputSystem.TouchPhase.Began); yield return Frames(3); Touch(At(a[0], a[1]), UnityEngine.InputSystem.TouchPhase.Ended); yield return Frames(3); break;
+                    case "play": _play = arg == "1"; break;
+                    case "td": _ts ??= InputSystem.AddDevice<Touchscreen>(); yield return Frames(1); Touch(At(a[0], a[1]), UnityEngine.InputSystem.TouchPhase.Began); yield return Frames(2); for (int i = 1; i <= 8; i++) { Touch(Vector2.Lerp(At(a[0], a[1]), At(a[2], a[3]), i / 8f), UnityEngine.InputSystem.TouchPhase.Moved); yield return Frames(2); } Touch(At(a[2], a[3]), UnityEngine.InputSystem.TouchPhase.Ended); yield return Frames(3); break;
                     case "shot": yield return Shot(arg); break;
                     case "burst": for (int i = 0; i < (int)F(a[0]); i++) { yield return Shot(""); yield return Wait(F(a[1])); } break;
                     case "until": for (float end = _t + 40; _t < end && (Game.I.State.ToString() != arg || UiRoot.I.Washing);) yield return Frames(1); Debug.Log("UIKEYS " + Now); break;

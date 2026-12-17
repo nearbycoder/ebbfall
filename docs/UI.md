@@ -27,7 +27,7 @@ The world is grimy; **the interface is the bright thing in it.** Grit lives in t
 | Job | Object |
 |---|---|
 | Objectives | Signal flags hoisted on a halyard across the top left. New job: flag goes up, its name is painted beneath for about 2.5 s. Done: the flag snaps down. Optional jobs are small pennants. The rope sags with what is left to do. |
-| Hull | Brass porthole, bottom left. Water rises as you take damage, sloshes on hits, the glass cracks below 40%. |
+| Hull | Brass porthole, bottom left. Water rises as you take damage, sloshes on hits, the glass cracks below 40%. What is left is painted on its lower rim in per cent, coral when low. |
 | Ability | A rope collar winds round the porthole; it turns bright when ready. Gun and secondary reloads live on the crosshair. |
 | Squad | Glass fishing floats roped to the porthole, numbered 2-4, each with its own water level. Swapping rigs swaps the glass. Lost rigs sink. |
 | Where to go | A gull flies toward the job, distance painted under it, and circles the spot when you are close. Several jobs: one gull each, at most three; jobs at one spot share a gull, and small pictures get fewer. |
@@ -38,7 +38,7 @@ The world is grimy; **the interface is the bright thing in it.** Grit lives in t
 | Squad order | A semaphore figure pops up over the rig for a second. |
 | Checkpoint | A ship's bell swings once at the top and a ripple crosses the screen. |
 | Mission title | Painted huge on the ground, alone, then washed off by a wave. |
-| What to press | A worn key cap, mouse or pad button over the rig with two or three bright words, gone as soon as it was used. A mission hint nobody acted on comes back after a while. |
+| What to press | A worn key cap, mouse or pad button over the rig with two or three bright words, gone as soon as it was used. A mission hint nobody acted on comes back twice at most; "hold to see everything" is said once and makes way for anybody who speaks. |
 | Trouble | Coral words beside the rig: Hull low, Stunned, Missile!, Taking on water. Hits smear red paint on the side they came from. |
 | Everything | Hold Tab, View or the chart button: sea chart, all job names, crew and machine names, salvage. Let go and it is gone. |
 
@@ -84,6 +84,8 @@ Anything you can tap is at least 88 px tall at 1080p with 12 px between neighbou
 **On touch in play** `Scripts/UI/Controls/TouchControls.cs` draws the thumb rings and the LT, A, X, Y and Menu buttons by itself (do not draw them again). The HUD must make room: while `PlayerInput.UsingTouch` nothing but those lives in the
 bottom 45% of the screen; the hull porthole and crew floats move to the top centre at 80% size, ability collar stays on the porthole. Crew floats take taps: give each `pickingMode = Position` and call `SquadController.I.SwapTo(slot)` on pointer down.
 Any finger that lands on an element that can be picked is left alone by the thumb sticks, so leave full-screen layers and everything that is only to look at on `PickingMode.Ignore`, or the sticks go dead there.
+Beside each button, on the far side from the thumb, stands a small stencil of what it does right now: the rig's second weapon, its own trick, a shell, a signaller. `ControlArt.Deed(action, rig)` gives it; the pictures are drawn by `art-src/ui-sea/deeds.py`. Two round arrows beside the crew floats say that they can be tapped.
+The layout is measured in thumb rings from the edges of the safe area (`TouchControls.Stick`, `FanWide`, `FanTall`, `MenuSize`); `TouchInput.Inset` says what a notch takes, the web build asks the browser for it and takes off what the page itself already keeps clear (`Plugins/WebGL/EbbScreen.jslib`). To see it without a phone: `-device touch -res 1688x780 -notch 94,0,94,42`. The controls wait until the loading water has run off them (`UiRoot.Flooded`), and their small pictures until the mission's name has been read.
 The Menu button sits in the top right corner (about 130 units square inside the safe area): keep it free while `PlayerInput.UsingTouch`. LT, A, X and Y only appear while they would do something, A and LT show their own recharge, X shows how many shells are left.
 
 **Settings** gets a Controls page: a large drawing of the Xbox controller with each control named at the end of a painted line, a tab each for keyboard and mouse and for touch. Picture: `ControlArt.Pad` (Sprite, 1600x1176), with `ControlArt.PadSpots[PlayerAction.Primary]` and so on giving
@@ -109,6 +111,8 @@ var line = new SeaWord(text, 40, null, SeaFace.Plain) { Wrap = 700 };       // l
 job.Lit = true;                // chosen: glows like lamp light
 job.Wet = true;                // obeys the waterline of the screen: turns plankton green where it is under
 paper.Add(new SeaWord("Salt and Rust", 66).Printed());                      // ink on paper. Printed(SeaPaint.Stamp) red, Printed(SeaPaint.Cobalt) blue
+body.Even();                                                                // wrapped text: lines of about the same length, no word left alone
+y += title.TextHeight + title.Tail;                                         // room under a big word whose g or y hangs down
 line.Type("I can see the first one from here.", 40);                        // types itself; Finish(), Done
 ```
 Use 40 or more for anything that matters and never under 24. Words need no box, shade or outline of their own: every paint measures 4.6:1 or better on bare salt and on dark water.
@@ -137,9 +141,11 @@ class MyPage : UiScreen {
 ```
 Overlays: `Borrow()` hands you the sea of the page below (or brings one over the running game), `Below` is that page, `OwnWater` says which it was, and `Drain()` returns the seconds the water needs to run off while the overlay closes.
 `Host.Washing` is true while the sea is closing: no key reaches the old page and its `Tick` stops. `new ConfirmOverlay(title, body, yes, act, no)` asks before anything is lost. `menu.Hold()` gives a `SeaMenu` the waterline back after `Release()`.
-`UiStoryPlayer(panels, done, skip)` plays story stills: add it, call its `Tick`, pass on `Advance` and `End`. It brings its own water.
+`UiStoryPlayer(panels, done, skip)` plays story stills: add it, call its `Tick`, pass on `Advance` and `End`. It brings its own water. A caption goes at the lower left. Where somebody stands there, give that picture a line in `UiStoryPlayer.Places`: the free space for the words, and the height in the picture where the sea should stand.
 
-**Playing it from a script.** `-keys "w:1 k:DownArrow k:Enter w:2 is:SettingsOverlay p:East c:.3,.5 t:.5,.5 shot:name burst:8,0.1 until:Playing say"` presses real keys, pad buttons, mouse and touch on any page, also while the game is paused. All commands are in `Dev/UiKeys.cs`.
+`Ui.TitleArt` is the picture for the title and everything that has no still of its own (a wider one on wide screens). `SeaTide.PictureX`, `PictureY` and `Slack` say where a point of the picture behind the water is on screen and how far the picture can be moved, which is how the title's first waterline lies on the picture's horizon.
+
+**Playing it from a script.** `-keys "w:1 k:DownArrow k:Enter w:2 is:SettingsOverlay p:East c:.3,.5 t:.5,.5 shot:name burst:8,0.1 until:Playing say"` presses real keys, pad buttons, mouse and touch on any page, also while the game is paused. `td:.4,.5,.6,.5` drags a finger; after `play:1` the fingers are for the thumb controls of a running mission. All commands are in `Dev/UiKeys.cs`.
 
 ### Menus and focus
 ```csharp
@@ -158,7 +164,7 @@ col.Add(new CleatSwitch("Radio subtitles", on, x => Set(x)));                   
 ```csharp
 _flags = new Halyard(880); _flags.Hoist(o.Id, SeaFlags.For(o), o.Text, "1 of 3", o.Optional); _flags.Say(id, text, tally); _flags.Lower(id, failed); _flags.ShowNames = peek;
 _hull = new Porthole(134); _hull.Rig = UnitArt.Get(u.Def); _hull.Full = u.Hp01; _hull.Charge = u.AbilityReady01;      // water, slosh and cracks follow by themselves
-_radio = new Porthole(190) { Charge = -1 }; _radio.Portrait = Ui.Portrait(id, _radio.Glass * 2.2f); _radio.Talk = 1;  // a face in the lamplight
+_radio = new Porthole(190) { Charge = -1 }; _radio.Portrait = Ui.Portrait(id); _radio.Talk = 1;  // a face in the lamplight; Faces.Frame in SeaGlass.cs says where each head is and how much light it needs
 _crew = new CrewFloats(3); _crew.Moor = new Vector2(-70, 46); _crew.Set(i, art, hp01, lost); _crew.Call(i);
 _gull = new Gull(); _gull.Target = screenPoint; _gull.Face = angle; _gull.Circle = 84; _gull.Label = "180 m"; _gull.Away = true;
 _tape = new SignalTape(1080) { Tuck = 90 };      // Tuck: how much the radio porthole covers

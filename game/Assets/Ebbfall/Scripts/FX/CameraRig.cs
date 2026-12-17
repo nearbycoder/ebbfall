@@ -15,6 +15,8 @@ namespace Ebbfall
         public float BaseSize = 10.5f;
         /// <summary>Scripted override: look here instead of at the active rig. Null to release.</summary>
         public Vector2? Focus; public float FocusSize = 0;
+        /// <summary>Extra look-ahead in world units, for a mission with something huge to keep in the picture. The rig stays in control. Zero to release.</summary>
+        public Vector2 Lean;
         /// <summary>Where the camera is looking, without shake.</summary>
         public Vector2 Center { get; private set; }
         Vector2 _offset, _offsetVel, _anchor, _velocity; bool _hasAnchor; object _anchorKey; float _size, _sizeVel, _trauma, _shakeClock;
@@ -44,7 +46,7 @@ namespace Ebbfall
                 lead = _velocity * 0.34f;
                 // Aim is read in screen terms, so looking ahead cannot feed back into the aim point itself.
                 var aim = squad.AimPoint - Center; float reach = _size * 0.9f; if (squad.InputEnabled && aim.sqrMagnitude > 0.01f && squad.AimPoint.sqrMagnitude > 0.01f) lead += Vector2.ClampMagnitude(aim, reach) * 0.24f;
-                lead = Vector2.ClampMagnitude(lead, _size * 0.46f); size = BaseSize + Mathf.SmoothStep(0, 1, Mathf.InverseLerp(4, 12, speed)) * 1.7f + (rig.IsAir ? 1.2f : 0); ease = 0.34f;
+                lead = Vector2.ClampMagnitude(lead, _size * 0.46f) + Lean; size = BaseSize + Mathf.SmoothStep(0, 1, Mathf.InverseLerp(4, 12, speed)) * 1.7f + (rig.IsAir ? 1.2f : 0); ease = 0.34f;
             }
             else { anchor = _hasAnchor ? _anchor : Center; ease = 0.5f; }
 

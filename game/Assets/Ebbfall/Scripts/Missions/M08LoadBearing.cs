@@ -53,13 +53,21 @@ namespace Ebbfall
         {
             if (!_lost && Director.RigsLost > 0) { _lost = true; FailGoal("intact"); }
             if (CameraRig.I != null) { _wide = Mathf.MoveTowards(_wide, _calling ? 14.5f : 10.5f, Time.deltaTime * (_calling ? 0.5f : 1.2f)); CameraRig.I.BaseSize = _wide; }
+            Point();
         }
+        /// <summary>Three jobs are open at once, so the one whose name and gauge show is the substation the player is nearest to, not the first on the list.</summary>
+        void Point()
+        {
+            if (Director.Stage < 1 || Director.Stage >= YardStage || Squad.Active == null) return; Vector2 me = Squad.Active.Position; Site best = null; float bd = 1e9f; foreach (var s in new[] { _east, _west, _north }) { if (s.Down) continue; float d = (s.At - me).magnitude - (s == _near ? 8 : 0); if (d < bd) { bd = d; best = s; } } _near = best; if (best != null) SquadmateBrain.HelpWith(best.Parts[0]);
+            foreach (var s in new[] { _east, _west, _north }) { var o = Director.Find(s.Id); if (o != null && o.State == ObjectiveState.Active) o.Progress01 = s == best ? 1 - s.Hp01 : -1; }
+        }
+        Site _near;
 
         // ------------------------------------------------------------------ 1. the road in
         IEnumerator Approach()
         {
             _called = false; Goal("in", "Drive in to the crossroads", At("crossroads")); Garrison(); yield return Wait(1);
-            Chatter("oda", "Sill Works. One road in. It seemed enough to them."); Chatter("jory", "Is that the wall? I thought that was weather.");
+            Chatter("oda", "Sill Works. One road in. It seemed enough to them."); Chatter("jory", "It's bigger from underneath.");
             float t0 = Time.time; yield return Until(() => SquadIn("crossroads") && (Director.CurrentLine == null && Director.LinesWaiting == 0 || Time.time > t0 + 12)); Complete("in"); Director.HushLines();
             // Ilse reads the place out, and the camera goes where she points.
             foreach (var r in Squad.Rigs) r.Invulnerable = true; Squad.InputEnabled = false; Pan(75, 92, 30); yield return Wait(2.6f); Pan(120, 78, 15.5f); yield return Wait(1.1f); yield return Say("ilse", "Three feeds. East keeps the lamps lit."); yield return Wait(0.3f);
@@ -67,6 +75,9 @@ namespace Ebbfall
             CameraRig.I.Focus = null; CameraRig.I.FocusSize = 0; Squad.InputEnabled = true; foreach (var r in Squad.Rigs) r.Invulnerable = false; Chatter("oda", "Any order. They'll send more after each."); Checkpoint(1, "The crossroads");
         }
         static void Pan(float x, float y, float size) { CameraRig.I.Focus = V(x, y); CameraRig.I.FocusSize = size; }
+        static bool Hard => Balance.Level == Difficulty.Squall;
+        /// <summary>The breather between fights. On Squall there is less time to weld.</summary>
+        void Mend(float share) => PatchUp(Hard ? share * 0.5f : share);
         void Keep() => Goal("intact", "Finish without losing a rig", () => System.Array.Empty<Vector2>(), 0, true);
 
         // ------------------------------------------------------------------ 2. three substations, any order
@@ -129,7 +140,7 @@ namespace Ebbfall
         IEnumerator Consequence(int bit, int n)
         {
             yield return Wait(bit == North ? 6.5f : 2.8f); if (_mask == All) yield break;
-            Checkpoint(1 + _mask, bit == East ? "The east is dark" : bit == West ? "Nothing flies" : "The canal is wet"); if (n == 1) PatchUp(0.2f);
+            Checkpoint(1 + _mask, bit == East ? "The east is dark" : bit == West ? "Nothing flies" : "The canal is wet"); if (n == 1) Mend(0.2f);
             switch (bit)
             {
                 case East: Cue("ilse", "That's the lamps. They can't see you. You can't see much either.", "dispatch", "We are experiencing darkness. Please remain visible."); break;
@@ -143,7 +154,7 @@ namespace Ebbfall
         IEnumerator Answer(int n)
         {
             yield return Wait(4); if (_mask == All) yield break; if (n == 1) Chatter("oda", "One. Company on the road."); else Chatter("oda", "Two. That's most of what they have.");
-            var ids = new List<string>(n == 1 ? new[] { "bailiff", "assessor", "bailiff" } : new[] { "bailiff", "assessor", "bailiff", "assessor", "bailiff" }); if ((_mask & West) == 0) ids.AddRange(n == 1 ? new[] { "notary", "notary", "notary" } : new[] { "notary", "summons" });
+            var ids = new List<string>(n == 1 ? new[] { "bailiff", "assessor", "bailiff" } : new[] { "bailiff", "assessor", "bailiff", "assessor", "bailiff" }); if ((_mask & West) == 0) ids.AddRange(n == 1 ? new[] { "notary", "notary", "notary" } : new[] { "notary", "summons" }); if (Hard && n == 2) ids.Add("collector");
             int k = 0; foreach (var id in ids) { if (_mask == All) yield break; var u = Enter(id, k / 4); if (u != null) u.Brain.SetOrder(Order.AttackMove(Me)); k++; yield return Wait(0.9f); }
         }
         Vector2 Me => Squad.Active != null ? Squad.Active.Position : V(75, 60);
@@ -160,7 +171,7 @@ namespace Ebbfall
         {
             _called = true; _calling = true; var hushed = new List<Unit>(); Director.HushLines(); AudioDirector.SetIntensity(0); AudioDirector.Music(null, 3); Perception.StandDown();
             foreach (var u in new List<Unit>(Unit.All)) { if (u.HoldFire) continue; u.HoldFire = true; hushed.Add(u); if (u.Team == Team.Authority && u.Brain != null && u.Def.Move != MoveKind.Static && (u.Position - Me).sqrMagnitude < 900) u.Brain.SetOrder(Order.Retreat(World.Nav.NearestWalkable(u.Position + (u.Position - Me).normalized * 26, u.Def.Move, u.Def.Radius))); }
-            yield return Wait(1.5f); yield return Say("dispatch", "All units, please hold. A call is being placed on your behalf."); yield return Wait(0.8f); yield return Say("oda", "Guns down. Let her talk."); PatchUp(0.35f); yield return Wait(2.2f);
+            yield return Wait(1.5f); yield return Say("dispatch", "All units, please hold. A call is being placed on your behalf."); yield return Wait(0.8f); yield return Say("oda", "Guns down. Let her talk."); Mend(0.35f); yield return Wait(2.2f);
             yield return Say("lyle", "Marshal. Hesper Lyle. I thought one of us should be polite enough to ring."); yield return Wait(1.8f);
             yield return Say("lyle", "There are two hundred and six thousand people in the Basin. I can move nineteen thousand.", 7); yield return Wait(2.8f);
             yield return Say("lyle", "I have done the sum every morning for six years. So I bought them mornings. What are you going to buy them?", 8); yield return Wait(4.5f);
@@ -192,7 +203,7 @@ namespace Ebbfall
         IEnumerator Yard()
         {
             if (Director.Find("intact") == null) Keep(); Dark(); Checkpoint(YardStage, "All three are down"); PatchUp(0.25f); if (!_yardUp) { _garrisoned = true; Garrison(); } yield return Wait(_last == North ? 7 : 3);
-            foreach (var r in new (string, float, float, float)[] { ("collector", 75, 91, 270), ("assessor", 70, 89, 270), ("assessor", 80, 89, 270), ("bailiff", 66, 70, 270), ("bailiff", 85, 73, 270), ("bailiff", 63, 95, 270) }) { var at = V(r.Item2, r.Item3); if (Waves.Seen(at, 0)) at = V(75, 95); Put(r.Item1, at.x, at.y, r.Item4, "yard", 11); }
+            int k = 0; foreach (var r in new (string, float, float, float)[] { ("collector", 75, 91, 270), ("assessor", 70, 89, 270), ("assessor", 80, 89, 270), ("bailiff", 66, 70, 270), ("bailiff", 85, 73, 270), ("bailiff", 63, 95, 270), ("assessor", 82, 73, 270) }) { if (!Hard && k++ > 5) break; var at = V(r.Item2, r.Item3); if (Waves.Seen(at, 0)) at = V(75, 95); Put(r.Item1, at.x, at.y, r.Item4, "yard", 11); }
             Goal("yard", "Take the switchyard", YardMarks); var goal = Director.Find("yard"); Cue("ilse", "All three. The yard is on its own batteries now.", "oda", "One breaker, in the control house. Then it's quiet.");
             int full = Mathf.Max(1, Unit.CountTag("yard")); bool inside = false, half = false; while (Unit.CountTag("yard") > 0)
             {
@@ -200,9 +211,11 @@ namespace Ebbfall
                 if (!half && left <= full / 2) { half = true; Chatter("brakka", "They're staying. Brave idiots."); } yield return null;
             }
             foreach (var u in new List<Unit>(Unit.All)) if (u.Team == Team.Authority && (u.Position - House).sqrMagnitude < 2500) u.Brain?.SetOrder(Order.Retreat(V(75, 3)));
-            var hook = Hook.At(House + V(0, -5.2f), 4.2f, 6).Cable(House + V(0, -2.2f), 1.6f); hook.StillSpeed = 2.2f; _hook = hook; Chatter("oda", "That's the last of them. Somebody pull the breaker."); while (!hook.Done) { goal.Progress01 = 0.75f + 0.25f * hook.Progress01; yield return null; }
-            _hook = null; goal.Progress01 = -1; Complete("yard"); if (Director.RigsLost == 0) Complete("intact"); yield return Out();
+            var hook = Hook.At(House + V(0, -5.2f), 4.2f, 6).Cable(House + V(0, -2.2f), 1.6f); hook.StillSpeed = 2.2f; _hook = hook; goal = Goal("yard", "Pull the breaker at the control house", hook.Markers); Director.HushLines(); Chatter("oda", "That's the last of them. Somebody pull the breaker."); while (!hook.Done) { goal.Progress01 = 0.75f + 0.25f * hook.Progress01; yield return null; }
+            _hook = null; goal.Progress01 = -1; Complete("yard"); Run(Whole()); yield return Out();
         }
+        /// <summary>A moment after the main job, so the two flags do not come down on top of each other.</summary>
+        IEnumerator Whole() { yield return Wait(1.6f); if (Director.RigsLost == 0) Complete("intact"); }
         Hook _hook; IEnumerable<Vector2> YardMarks() { if (_hook != null) return _hook.Markers(); var l = new List<Vector2>(); foreach (var u in Unit.All) if (u.Tag == "yard") l.Add(u.Position); return l; }
         /// <summary>The breaker goes over, the yard goes dark, and then the lamps along the top of the wall, one after another, all the way across.</summary>
         IEnumerator Out()
