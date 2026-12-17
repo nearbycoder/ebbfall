@@ -14,7 +14,7 @@ if [ "$WHAT" = film ]; then
   echo "take: $(ls "$TMP" | wc -l | tr -d ' ') frames in .work/film/$ID.mp4"
 else
   ID="$1"; FROM="$2"; LEN="$3"; OUT="$ROOT/site/clips/$ID"
-  ffmpeg -y -loglevel error -ss "$FROM" -i "$ROOT/.work/film/$ID.mp4" -t "$LEN" -vf "scale=1280:720:flags=lanczos" -c:v libx264 -preset slow -crf 25 -pix_fmt yuv420p -movflags +faststart -an "$OUT.mp4"
+  ffmpeg -y -loglevel error -ss "$FROM" -i "$ROOT/.work/film/$ID.mp4" -t "$LEN" -vf "scale=1280:720:flags=lanczos" -c:v libx264 -preset slow -crf "${CRF:-25}" -pix_fmt yuv420p -movflags +faststart -an "$OUT.mp4"
   ffmpeg -y -loglevel error -i "$OUT.mp4" -frames:v 1 -update 1 "$ROOT/.work/film/$ID.png"
   uv run -q --with pillow python -c "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2], quality=78, method=6)" "$ROOT/.work/film/$ID.png" "$OUT.webp"
   ls -la "$OUT.mp4" "$OUT.webp" | awk '{print $5, $9}'
