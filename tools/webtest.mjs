@@ -11,6 +11,7 @@
 // --mask   hide graphics abilities by name, e.g. s3tc,bptc to be a phone's chip or astc to be an old laptop's
 // --dump   the browser's own account of where the memory went
 // --sub    serve from a folder below the root, as GitHub Pages does, e.g. ebbfall/play      --query  more address parameters
+// --url    play a published copy instead, e.g. https://nearbycoder.github.io/ebbfall/play/
 // --tap    second:x:y fingers (or clicks) at fractions of the window, e.g. 12:0.5:0.6,14:0.9:0.8      --dsf  device pixel ratio
 // --drag   second:x:y:x2:y2:seconds  put a finger down, slide it and hold it, e.g. 12:0.15:0.7:0.25:0.6:3 to drive
 // Ends with the memory bill: graphics memory by format as the game asked for it, the code's heap, and what the browser's processes really hold.
@@ -61,7 +62,7 @@ if (opt('pad')) await send('Page.addScriptToEvaluateOnNewDocument', { source: `(
 // Every animation frame: how long the page's own code ran, and how far apart the frames came.
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `(()=>{const F=window.__f={gap:[],run:[]},real=window.requestAnimationFrame.bind(window);let last=0,acc=0,cur=0;window.requestAnimationFrame=cb=>real(t=>{const a=performance.now();cb(t);const b=performance.now();if(!document.getElementById('cover')){if(t!==cur){if(last)F.gap.push(t-last);last=t;cur=t;F.run.push(b-a);}else F.run[F.run.length-1]+=b-a;}else last=0;});})()` });
 const touch = (type, touchPoints) => Promise.race([send('Input.dispatchTouchEvent', { type, touchPoints }), sleep(600).then(() => 'slow')]);
-const url = `http://127.0.0.1:${PORT}${sub}` + (opt('dev') || opt('query') ? '?' + [opt('query'), opt('dev') && 'dev=' + encodeURIComponent(opt('dev'))].filter(Boolean).join('&') : ''), taps = (opt('tap') ?? '').split(',').filter(Boolean).map(k => k.split(':').map(Number)), keys = (opt('keys') ?? '').split(',').filter(Boolean).map(k => k.split(':')).map(([s, c]) => [+s, c]);
+const url = (opt('url') ?? `http://127.0.0.1:${PORT}${sub}`) + (opt('dev') || opt('query') ? '?' + [opt('query'), opt('dev') && 'dev=' + encodeURIComponent(opt('dev'))].filter(Boolean).join('&') : ''), taps = (opt('tap') ?? '').split(',').filter(Boolean).map(k => k.split(':').map(Number)), keys = (opt('keys') ?? '').split(',').filter(Boolean).map(k => k.split(':')).map(([s, c]) => [+s, c]);
 const go = async (tag, shots) => {
   sent = 0; asked.length = 0; t0 = Date.now(); logs.push('--- ' + tag); await send('Page.navigate', { url }); const todo = [...shots].sort((a, b) => a - b); let ready = 0, kq = [...keys], tq = [...taps], dq = (opt('drag') ?? '').split(',').filter(Boolean).map(k => k.split(':').map(Number)), press = opt('press') === null ? null : +opt('press'), turn = opt('turn') === null ? null : +opt('turn');
   while (todo.length || !ready) {
