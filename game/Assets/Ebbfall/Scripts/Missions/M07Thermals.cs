@@ -51,7 +51,7 @@ namespace Ebbfall
         // ------------------------------------------------------------------ 2. six masts, any order
         IEnumerator Pumps()
         {
-            Goal("masts", "Bring down the pumping masts", StandingMasts, Needed); Extra();
+            Goal("masts", "Bring down the pumping masts", StandingMasts, Needed); Extra(); for (int i = 0; i < 6; i++) Lay.Beckon("mast" + i); Run(Sites.Teach(PlayerAction.Secondary, "bombs, right over the mast", u => u.Def.Id == "petrel", _masts));
             Unit Gun(string id, Vector2 p, string tag, float h = 270) => Enemy(id, World.Nav.NearestWalkable(p, MoveKind.Tracked, 1.4f), h, tag);
             for (int i = 0; i < 6; i++) Gun("tariff", Battery[i], "battery" + i);
             Guard(0, null, "bailiff", "bailiff"); Guard(1, null, "assessor", "bailiff"); Guard(2, null, "notary", "notary", "notary"); Guard(3, null, "assessor", "bailiff", "bailiff"); Guard(4, "bailiff", "notary", "notary", "notary", "assessor"); Guard(5, "assessor", "collector", "bailiff", "bailiff");

@@ -63,7 +63,7 @@ namespace Ebbfall
         /// <summary>Thumbs are the same size on every device, so this is laid out in real distances, held between sensible shares of the screen. A phone is told from a tablet by its shape, since a browser's idea of an inch is only a guess.</summary>
         void Lay()
         {
-            var size = Vector2Int.RoundToInt(TouchInput.View); var st = SaveSystem.Data.Settings; var safe = Safe(size); if (size == _laid && st.TouchScale == _laidScale && st.SwapSticks == _laidSwap && safe == _laidSafe) return; _laid = size; _laidScale = st.TouchScale; _laidSwap = st.SwapSticks; _laidSafe = safe; TouchInput.Inset = new Vector4(safe.xMin, size.y - safe.yMax, size.x - safe.xMax, safe.yMin);
+            var size = Vector2Int.RoundToInt(TouchInput.View); var st = SaveSystem.Data.Settings; var safe = Safe(size); if (size == _laid && st.TouchScale == _laidScale && st.SwapSticks == _laidSwap && safe == _laidSafe) return; _laid = size; _laidScale = st.TouchScale; _laidSwap = st.SwapSticks; _laidSafe = safe;
             float h = Mathf.Min(size.x, size.y), shape = Mathf.Max(size.x, size.y) / Mathf.Max(1, h), phone = Mathf.InverseLerp(1.45f, 1.7f, shape), pt = Mathf.Max(60, Screen.dpi) / 96f, k = Mathf.Clamp(st.TouchScale, 0.6f, 1.5f), ring = Mathf.Clamp(50 * pt, h * Mathf.Lerp(0.066f, 0.122f, phone), h * Mathf.Lerp(0.080f, 0.132f, phone)) * k, key = ring * KeySize; TouchInput.Ring = ring;
             Vector2 a = new Vector2(safe.xMin + (Edge + HomeX) * ring, safe.yMin + (Edge + HomeY) * ring), b = new Vector2(safe.xMax - (Edge + HomeX) * ring, a.y); bool swap = st.SwapSticks; _left.Home = swap ? b : a; _right.Home = swap ? a : b; _left.Radius = _right.Radius = ring;
             // The buttons fan out on the side of the aiming thumb that faces the middle: second weapon and ability nearest, the rarer two at the ends.
@@ -71,6 +71,8 @@ namespace Ebbfall
             Put(TouchInput.DeckGun, 72); Put(TouchInput.Second, 110); Put(TouchInput.Ability, 148); Put(TouchInput.Order, 186);
             TouchInput.Pause.Radius = key * 0.9f; TouchInput.Pause.Center = new Vector2(safe.xMax - Edge * ring - key, safe.yMax - Edge * ring - key);
         }
+        /// <summary>What a notch, round corners and the home bar take from a picture of this size, in pixels: left, top, right, bottom. UiRoot asks every frame and TouchInput.Inset keeps the answer.</summary>
+        internal static Vector4 Cut(int w, int h) { var safe = Safe(new Vector2Int(w, h)); return TouchInput.Inset = new Vector4(safe.xMin, h - safe.yMax, w - safe.xMax, safe.yMin); }
         /// <summary>The part of the picture nothing covers. A browser knows about the notch but Unity does not ask it, so the web build does.</summary>
         static Rect Safe(Vector2Int size)
         {

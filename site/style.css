@@ -65,11 +65,13 @@ h1 { font-size: clamp(96px, 19.5vw, 330px); padding: .3em; margin: -.3em -.3em -
 .film.on { opacity: .97 }
 
 .gets { list-style: none; margin: 1.1em 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .9em 2.4em }
-.gets li { text-align: center } .gets li:first-child { flex-basis: 100% }
+.gets li { text-align: center } .gets:first-of-type li:first-child { flex-basis: 100% } .gets + .gets { margin-top: .9em }
 .gets span { display: block; font-size: .92em; font-weight: 700; margin-top: .3em }
 .paint { font: 900 clamp(34px, calc(var(--u) * .86), 62px)/.95 Shoulders, sans-serif; text-transform: uppercase; color: #a02f15; text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100%/100% 5px no-repeat; transition: background-size .3s, color .2s }
-.gets li:first-child .paint { font-size: clamp(50px, calc(var(--u) * 1.5), 108px) }
+.gets:first-of-type li:first-child .paint { font-size: clamp(50px, calc(var(--u) * 1.5), 108px) }
 .paint:hover, .paint:focus-visible { color: #7c1f0b; background-size: 100% 12px }
+
+.how { max-width: 46em; margin: 1.2em auto 0; font-size: .92em } .how p { margin: .6em auto 0 } .how a { color: #7c1f0b; font-weight: 800 }
 
 /* ---- the sea ---- */
 #sea { position: absolute; left: 0; right: 0; bottom: 0; top: calc(186 * var(--u)); z-index: 1; color: var(--cream) }
@@ -88,6 +90,7 @@ h1 { font-size: clamp(96px, 19.5vw, 330px); padding: .3em; margin: -.3em -.3em -
   .mark, .mark.left, .mark.wide, .aside { left: 20px; right: 20px; width: auto; transform: none }
   .mark::before { inset: -1.4em -20px; background: radial-gradient(closest-side, rgba(238, 227, 205, .88), rgba(238, 227, 205, .72) 60%, transparent) }
   .house { width: 130vw }
+  #get { top: calc(165 * var(--u)) } .gets { gap: .7em 1.6em } /* on a narrow page the list is longer, and the shore is where it is */
   .pennant { width: 132px; left: 12px; top: 12px }
   .hero-in { justify-content: flex-end; padding-bottom: 17vh } .drive { display: none }
   #hero picture::after { background: linear-gradient(transparent 22%, rgba(10, 12, 16, .62) 62%, rgba(10, 12, 16, .5) 84%) } #key { object-position: 46% 40% }

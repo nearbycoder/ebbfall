@@ -18,12 +18,13 @@ namespace Ebbfall
         public static void Forget() => _heard = null;
         /// <summary>The next time this job opens: no story, and the crew that last went out is still on the rope.</summary>
         public static void Known(MissionDef m, string[] crew) { SkipIntroFor = m.Id; _keepSquad = crew; }
-        Part _part; UiStoryPlayer _story; LampTalk _talk; MissionDef _m; readonly List<string> _squad = new List<string>(); CrewRope _rope; readonly List<CrewHook> _hooks = new List<CrewHook>(); SeaWord _count, _about; HeadOut _go; SeaHints _hints; int _wait; float _t, _refused, _leave; readonly List<SeaWord> _chalk = new List<SeaWord>(); readonly List<string> _text = new List<string>(); int _line; MapPlan _map; string _hot; Vector2 _side;
+        Part _part; UiStoryPlayer _story; LampTalk _talk; MissionDef _m; readonly List<string> _squad = new List<string>(); CrewRope _rope; readonly List<CrewHook> _hooks = new List<CrewHook>(); SeaWord _count, _about; HeadOut _go; SeaHints _hints; int _wait; float _t, _refused, _leave; readonly List<SeaWord> _chalk = new List<SeaWord>(); readonly List<string> _text = new List<string>(); int _line; MapPlan _map; string _hot; Vector2 _side; VisualElement _deck; bool _sunk; float _show = 1;
 
         protected override void Build()
         {
             _m = Game.I.Mission; _story = null; _talk = null; _rope = null; _hooks.Clear(); _leave = -1; _wait = 0; if (_m == null) { _wait = -1; return; }
             if (Again) { Hull(); if (_part == Part.Talk) Talk(); else Job(); return; }
+            var half = Game.Waiting; if (half != null && half.Mission == _m.Id && SkipIntroFor != _m.Id) Known(_m, half.Squad);
             bool again = SkipIntroFor == _m.Id || _heard == _m.Id; if (SkipIntroFor != _m.Id) _keepSquad = null; SkipIntroFor = null; _squad.Clear(); _squad.AddRange(again && _keepSquad != null ? _keepSquad : Game.I.Squad); _keepSquad = null; Trim();
             if (_m.Intro.Count > 0 && !again) { _part = Part.Story; _story = new UiStoryPlayer(_m.Intro, () => Ashore(true), "Skip to the job", () => Ashore(false)); Water = _story.Water; Root.Add(_story); FirstFocus = _story; } else { Hull(); if (again || _m.Briefing.Count == 0) Job(); else Talk(); }
         }
@@ -46,22 +47,22 @@ namespace Ebbfall
 
         void Job()
         {
-            _part = Part.Job; _heard = _m.Id; _talk = null; _t = 0; _line = 0; _refused = 0; _chalk.Clear(); _text.Clear(); Vector2 size = Host.Size; float w = size.x, h = size.y, s = Mathf.Min(h / 1080, w / 1720); float side = Side, room = w - side - 250;
-            string over = _m.IsSkirmish ? _m.Location + ", all night" : "Haul order " + _m.Number + ", " + _m.Location + ", " + (_m.Time ?? "").ToLowerInvariant(); var o = new SeaWord(over, 46, SeaPaint.Amber); o.At(104, h * 0.163f); Root.Add(o); var t = new SeaWord(_m.Title, 150 * s); if (t.TextWidth > room) t.Size = 150 * s * room / t.TextWidth; float y = h * 0.163f + o.TextHeight - 8 * s; t.At(98, y); Root.Add(t); y += t.TextHeight - 2 * s + t.Tail * 0.8f; foreach (var e in new[] { o, t }) { var k = e; if (Again) continue; k.style.opacity = 0; UiMotion.Play(k, 0.1f, 0.4f, a => { k.style.opacity = a; Ui.Move(k, -46 * (1 - UiMotion.Out(a)), 0); }); }
+            _part = Part.Job; Root.Add(_deck = Ui.Layer()); _sunk = false; _show = 1; _heard = _m.Id; _talk = null; _t = 0; _line = 0; _refused = 0; _chalk.Clear(); _text.Clear(); Vector2 size = Host.Size; float w = size.x, h = size.y, s = Mathf.Min(h / 1080, w / 1720); float side = Side, room = w - side - 250;
+            string over = _m.IsSkirmish ? _m.Location + ", all night" : "Haul order " + _m.Number + ", " + _m.Location + ", " + (_m.Time ?? "").ToLowerInvariant(); var o = new SeaWord(over, 46, SeaPaint.Amber); o.At(104, h * 0.163f); _deck.Add(o); var t = new SeaWord(_m.Title, 150 * s); if (t.TextWidth > room) t.Size = 150 * s * room / t.TextWidth; float y = h * 0.163f + o.TextHeight - 8 * s; t.At(98, y); _deck.Add(t); y += t.TextHeight - 2 * s + t.Tail * 0.8f; foreach (var e in new[] { o, t }) { var k = e; if (Again) continue; k.style.opacity = 0; UiMotion.Play(k, 0.1f, 0.4f, a => { k.style.opacity = a; Ui.Move(k, -46 * (1 - UiMotion.Out(a)), 0); }); }
             // The job in chalk, a line at a time.
             int n = _m.Goals.Length + (string.IsNullOrEmpty(_m.Optional) ? 0 : 1); float row = Mathf.Min(60 * s, (h * 0.585f - y) / Mathf.Max(1, n)), px = Mathf.Clamp(row * 0.86f, 34, 50);
-            for (int i = 0; i < n; i++) { bool extra = i == _m.Goals.Length; var c = Shore.Chalked("", px); c.Colour = extra ? SeaPaint.Amber : Shore.Chalk; c.At(104, y + i * row); _chalk.Add(c); _text.Add(extra ? "If you can: " + char.ToLowerInvariant(_m.Optional[0]) + _m.Optional.Substring(1) : (i + 1) + ".  " + _m.Goals[i]); Root.Add(c); }
+            for (int i = 0; i < n; i++) { bool extra = i == _m.Goals.Length; var c = Shore.Chalked("", px); c.Colour = extra ? SeaPaint.Amber : Shore.Chalk; c.At(104, y + i * row); _chalk.Add(c); _text.Add(extra ? "If you can: " + char.ToLowerInvariant(_m.Optional[0]) + _m.Optional.Substring(1) : (i + 1) + ".  " + _m.Goals[i]); _deck.Add(c); }
             _wait = 2;       // the plan is worked out two frames later, behind the water
 
             // The crew's rope runs from the stern to the eye in the plating.
             var eye = new Vector2(Mathf.Min(w * 0.5f + 380 * s, w * 0.698f), h * 0.5645f); var pool = new List<string>(); foreach (var r in UnitCatalog.PlayerRigs) if (Save.UnlockedRigs.Contains(r) || Array.IndexOf(_m.Required, r) >= 0 || Array.IndexOf(_m.Squad, r) >= 0) pool.Add(r);
-            float gap = Mathf.Min(pool.Count < 4 ? 370 * s : 320 * s, (eye.x - 110) / pool.Count), from = Mathf.Max(60 + gap * 0.5f, (eye.x - 60) * 0.5f - gap * (pool.Count - 1) * 0.5f); Root.Add(_rope = new CrewRope(new Vector2(-50, h * 0.555f), eye, Mathf.Min(372 * s, gap * 1.72f), s, Water, pool.Count)); _hooks.Clear();
-            for (int i = 0; i < pool.Count; i++) { string rig = pool[i]; int at = _rope.Add(rig, from + gap * i); var k = new CrewHook(this, rig, gap, h * 0.345f, Mathf.Min(42 * s, gap * 0.19f)); k.style.left = from + gap * (i - 0.5f); k.style.top = h * 0.560f; Root.Add(k); _hooks.Add(k); k.Index = at; }
+            float gap = Mathf.Min(pool.Count < 4 ? 370 * s : 320 * s, (eye.x - 110) / pool.Count), from = Mathf.Max(60 + gap * 0.5f, (eye.x - 60) * 0.5f - gap * (pool.Count - 1) * 0.5f); _deck.Add(_rope = new CrewRope(new Vector2(-50 - Host.Edge.x, h * 0.555f), eye, Mathf.Min(372 * s, gap * 1.72f), s, Water, pool.Count)); _hooks.Clear();
+            for (int i = 0; i < pool.Count; i++) { string rig = pool[i]; int at = _rope.Add(rig, from + gap * i); var k = new CrewHook(this, rig, gap, h * 0.345f, Mathf.Min(42 * s, gap * 0.19f)); k.style.left = from + gap * (i - 0.5f); k.style.top = h * 0.560f; _deck.Add(k); _hooks.Add(k); k.Index = at; }
 
-            float rx = eye.x + 74 * s; Root.Add(_count = new SeaWord("", 54, SeaPaint.Amber)); _count.At(rx, h * 0.598f); Root.Add(_about = new SeaWord("", 40, null, SeaFace.Plain) { Wrap = w - rx - 60 }); _about.At(rx, h * 0.598f + _count.TextHeight); _side = new Vector2(rx, h * 0.598f); Root.Add(_go = new HeadOut(this, Launch, Mathf.Min(150 * s, (w - rx - 60) / 3.55f))); _go.style.left = rx - 8; _go.style.top = h * 0.715f; FirstFocus = _go;
-            Root.Add(_hints = Hints((PlayerAction.Confirm, "Head out", Choose), (PlayerAction.DeckGun, "Garage", Garage), (PlayerAction.Back, _m.IsSkirmish ? "Title" : "Chart", () => Back()))); if (Again) foreach (var c in _chalk) { c.Text = _text[_line++]; } Rehang(true); Look(null);
+            float rx = eye.x + 74 * s; _deck.Add(_count = new SeaWord("", 54, SeaPaint.Amber)); _count.At(rx, h * 0.598f); _deck.Add(_about = new SeaWord("", 40, null, SeaFace.Plain) { Wrap = w - rx - 60 }); _about.At(rx, h * 0.598f + _count.TextHeight); _side = new Vector2(rx, h * 0.598f); _deck.Add(_go = new HeadOut(this, Launch, Mathf.Min(150 * s, (w - rx - 60) / 3.55f))); _go.style.left = rx - 8; _go.style.top = h * 0.715f; FirstFocus = _go;
+            _deck.Add(_hints = Hints((PlayerAction.Confirm, "Head out", Choose), (PlayerAction.DeckGun, "Garage", Garage), (PlayerAction.Back, _m.IsSkirmish ? "Title" : "Chart", () => Back()))); if (Again) foreach (var c in _chalk) { c.Text = _text[_line++]; } Rehang(true); Look(null);
         }
-        void Terms(float side) { string gun = _m.DeckGunCharges == 0 ? "no deck gun" : "deck gun " + (_m.DeckGunCharges == 1 ? "once" : _m.DeckGunCharges == 2 ? "twice" : _m.DeckGunCharges + " times"); var c = Shore.Chalked(_m.ParTime > 0 && !_m.IsSkirmish ? "Good time " + Ui.Clock(_m.ParTime) + ", " + gun : char.ToUpperInvariant(gun[0]) + gun.Substring(1), 40); float room = Host.Size.x - 60 - _side.x; if (c.TextWidth > room) c.Size = 40 * room / c.TextWidth; c.At(_side.x, Host.Size.y * 0.168f + side - 2); Root.Add(c); c.style.opacity = 0; UiMotion.Play(c, Again ? 0 : 1.2f, 0.4f, k => c.style.opacity = k); }
+        void Terms(float side) { string gun = _m.DeckGunCharges == 0 ? "no deck gun" : "deck gun " + (_m.DeckGunCharges == 1 ? "once" : _m.DeckGunCharges == 2 ? "twice" : _m.DeckGunCharges + " times"); var c = Shore.Chalked(_m.ParTime > 0 && !_m.IsSkirmish ? "Good time " + Ui.Clock(_m.ParTime) + ", " + gun : char.ToUpperInvariant(gun[0]) + gun.Substring(1), 40); float room = Host.Size.x - 60 - _side.x; if (c.TextWidth > room) c.Size = 40 * room / c.TextWidth; c.At(_side.x, Host.Size.y * 0.168f + side - 2); _deck.Add(c); c.style.opacity = 0; UiMotion.Play(c, Again ? 0 : 1.2f, 0.4f, k => c.style.opacity = k); }
         /// <summary>What a rig is for, in a few words.</summary>
         public static string Role(string rig) { var b = UnitCatalog.Get(rig).Blurb ?? ""; int dot = b.IndexOf('.'); return dot > 0 ? b.Substring(0, dot) : b; }
 
@@ -81,13 +82,21 @@ namespace Ebbfall
         void Refuse(int i, string why) { AudioDirector.PlayUi("ui_deny"); _rope.Shake(i); _count.style.opacity = 0; _about.At(_side.x, _side.y + 4); _about.Text = why; _about.Colour = SeaPaint.Coral; _refused = 2.6f; }
 
         void Garage() { if (_leave >= 0) return; Known(_m, _squad.ToArray()); GarageScreen.ReturnTo = GameState.Briefing; Game.I.SetState(GameState.Garage); }
-        void Launch() { if (_leave >= 0) return; _leave = 0; _heard = null; Look(null); AudioDirector.PlayUi("horn", 0.8f); _rope.Drop(); }
+        /// <summary>Heading out lets go of a job that is half done, this one or another. Ask first, and offer to carry on with it.</summary>
+        void Launch()
+        {
+            var half = _m.IsSkirmish ? null : Game.Waiting; if (_leave >= 0) return; if (half == null) { Off(); return; }
+            bool crew = half.Squad.Length == _squad.Count; foreach (var r in half.Squad) crew &= _squad.Contains(r); Host.Push(new HalfDoneOverlay(_m, half, half.Mission != _m.Id || crew, Off));
+        }
+        protected internal override void Covered(bool on) { _sunk = on; if (!on && Water != null) { Water.Level = Line; Water.Pace = 0.06f; } }
+        void Off() { if (_leave >= 0) return; _leave = 0; _heard = null; Look(null); AudioDirector.PlayUi("horn", 0.8f); _rope.Drop(); }
 
         public override void Tick(float dt)
         {
             if (_wait < 0) { _wait = 0; Game.I.SetState(GameState.Campaign); return; } if (_m == null) return; if (_part == Part.Story) { _story?.Tick(dt); return; } _t += dt; Water.Drift = new Vector2(Mathf.Sin(_t * 0.31f) * 5, Mathf.Sin(_t * 0.47f) * 4) * Sea.Motion; if (_keep != null) { _keep.Tick(dt); if (_keep.panel == null) _keep = null; } if (_part != Part.Job) return;
-            if (_wait > 0 && --_wait == 0) { float side = Side; _map ??= MapPlan.For(_m); if (_map != null) { var p = new ChalkPlan(_map, side, Again ? 0 : 0.7f); p.At(Host.Size.x - 62 - side, Host.Size.y * 0.168f); Root.Insert(Root.IndexOf(_rope), p); } Terms(side); }
-            if (_line < _chalk.Count && _t > 0.55f + _line * 0.34f) { _chalk[_line].Type(_text[_line], 64); _line++; AudioDirector.PlayUi("ui_tick", 0.5f); } if (_refused > 0 && (_refused -= dt) <= 0) Look(_hot); if (Shore.Pressed(PlayerAction.DeckGun)) Garage();
+            if (!_sunk) { Water.Dim = Sea.Ease(Water.Dim, 0, 0.08f, dt); Water.Waves = Sea.Ease(Water.Waves, 9, 0.05f, dt); } float want = _sunk ? 0 : 1; if (_show != want) { _show = Mathf.MoveTowards(_show, want, dt * 4); _deck.style.opacity = _show; Ui.Show(_deck, _show > 0); }
+            if (_wait > 0 && --_wait == 0) { float side = Side; _map ??= MapPlan.For(_m); if (_map != null) { var p = new ChalkPlan(_map, side, Again ? 0 : 0.7f); p.At(Host.Size.x - 62 - side, Host.Size.y * 0.168f); _deck.Insert(_deck.IndexOf(_rope), p); } Terms(side); }
+            if (_line < _chalk.Count && _t > 0.55f + _line * 0.34f) { _chalk[_line].Type(_text[_line], 64); _line++; AudioDirector.PlayUi("ui_tick", 0.5f); } if (_refused > 0 && (_refused -= dt) <= 0) Look(_hot); if (!_sunk && Shore.Pressed(PlayerAction.DeckGun)) Garage();
             if (_leave >= 0) { float was = _leave, end = 0.55f + _squad.Count * 0.17f; _leave += dt; if (was < end && _leave >= end) Host.Wash(() => Game.I.StartMission(_m, _squad.ToArray())); }
         }
         protected internal override void Resized() { if (_part != Part.Story && _leave < 0) Rebuild(); }

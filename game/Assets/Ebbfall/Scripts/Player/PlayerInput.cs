@@ -53,7 +53,7 @@ namespace Ebbfall
             if (_sensed == Time.frameCount || Forced.HasValue) return; _sensed = Time.frameCount; TouchInput.Read(playing); var kb = Keyboard.current; var ms = Mouse.current; var gp = Gamepad.current; float now = Time.unscaledTime; if (TouchInput.Any) _touched = now;
             bool pad = gp != null && (Dead(gp.leftStick.ReadValue(), 0.25f) != Vector2.zero || Dead(gp.rightStick.ReadValue(), 0.25f) != Vector2.zero || gp.rightTrigger.ReadValue() > 0.35f || gp.leftTrigger.ReadValue() > 0.35f || gp.dpad.ReadValue() != Vector2.zero
                 || gp.buttonSouth.isPressed || gp.buttonEast.isPressed || gp.buttonWest.isPressed || gp.buttonNorth.isPressed || gp.leftShoulder.isPressed || gp.rightShoulder.isPressed || gp.startButton.isPressed || gp.selectButton.isPressed);
-            bool desk = kb != null && kb.anyKey.wasPressedThisFrame;
+            bool desk = kb != null && kb.anyKey.wasPressedThisFrame && !Phone.BackKey(kb);
             // Browsers follow a tap with a pretend mouse click, so the mouse is not believed until a moment after the last finger has gone.
             if (ms != null) { Vector2 p = ms.position.ReadValue(); if (now - _touched > 1) desk |= ms.leftButton.wasPressedThisFrame || ms.rightButton.wasPressedThisFrame || (p - _lastMouse).sqrMagnitude > 16; _lastMouse = p; }
             var want = TouchInput.Any ? InputDeviceKind.Touch : pad ? InputDeviceKind.Gamepad : desk ? InputDeviceKind.Keyboard : Device; if (want != Device) SetDevice(want);

@@ -61,7 +61,7 @@ namespace Ebbfall
         {
             var gun = Toll.Gun(P("gun2"), 270, 60, "gun2"); Run(Plate(gun)); Group("post2", Order.Guard(V(118, 84), 12), V(122, 85), 3, Pick(L("bailiff"), L("bailiff", "bailiff"), L("bailiff", "bailiff", "assessor"))); Group("mastmen", Order.Guard(V(97, 84), 9), V(97, 83), 3, Pick(L("notary", "notary"), L("bailiff", "notary", "notary"), L("bailiff", "bailiff", "notary", "notary")));
             Prop mast = World.Tagged("mast").Count > 0 ? World.Tagged("mast")[0] : null; bool Up() => mast != null && !mast.Destroyed; int calls = 0;
-            Goal("two", "Break Station Two", () => { var l = new List<Vector2>(); if (Up() && calls == 0) l.Add(mast.Position); if (gun != null && gun.Alive) l.Add(gun.Position); else if (Foes("post2") > 0) l.AddRange(Marks("post2")); else l.Add(P("start2")); return l; });
+            Goal("two", "Break Station Two", () => { var l = new List<Vector2>(); if (Up() && calls == 0) l.Add(mast.Position); if (gun != null && gun.Alive) l.Add(gun.Position); else if (Foes("post2") + Foes("patrol") > 0) { l.AddRange(Marks("post2")); l.AddRange(Marks("patrol")); } else l.Add(P("start2")); return l; }); Beckon("mast");
             yield return Wait(1.5f); Chatter("brakka", "Next one has a radio. Tall mast, left of the road. Break it and nobody comes."); Run(Calling()); if (Squad.DeckGunCharges > 0) Aside("oda", "The deck gun reaches that far. Two shells. I counted.");
             IEnumerator Calling()
             {
@@ -94,21 +94,30 @@ namespace Ebbfall
         IEnumerator Three()
         {
             var a = Toll.Gun(P("gun3a"), 180, 62, "gun3"); var c = Toll.Gun(P("gun3b"), 180, 62, "gun3"); Group("yard", Order.Guard(V(168, 88), 14), V(168, 87), 4, Pick(L("bailiff", "bailiff"), L("assessor", "bailiff", "bailiff"), L("assessor", "bailiff", "bailiff"))); Group("yard", Order.Guard(V(178, 100), 12), V(178, 100), 3, Pick(L("notary", "notary"), L("notary", "notary"), L("notary", "notary", "notary"))); int charges = Squad.DeckGunCharges;
-            _clamps = Hook.At(P("clamps"), 4.6f, 8); _clamps.Slip = 0.1f; _clamps.Cable(Berths[2], 0.8f); Goal("three", "Free the convoy at Station Three", () => { var l = new List<Vector2>(); if (Foes("gun3") > 0 && !SquadIn("yard")) { l.Add(V(182, 79)); foreach (var p in Marks("gun3")) l.Add(p); } else l.AddRange(_clamps.Markers()); return l; });
+            _clamps = Hook.At(P("clamps"), 4.6f, 8); _clamps.Slip = 0.1f; _clamps.Cable(Berths[2], 0.8f); Goal("three", "Free the convoy at Station Three", () => { var l = new List<Vector2>(); if (!SquadIn("yard") && (Foes("gun3") > 0 || Shut())) { l.Add(WayIn()); l.AddRange(Marks("gun3")); } else if (_clamps != null && !_clamps.Done) l.AddRange(_clamps.Markers()); else l.AddRange(Marks("yard")); return l; }); Beckon("weak"); Run(Crates());
             Cue("brakka", "Two guns on the gate. The south wall's patched, past the pipe. I signed for the patch."); if (charges > 0) Run(Hint.Show(PlayerAction.DeckGun, "deck gun, on the guns", () => Squad.DeckGunCharges < charges || Foes("gun3") < 2, 12, 5));
-            yield return Until(() => SquadIn("yard") && (Near(V(168, 94), 13) || Foes("gun3") == 0) || _clamps.Done); Cue("jory", "I can see them! Four tankers, and, oh. There's a dog.", "oda", "Clamps on the wheels. Stop in the middle and cut them."); yield return Until(() => _clamps.Done && Foes("yard") <= 1);
+            yield return Until(() => SquadIn("yard") && (Near(V(168, 94), 13) || Foes("gun3") == 0) || _clamps.Done); Cue("jory", "I can see them! Four tankers, and, oh. There's a dog.", "oda", "Clamps on the wheels. Stop in the middle and cut them."); yield return Until(() => _clamps.Done); if (Foes("yard") > 1) { Goal("three", "Clear the yard", () => Marks("yard")); yield return Until(() => Foes("yard") <= 1); }
             // The people those trucks belong to.
             Vector2 door = V(160, 102.3f); int aboard = 0; Goal("three", "Let the crews out of the lock-up", () => new List<Vector2> { V(160.5f, 99.6f) }); Cue("oda", "The crews are in the lock-up, north side of the yard. Eleven. Knock."); yield return Until(() => Near(V(160.5f, 99.6f), 5)); AudioDirector.Play("ram", door, 0.8f); Fx.Play("dust_land", door, 0, 0.8f);
             People.Here.Board(() => Berths[aboard % 4], new[] { door }, 11, 12, p => { aboard++; }); Goal("three", "Cover the crews", () => Foes("late") > 0 ? Marks("late") : new List<Vector2> { V(168, 98) }, 11); Group("late", Order.AttackMove(V(166, 95)), V(200, 94), 2, Pick(L("bailiff"), L("bailiff", "bailiff"), L("bailiff", "bailiff"))); Aside("jory", "Nine, ten, eleven. And the dog. The dog went first.");
             float t0 = Time.time; bool more = false; while (aboard < 11 && Time.time - t0 < 30) { Progress("three", Mathf.Min(10, aboard)); if (!more && aboard > 2) { more = true; Group("late", Order.AttackMove(V(166, 98)), V(197, 112), 2, Pick(L("notary"), L("notary", "notary"), L("notary", "notary", "notary"))); } yield return null; } yield return Until(() => Foes("late") <= 1); Blast("gate3", V(156, 94)); Complete("three"); Checkpoint(4, "Wheels free"); PatchUp(0.5f); yield return Wait(0.5f);
         }
 
+        /// <summary>Is the gate still stacked with crates?</summary>
+        bool Shut() => World.Tagged("gate3").FindAll(p => !p.Destroyed).Count > 2;
+        /// <summary>With the guns up: through the break in the pipe and in by the patch. With the guns down the crates in the gate are nearer, for anybody on the road.</summary>
+        Vector2 WayIn()
+        {
+            var me = Squad.Active; Vector2 p = me != null ? me.Position : P("start3"); if (p.x >= 166 && p.y < 90) return World.Tagged("weak").FindAll(w => !w.Destroyed).Count < 2 ? P("clamps") : V(182, 79); return Foes("gun3") == 0 && p.y > 79 ? V(150.6f, 94) : V(167, 69);
+        }
+        IEnumerator Crates() { yield return Until(() => Foes("gun3") == 0); if (!Shut() || SquadIn("yard")) yield break; Beckon("gate3"); yield return Hint.Show(PlayerAction.Primary, "shoot the crates", () => SquadIn("yard") || !Shut(), 9999, 3); }
+
         // ---------------------------------------------------------------- 4: the mouth of the causeway
         static readonly Vector2[] West = Curve(2.5f, V(172, 94.2f), V(150, 94), V(135, 94), V(127, 92), V(124, 86), V(124, 69), V(121, 60.5f), V(112, 58), V(94, 58), V(75, 58));
         IEnumerator Mouth()
         {
             Gone("booth2"); if (_held.Count == 0) for (int i = 0; i < 4; i++) { var t = Unit.Spawn("tanker", Berths[i], 180, Team.Neutral, "held"); t.Label = Names[i]; t.Frozen = true; _held.Add(t); } var foes = new[] { V(203, 94), V(203, 92), V(203, 96) };
-            var convoy = Convoy.Spawn(West, 0); convoy.EscortRange = 0; convoy.StopRange = 0; convoy.Speed = 0.72f; convoy.Armour = 0.5f; convoy.Mends = 9; bool lost = false; convoy.Lost += t => { if (!lost) FailGoal("whole"); lost = true; Cue("oda", t.Name + " is gone."); if (convoy.Trucks.Count == 4 && convoy.Alive == 0) Lose("Every tanker is gone."); };
+            var convoy = Convoy.Spawn(West, 0); convoy.EscortRange = 0; convoy.StopRange = 0; convoy.Speed = 0.72f; convoy.Armour = 0.5f; convoy.Mends = 9; bool lost = false; foreach (var t in _held) t.OnDestroyed += (x, d) => { if (!lost) FailGoal("whole"); lost = true; Cue("oda", x.Label + " is gone."); if (!_held.Exists(h => h != null && h != x && h.Alive)) Lose("Every tanker is gone."); };
             foreach (var t in _held) { t.Untargetable = t.Invulnerable = false; t.Team = Team.Halyard; t.DamageTakenMultiplier = 0.5f; }
             Goal("hold", "Hold the causeway until it is clear", () => Foes("column") > 0 ? Marks("column") : new List<Vector2> { V(176, 94) }, 4); Goal("whole", "Lose no tankers", convoy.Markers, 0, true); Run(Column(foes)); Cue("oda", "Eleven aboard. They go one at a time, the engines are cold. Keep the gate.");
             for (int i = 0; i < 4; i++) { yield return Wait(i == 0 ? 4 : 9); if (_held[i] != null && _held[i].Alive) { _held[i].Frozen = false; convoy.Add(_held[i], Names[i]); AudioDirector.Play("horn", _held[i].Position); } }

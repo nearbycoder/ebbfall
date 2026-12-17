@@ -31,7 +31,7 @@ namespace Ebbfall
         /// <summary>The main gun's recoil, felt through the counter that goes up with every shell.</summary>
         static void Feel()
         {
-            var u = SquadController.I != null ? SquadController.I.Active : null; var p = u != null ? u.Primary : null; int shots = p != null ? p.Shots + (u.Secondary != null ? u.Secondary.Shots : 0) : 0; if (u != _rig) { _rig = u; _shots = shots; return; } if (shots == _shots) return; _shots = shots;
+            var u = SquadController.I != null ? SquadController.I.Active : null; var p = u != null ? u.Primary : null; int shots = p != null ? p.Shots + (u.Secondary != null ? u.Secondary.Shots : 0) : 0; if (u != _rig || p == null) { _rig = u; _shots = shots; return; } if (shots == _shots) return; _shots = shots;
             // A cannon thumps; a machine gun only ticks, and not on every round.
             float hit = Mathf.Clamp01(p.Def.DamageAmount / 60f); if (hit < 0.25f && _quiet > 0) return; _quiet = 0.09f; Push(hit * 0.55f, 0.16f + hit * 0.5f, 0.07f + hit * 0.13f);
         }
@@ -45,15 +45,23 @@ namespace Ebbfall
         public static void Stop() { _left = 0; if (!_running) return; _running = false; if (Gamepad.current != null) Gamepad.current.SetMotorSpeeds(0, 0); }
         static void Send(float low, float high, float seconds)
         {
-            _running = true;
+            // On a phone the single rounds of a machine gun would only blur into a hum. Measured against the player's setting: turned down means softer, not fewer.
+            if (PlayerInput.UsingTouch && low + high < 0.3f * Mathf.Max(0.05f, Strength)) return; _running = true;
 #if UNITY_WEBGL && !UNITY_EDITOR
             EbbRumble(low, high, Mathf.RoundToInt(seconds * 1000), PlayerInput.UsingTouch ? 1 : 0);
+#elif UNITY_IOS && !UNITY_EDITOR
+            if (PlayerInput.UsingTouch) EbbTap(low, high); else if (Gamepad.current != null) Gamepad.current.SetMotorSpeeds(low, high);
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            if (PlayerInput.UsingTouch) Phone.Buzz(low, high, seconds); else if (Gamepad.current != null) Gamepad.current.SetMotorSpeeds(low, high);
 #else
             if (PlayerInput.UsingGamepad && Gamepad.current != null) Gamepad.current.SetMotorSpeeds(low, high);
 #endif
         }
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void EbbRumble(float low, float high, int ms, int phone);
+#endif
+#if UNITY_IOS && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void EbbTap(float low, float high);      // Plugins/iOS/EbbHaptics.mm
 #endif
     }
 }

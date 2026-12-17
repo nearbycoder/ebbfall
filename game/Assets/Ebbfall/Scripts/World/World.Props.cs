@@ -25,6 +25,11 @@ namespace Ebbfall
 
         /// <summary>The solid prop covering a point, or null.</summary>
         public Prop PropAt(Vector2 p, float margin = 0) { Prop best = null; float bd = margin; foreach (var q in _props) { if (Mathf.Abs(q.Position.x - p.x) > q.Reach + margin || Mathf.Abs(q.Position.y - p.y) > q.Reach + margin) continue; float d = q.DistanceTo(p); if (d <= bd) { bd = d; best = q; if (d <= 0) break; } } return best; }
+        /// <summary>The breakable prop a player means when pointing at p: the drawn thing, not only the ground it stands on. The nearest to the pointer wins.</summary>
+        public Prop PropSeen(Vector2 p)
+        {
+            Prop best = null; float bd = 1e9f; foreach (var q in _props) { if (q.Destroyed || q.Hp <= 0 || q.Crushable || Mathf.Abs(q.Position.x - p.x) > q.Reach + 1 || Mathf.Abs(q.Position.y - p.y) > q.Reach + 7) continue; float d = q.DistanceSeen(p); if (d < 0.3f && d + (q.Position - p).magnitude * 0.05f < bd) { bd = d + (q.Position - p).magnitude * 0.05f; best = q; } } return best;
+        }
         /// <summary>One hit on whatever scenery stands at d.Point. Returns the prop that took it.</summary>
         public Prop HitProp(DamageInfo d, float margin = 0.6f) { var p = PropAt(d.Point, margin); if (p != null) p.TakeDamage(d); return p; }
         /// <summary>Blast damage to scenery, measured to the edge of each footprint.</summary>
@@ -81,7 +86,7 @@ namespace Ebbfall
         /// <summary>How far the footprint reaches from the pivot.</summary>
         public float Reach { get; private set; }
         public bool HasLamp => _lampDef != null; public bool Crushable => _art.Crushable;
-        public float Height => _art.Height;
+        public float Height => _art.Height; public bool Explosive => _art.Explodes;
 
         PropArt _art; string _variant = ""; MeshRenderer _body, _shadow; MeshFilter _bodyMesh; Rect[] _solid = new Rect[0]; readonly List<int> _cells = new List<int>(); byte _tall;
         float _shake, _hurt; Vector2 _shakeDir; PropLamp[] _lampDef; Light2D[] _lamps; float _lampSeed;
@@ -98,7 +103,7 @@ namespace Ebbfall
         MeshRenderer Part(string name) { var go = new GameObject(name); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>(); var r = go.AddComponent<MeshRenderer>(); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; return r; }
         void Show()
         {
-            var look = _art.Picture(State != null ? "_" + State : _variant); _bodyMesh.sharedMesh = look.Mesh; _body.sharedMaterial = look.Body;
+            var look = _art.Picture(State != null ? "_" + State : _variant); _bodyMesh.sharedMesh = look.Mesh; _body.sharedMaterial = _beckons && !Destroyed ? look.Bright() : look.Body;
             if (_shadow != null) { _shadow.enabled = look.HasShadow; if (look.HasShadow) { _shadow.GetComponent<MeshFilter>().sharedMesh = look.Mesh; _shadow.sharedMaterial = look.Shadow; } }
         }
 
@@ -106,7 +111,8 @@ namespace Ebbfall
         void Stamp()
         {
             Unstamp(); _solid = Destroyed && State == null ? new Rect[0] : _art.SolidFor(State); Reach = 0.4f; foreach (var r in _solid) Reach = Mathf.Max(Reach, Mathf.Max(Mathf.Max(-r.xMin, r.xMax), Mathf.Max(-r.yMin, r.yMax)));
-            var w = World.I; if (w == null || _solid.Length == 0) return; var map = _on = w.Map; _tall = (byte)Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(State == "ruin" ? _art.Height * 0.4f : _art.Height, 6) * 4), 1, 255);
+            // A drum stands below the height guns fire at, yet nobody who shoots at one expects to miss: rounds treat it as tall as a rig.
+            var w = World.I; if (w == null || _solid.Length == 0) return; var map = _on = w.Map; _tall = (byte)Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(State == "ruin" ? _art.Height * 0.4f : _art.Explodes ? Mathf.Max(1.25f, _art.Height) : _art.Height, 6) * 4), 1, 255);
             foreach (var r in _solid)
             {
                 int x0 = Mathf.FloorToInt(Position.x + r.xMin), x1 = Mathf.FloorToInt(Position.x + r.xMax), y0 = Mathf.FloorToInt(Position.y + r.yMin), y1 = Mathf.FloorToInt(Position.y + r.yMax); bool any = false;
@@ -129,11 +135,27 @@ namespace Ebbfall
             foreach (var r in _solid) { float dx = Mathf.Max(0, Mathf.Max(r.xMin - p.x, p.x - r.xMax)), dy = Mathf.Max(0, Mathf.Max(r.yMin - p.y, p.y - r.yMax)); best = Mathf.Min(best, dx * dx + dy * dy); } return Mathf.Sqrt(best);
         }
 
+        /// <summary>The mission stands still until this falls, so a shell that is aimed at it passes over any wreck that leans across it. Only high ground is in the way.</summary>
+        public bool Owed;
+        bool _beckons;
+        /// <summary>The mission asks for it: the stick and the thumb find it as easily as a fuel drum.</summary>
+        public bool Beckoning => _beckons;
+        /// <summary>Make it catch the light now and then, so nobody has to guess which heap of iron the mission means.</summary>
+        public void Beckon(bool on = true) { if (_beckons == on || Destroyed) return; _beckons = on; Look(); }
+        /// <summary>The point of the footprint closest to p.</summary>
+        public Vector2 Nearest(Vector2 p)
+        {
+            if (_solid.Length == 0) return Position; Vector2 q = p - Position; if (_art.Round > 0 && State == null) return Position + Vector2.ClampMagnitude(q, _art.Round * 0.5f); Vector2 best = Vector2.zero; float bd = 1e9f;
+            foreach (var r in _solid) { var c = new Vector2(Mathf.Clamp(q.x, r.xMin + r.width * 0.15f, r.xMax - r.width * 0.15f), Mathf.Clamp(q.y, r.yMin + r.height * 0.15f, r.yMax - r.height * 0.15f)); float d = (c - q).sqrMagnitude; if (d < bd) { bd = d; best = c; } } return Position + best;
+        }
+        /// <summary>Distance from p to the thing as it is drawn: its footprint and everything standing on it.</summary>
+        public float DistanceSeen(Vector2 p) { float up = _art.Flat ? 0 : _art.Height * Proj.HeightToY, floor = Nearest(p).y; return DistanceTo(new Vector2(p.x, p.y <= floor ? p.y : Mathf.Max(floor, p.y - up))); }
+
         /// <summary>Damage from projectiles and splash. Indestructible props ignore it.</summary>
         public void TakeDamage(DamageInfo d)
         {
             if (Destroyed || _art.Hp <= 0 || d.Amount <= 0) return; float k = d.Kind == DamageKind.Arc ? 0.4f : d.Kind == DamageKind.Bullet ? 0.7f : 1; Hp -= d.Amount * k; _shake = Mathf.Min(1, _shake + 0.25f + d.Amount * 0.01f); _shakeDir = d.Direction.sqrMagnitude > 0.01f ? d.Direction : Vector2.right;
-            if (Hp <= 0) { Break(d); return; }
+            if (d.Source != null && d.Source.IsPlayerControlled && !Crushable) GameEvents.RaisePropDamaged(this, d, Hp <= 0); if (Hp <= 0) { Break(d); return; }
             if (Hp < _art.Hp * 0.35f && _art.Hp >= 150 && _hurt <= 0) { _hurt = 1; Fx.Loop("smolder", Position + new Vector2(0, 0.2f), Mathf.Clamp(Reach * 0.6f, 0.6f, 2), 60, null, _art.Height * 0.6f); }
         }
         void Break(DamageInfo d)
@@ -169,7 +191,7 @@ namespace Ebbfall
         }
         void IFloater.Carry(Vector2 at, float sway, float lift) { Position = at; transform.SetPositionAndRotation(new Vector3(at.x, at.y + lift * Proj.HeightToY, 0), Quaternion.Euler(0, 0, sway)); _body.sortingOrder = Layers.SortY(at.y); }
         void IFloater.PutDown(Vector2 at) { _adrift = false; Position = at; transform.SetPositionAndRotation(at, Quaternion.identity); Look(); Stamp(); World.I.PropsChanged(); }
-        void Look() { var look = _art.Picture(State != null ? "_" + State : _variant); _body.sharedMaterial = _adrift ? look.Afloat() : look.Body; if (_shadow != null) _shadow.enabled = look.HasShadow && !_adrift; }
+        void Look() { var look = _art.Picture(State != null ? "_" + State : _variant); _body.sharedMaterial = _adrift ? look.Afloat() : _beckons ? look.Bright() : look.Body; if (_shadow != null) _shadow.enabled = look.HasShadow && !_adrift; }
 
         /// <summary>Swap to an alternative art state if the prop has one ("off", "open", "ruin", "float").</summary>
         public void SetState(string state)

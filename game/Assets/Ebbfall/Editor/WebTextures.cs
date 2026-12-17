@@ -32,22 +32,24 @@ namespace Ebbfall.EditorTools
             return true;
         }
 
-        /// <summary>Call last in every texture rule. Does nothing unless the phone file is being made.</summary>
+        /// <summary>The apps for phones read ASTC too. They are downloaded once and not at every visit, so their sheets keep the full size.</summary>
+        public static string App(BuildTarget t) => t == BuildTarget.Android ? "Android" : t == BuildTarget.iOS ? "iPhone" : null;
+        /// <summary>Call last in every texture rule. Does nothing unless the pictures are for a phone.</summary>
         public static void Fit(AssetImportContext context, TextureImporter t, string path)
         {
-            if (context.selectedBuildTarget != BuildTarget.WebGL) return; context.DependsOnCustomDependency(Key); if (!Phone) return; var p = t.GetPlatformTextureSettings("WebGL"); bool In(string s) => path.Contains(s);
+            string app = App(context.selectedBuildTarget); if (app == null) { if (context.selectedBuildTarget != BuildTarget.WebGL) return; context.DependsOnCustomDependency(Key); if (!Phone) return; } var p = t.GetPlatformTextureSettings("WebGL"); if (app != null) { p.name = app; if (p.format is TextureImporterFormat.RG16 or TextureImporterFormat.RGB24 or TextureImporterFormat.RGBA32) t.SetPlatformTextureSettings(p); } bool In(string s) => path.Contains(s);
             if (!p.overridden || p.format is TextureImporterFormat.RG16 or TextureImporterFormat.RGB24 or TextureImporterFormat.RGBA32) return; t.GetSourceTextureWidthAndHeight(out int w, out int h);
             bool ui = In("/UI/"), small = ui && w * h < 200000 || In("/Art/Icons/") || In("/UI/Controls/"), data = In("/Art/Ground/") && (In("_n.") || In("_mask.")) || In("/Sea/noise"), page = In("/Story/") || In("/UI/Shore/") || In("/Portraits/");
             // Cut by pixel numbers in code (the dam), laid out with hair-thin gaps (the effects sheet), or tiled: these keep their size.
             bool whole = small || data || In("/Art/Ground/") || In("/fx_atlas") || In("/dam_wall") || In("/sluice_gate") || ui && !page;
             // Bits per pixel: 4x4 8, 5x5 5.1, 6x6 3.6, 8x8 2. ASTC does not pack like the crunched pictures of the other file, so this is also what keeps the download down.
             p.format = In("/UI/Controls/") || In("/Art/Ground/") && data ? TextureImporterFormat.ASTC_6x6 : small || data ? TextureImporterFormat.ASTC_4x4 : In("_shadow") || In("/Story/") || In("/Art/Ground/") ? TextureImporterFormat.ASTC_8x8 : TextureImporterFormat.ASTC_6x6;
-            p.crunchedCompression = false; p.compressionQuality = ui ? 100 : 50; p.maxTextureSize = whole ? 8192 : Mathf.Max(64, Mathf.RoundToInt(Mathf.Max(w, h) * (page ? PageScale : SheetScale))); t.SetPlatformTextureSettings(p);
+            p.crunchedCompression = false; p.compressionQuality = ui ? 100 : 50; p.maxTextureSize = whole || app != null ? 8192 : Mathf.Max(64, Mathf.RoundToInt(Mathf.Max(w, h) * (page ? PageScale : SheetScale))); t.SetPlatformTextureSettings(p);
         }
         /// <summary>The importer leaves a sheet with smaller levels raw when its sides are no powers of two, yet packs it when asked afterwards.</summary>
-        public static void Pack(TextureImporter t, Texture2D tex)
+        public static void Pack(TextureImporter t, Texture2D tex, string platform = "WebGL")
         {
-            if (tex.mipmapCount < 2 || Mathf.IsPowerOfTwo(tex.width) && Mathf.IsPowerOfTwo(tex.height) || !(tex.format is TextureFormat.RGBA32 or TextureFormat.RGB24)) return; var f = t.GetPlatformTextureSettings("WebGL").format;
+            if (tex.mipmapCount < 2 || Mathf.IsPowerOfTwo(tex.width) && Mathf.IsPowerOfTwo(tex.height) || !(tex.format is TextureFormat.RGBA32 or TextureFormat.RGB24)) return; var f = t.GetPlatformTextureSettings(platform).format;
             if (f.ToString().StartsWith("ASTC")) EditorUtility.CompressTexture(tex, (TextureFormat)(int)f, 100);
         }
     }

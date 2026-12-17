@@ -1,19 +1,21 @@
 #!/bin/bash
 # Build every platform and pack the downloads. Publishing stays a separate, deliberate step.
-#   tools/release.sh <version>       writes dist/ebbfall-<version>-{mac,windows,linux}.zip, dist/SHA256SUMS.txt and dist/pages (the website with the game in play/)
+#   tools/release.sh <version>       writes dist/ebbfall-<version>-{mac,windows,linux}.zip, -android.apk and -ios-unsigned.ipa, dist/SHA256SUMS.txt and dist/pages (the website with the game in play/)
 #   PLATFORMS="Web Mac" tools/release.sh <version>     builds only those again and packs everything that has been built
 #   PLATFORMS=none tools/release.sh <version>          only packs, for instance after a change to the website
-# Run it on a Mac: the web sounds are packed with afconvert, the Mac app is signed with codesign. The workspace is .work/release.
+# Run it on a Mac: the web sounds are packed with afconvert, the Mac app is signed with codesign, the iPhone app is made by Xcode. The workspace is .work/release.
+# The version must be the one in Editor/ProjectSetup.cs. Versions and file sizes on the website and in the README are filled in here.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; V="${1:?usage: tools/release.sh <version>}"; DIST="$ROOT/dist"; WS=release; mkdir -p "$DIST"; B="$ROOT/.work/$WS/Builds"
-for P in ${PLATFORMS:-Web Mac Windows Linux}; do [ "$P" = none ] || "$ROOT/tools/unity.sh" "$WS" "$P"; done
+grep -q "Version = \"$V\"" "$ROOT/game/Assets/Ebbfall/Editor/ProjectSetup.cs" || { echo "The game says it is another version: change Version in Editor/ProjectSetup.cs to $V first."; exit 1; }
+for P in ${PLATFORMS:-Web Mac Windows Linux Android iOS}; do case "$P" in none) ;; Android) "$ROOT/tools/android.sh" "$WS";; iOS) "$ROOT/tools/ios.sh" "$WS";; *) "$ROOT/tools/unity.sh" "$WS" "$P";; esac; done
 
 readme() {
   echo "EBBFALL $V for $1"; echo; echo "$2"; echo
   cat <<'TXT'
 Plug in an Xbox controller, or use keyboard and mouse: WASD drives, the mouse aims and fires,
 Space is the rig's ability, Q and E swap rigs, Esc pauses. The game shows every other button as
-you need it. Progress is saved on this computer after every mission.
+you need it. Progress is saved on this computer at every checkpoint.
 
 Free and open source (MIT, see LICENSE.txt). The typefaces are under the SIL Open Font License,
 see FONT-LICENSES.txt. Website and source code: https://github.com/nearbycoder/ebbfall
@@ -54,7 +56,12 @@ if [ -d "$B/linux" ]; then
 If your unpacker dropped the permission to run it:  chmod +x Ebbfall.x86_64"
   chmod +x "$S/Ebbfall.x86_64"; (cd "$DIST/stage/linux" && rm -f "$DIST/ebbfall-$V-linux.zip.new" && zip -qry -X "$DIST/ebbfall-$V-linux.zip.new" Ebbfall); done_zip "ebbfall-$V-linux.zip"
 fi
-(cd "$DIST" && shasum -a 256 ebbfall-"$V"-*.zip > SHA256SUMS.txt)
+# Phones get the file itself: a zip round it would only be one more thing to open on a small screen.
+[ ! -f "$B/android/ebbfall.apk" ] || { cp "$B/android/ebbfall.apk" "$DIST/ebbfall-$V-android.apk.new"; done_zip "ebbfall-$V-android.apk"; }
+[ ! -f "$B/ios/ebbfall-unsigned.ipa" ] || { cp "$B/ios/ebbfall-unsigned.ipa" "$DIST/ebbfall-$V-ios-unsigned.ipa.new"; done_zip "ebbfall-$V-ios-unsigned.ipa"; }
+(cd "$DIST" && ls ebbfall-"$V"-* | grep -E '\.(zip|apk|ipa)$' | xargs shasum -a 256 > SHA256SUMS.txt)
+for F in "$ROOT/site/index.html" "$ROOT/README.md"; do perl -pi -e 's#releases/download/v[\d.]+/ebbfall-[\d.]+-#releases/download/v'"$V"'/ebbfall-'"$V"'-#g' "$F"; done
+for K in mac.zip windows.zip linux.zip android.apk ios-unsigned.ipa; do [ ! -f "$DIST/ebbfall-$V-$K" ] || MB=$(($(stat -f %z "$DIST/ebbfall-$V-$K") / 1000000)) K="$K" perl -pi -e 's/\d+ MB/$ENV{MB} MB/ if /-\Q$ENV{K}\E/' "$ROOT/site/index.html" "$ROOT/README.md"; done
 
 if [ -d "$B/web" ]; then
   PAGES="$DIST/pages"; mkdir -p "$PAGES/play"; rsync -a --delete --exclude play --exclude '*.py' --exclude '.DS_Store' "$ROOT/site/" "$PAGES/"; rsync -a --delete "$B/web/" "$PAGES/play/"; touch "$PAGES/.nojekyll"

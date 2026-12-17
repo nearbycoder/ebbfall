@@ -55,6 +55,8 @@ namespace Ebbfall
             var m = b.Map; float o = m.Seed * 3.1f % 100; float Edge(Vector2 p) { float n = Mathf.PerlinNoise(p.x / 17f + o, p.y / 17f + o) * 0.7f + Mathf.PerlinNoise(p.x / 6.5f + o, p.y / 6.5f) * 0.3f; return Mathf.Min(Mathf.Min(p.x, p.y), Mathf.Min(m.W - p.x, m.H - p.y)) - width - (n - 0.35f) * wander; }
             b.EachVertex((p, h) => { float t = Mathf.Clamp01(Edge(p) / 1.5f); return Mathf.Lerp(height + (Mathf.PerlinNoise(p.x / 5f, p.y / 5f) - 0.5f) * 0.5f, h, t * t * (3 - 2 * t)); }); return b.EachCell((p, cur) => Edge(p) < 0.6f ? s : cur);
         }
+        /// <summary>Let everything with this tag catch the light until it is gone: see Prop.Beckon.</summary>
+        public static void Beckon(string tag, bool on = true) { foreach (var p in World.I.Tagged(tag)) p.Beckon(on); }
         /// <summary>Quietly remove every prop with this tag, for Prepare: a retry finds the gate already open.</summary>
         public static void Gone(params string[] tags) { foreach (var tag in tags) foreach (var p in World.I.Tagged(tag).ToArray()) { World.I.Forget(p); Object.Destroy(p.gameObject); } World.I.PropsChanged(); }
         /// <summary>Break every prop with this tag, thrown outward from a point.</summary>

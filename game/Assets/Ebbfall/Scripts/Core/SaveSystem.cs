@@ -6,6 +6,8 @@ namespace Ebbfall
 {
     [Serializable] public class MissionRecord { public string Id; public int Bells; public float BestTime; }
     [Serializable] public class RigUpgrades { public string RigId; public int[] Levels = new int[4]; }
+    /// <summary>A job that is half done: all that "Last checkpoint" needs, so that it outlives the game being closed. Mission is empty when there is none. See Game.Waiting.</summary>
+    [Serializable] public class SavedRun { public string Mission = "", Label = "", Notes = ""; public int Stage, Salvage; public float Time; public string[] Squad = new string[0]; public Difficulty Difficulty; }
 
     [Serializable]
     public class SettingsData
@@ -37,7 +39,10 @@ namespace Ebbfall
         public List<MissionRecord> Missions = new List<MissionRecord>();
         public List<RigUpgrades> Upgrades = new List<RigUpgrades>();
         public SettingsData Settings = new SettingsData();
+        public SavedRun Run = new SavedRun();
 
+        /// <summary>A change of weather is meant for the job that is waiting as well.</summary>
+        public void SetDifficulty(Difficulty d) { Difficulty = d; Run.Difficulty = d; }
         public MissionRecord Record(string id) => Missions.Find(m => m.Id == id);
         public bool IsComplete(string id) => Record(id) != null;
         public int UpgradeLevel(string rig, UpgradeTrack t)
@@ -55,10 +60,11 @@ namespace Ebbfall
 
     public static class SaveSystem
     {
-        const string Key = "ebbfall.save.v1";
+        // -savekey NAME lets a test of the saving itself write, in a drawer of its own: the player's save has another name and is neither read nor written.
+        static readonly string Test = UiArgs.Get("savekey"), Key = Testing ? "ebbfall.test." + Test : "ebbfall.save.v1"; public static bool Testing => !string.IsNullOrEmpty(Test);
         static SaveData _data;
         /// <summary>When true (autopilot / tests) nothing is written to disk.</summary>
-        public static bool ReadOnly;
+        public static bool ReadOnly = Testing;
         public static event Action SettingsChanged;
 
         public static SaveData Data => _data ??= Load();
@@ -76,10 +82,13 @@ namespace Ebbfall
 
         public static void Save()
         {
-            if (ReadOnly) return;
+            if (ReadOnly && !Testing) return;
             PlayerPrefs.SetString(Key, JsonUtility.ToJson(Data));
             PlayerPrefs.Save();
         }
+
+        /// <summary>Throw a test's save away.</summary>
+        public static void Wipe() { if (!Testing) return; _data = null; PlayerPrefs.DeleteKey(Key); PlayerPrefs.Save(); }
 
         public static void NotifySettingsChanged() { Save(); SettingsChanged?.Invoke(); }
 

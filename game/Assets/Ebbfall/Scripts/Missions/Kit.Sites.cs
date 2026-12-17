@@ -71,6 +71,16 @@ namespace Ebbfall
         public static Site Nearest(Vector2 p, float range) { if (_here == null) return null; Site best = null; float bd = range; foreach (var s in _here._all) { if (s.Down || !s.Wanted) continue; foreach (var q in s.Parts) if (q != null && !q.Destroyed) { float d = q.DistanceTo(p); if (d < bd) { bd = d; best = s; } } } return best; }
         static void Centre(Site s) { Vector2 sum = default; int n = 0; foreach (var p in s.Parts) if (p != null && !p.Destroyed) { sum += p.Position; n++; } if (n > 0) s.At = sum / n; }
 
+        /// <summary>
+        /// Run beside a goal that says "cut" or "bring down": names the control that does it whenever the driven rig (`who`, or any) is close to one of these and has hardly scratched it.
+        /// It goes once the shots tell, and comes back to somebody who drove off and returned, until the first of them is down.
+        /// </summary>
+        public static System.Collections.IEnumerator Teach(PlayerAction act, string words, Func<Unit, bool> who, params Site[] sites)
+        {
+            bool Puzzled() { var me = SquadController.I != null ? SquadController.I.Active : null; if (me == null || who != null && !who(me)) return false; foreach (var s in sites) if (!s.Down && s.Wanted && s.Hp01 > 0.8f && (s.At - me.Position).sqrMagnitude < 196) return true; return false; }
+            while (!Array.Exists(sites, s => s.Down)) { if (Puzzled()) yield return Hint.Show(act, words, () => !Puzzled(), 9999, 1.5f); yield return null; }
+        }
+
         void Broke(Site s)
         {
             foreach (var p in s.Parts) if (p != null && !p.Destroyed) { Vector2 last = s.At; Centre(s); StartCoroutine(Chain(s, last, 3)); return; }

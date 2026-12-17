@@ -14,6 +14,7 @@ namespace Ebbfall
     {
         const int East = 1, West = 2, North = 4, All = 7, YardStage = 8;
         Site _east, _west, _north; int _mask, _last, _helped; bool _hubDone, _yardUp, _calling, _lost; static bool _called; float _wide = 10.5f;
+        public override string Pack(int stage) => _called ? "called" : "silent"; public override void Unpack(int stage, string notes) => _called = notes == "called";
         static int Count(int mask) => (mask & 1) + (mask >> 1 & 1) + (mask >> 2 & 1);
         static int MaskOf(int stage) => stage <= 0 ? 0 : stage >= YardStage ? All : stage - 1;
 
@@ -85,6 +86,7 @@ namespace Ebbfall
         {
             if (_hubDone) yield break; if (!_garrisoned) Garrison(); Run(Pads_()); int handled = Count(_mask);
             if ((_mask & East) == 0) { Goal("east", "Cut the east substation", _east.Markers); _east.ShowOn(Director.Find("east")); } if ((_mask & West) == 0) { Goal("west", "Cut the west substation", _west.Markers); _west.ShowOn(Director.Find("west")); } if ((_mask & North) == 0) { Goal("north", "Cut the north substation", _north.Markers); _north.ShowOn(Director.Find("north")); }
+            foreach (var s in new[] { "sub_east", "sub_west", "sub_north" }) Lay.Beckon(s); if (handled == 0) Run(Sites.Teach(PlayerAction.Primary, "shoot the substation", null, _east, _west, _north));
             if (Director.Find("intact") == null) Keep(); Dark(); if (handled > 0) { yield return Wait(6); if (handled == 2 && !_called) yield return Call(); Run(Answer(handled)); }
             while (_mask != All)
             {

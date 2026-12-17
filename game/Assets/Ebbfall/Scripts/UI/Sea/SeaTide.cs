@@ -48,10 +48,12 @@ namespace Ebbfall
 
         public SeaTide()
         {
-            Sea.Init(); pickingMode = PickingMode.Ignore; style.position = Position.Absolute; style.left = style.top = style.right = style.bottom = 0; Fresh();
+            Sea.Init(); pickingMode = PickingMode.Ignore; style.position = Position.Absolute; style.top = style.bottom = 0; Reach(); Fresh();
             generateVisualContent += Draw; _tick = new Clock { Of = this }; Add(_tick); RegisterCallback<AttachToPanelEvent>(_ => { if (_m == null) Fresh(); _behindTide = _top; _top = this; _set = false; }); RegisterCallback<DetachFromPanelEvent>(_ => Gone());
         }
-        SeaTide _behindTide;
+        SeaTide _behindTide; Vector2 _edge;
+        /// <summary>Pages stop short of a phone's notch, the sea does not. Everybody outside counts x from the left of the page.</summary>
+        void Reach() { _edge = UiRoot.I.Edge; style.left = -_edge.x; style.right = -_edge.y; }
         void Fresh() { _m = new Material(Shader.Find("Ebbfall/SeaTide")) { name = "SeaTide" }; _m.SetTexture("_Noise", Ui.Tex("UI/Sea/noise")); _m.SetTexture(IdBehind, _behind == null ? Texture2D.blackTexture : _behind); style.unityMaterial = new MaterialDefinition(_m); }
         void Gone() { if (_top == this) { _top = _behindTide != null && _behindTide.panel != null ? _behindTide : null; if (_top == null) Still(); } if (_snap != null) { _snap.Release(); UnityEngine.Object.Destroy(_snap); _snap = null; } if (_m != null) { UnityEngine.Object.Destroy(_m); _m = null; } }
         internal static void Still() { Shader.SetGlobalVector(GLine, new Vector4(99999, 0, 0, 1)); Shader.SetGlobalVectorArray(GSurge, Flat); }
@@ -72,16 +74,16 @@ namespace Ebbfall
         /// <summary>Throw the surface about. x in units from the left, or leave it out for the whole width.</summary>
         public void Splash(float force, float x = -1)
         {
-            if (!float.IsFinite(x)) x = -1; /* asked for before the first layout */ force *= Sea.Motion; float w = Mathf.Max(1, layout.width); for (int i = 0; i < Nodes; i++) { float u = i / (Nodes - 1f), near = x < 0 ? (u - 0.5f) * force + (UnityEngine.Random.value - 0.5f) * force * 0.3f : force * Mathf.Exp(-Mathf.Pow((u - x / w) * 9, 2)); _v[i] += near; }
+            if (!float.IsFinite(x)) x = -1; /* asked for before the first layout */ if (x >= 0) x += _edge.x; force *= Sea.Motion; float w = Mathf.Max(1, layout.width); for (int i = 0; i < Nodes; i++) { float u = i / (Nodes - 1f), near = x < 0 ? (u - 0.5f) * force + (UnityEngine.Random.value - 0.5f) * force * 0.3f : force * Mathf.Exp(-Mathf.Pow((u - x / w) * 9, 2)); _v[i] += near; }
         }
         /// <summary>Height of the surface at x, in units from the top: the same sum the shaders draw.</summary>
-        public float LineAt(float x) { float a = Waves * Sea.Motion, t = _clock; return (float.IsNaN(_line) ? _want : _line) * _size + (Mathf.Sin(x * 0.0051f + t * 1.1f) + 0.5f * Mathf.Sin(x * 0.0119f - t * 0.9f) + 0.16f * Mathf.Sin(x * 0.034f + t * 2.2f)) * a + SurgeAt(x); }
+        public float LineAt(float x) { x += _edge.x; float a = Waves * Sea.Motion, t = _clock; return (float.IsNaN(_line) ? _want : _line) * _size + (Mathf.Sin(x * 0.0051f + t * 1.1f) + 0.5f * Mathf.Sin(x * 0.0119f - t * 0.9f) + 0.16f * Mathf.Sin(x * 0.034f + t * 2.2f)) * a + SurgeAt(x); }
         /// <summary>Where a height in the picture, 0 top to 1 foot, is on the screen, in units from the top: to lay the water against a horizon.</summary>
-        public float PictureY(float v) { float w = layout.width, h = layout.height; if (!(w > 8)) { w = UiRoot.I.Size.x; h = UiRoot.I.Size.y; } return h * ((v - 0.5f) / Tall(w / h) + 0.5f) + Drift.y; }
+        public float PictureY(float v) { float w = layout.width, h = layout.height; if (!(w > 8)) { w = UiRoot.I.Whole.x; h = UiRoot.I.Whole.y; } return h * ((v - 0.5f) / Tall(w / h) + 0.5f) + Drift.y; }
         /// <summary>The same across: 0 the left edge of the picture, 1 the right.</summary>
-        public float PictureX(float u) { float w = UiRoot.I.Size.x, pa = w / UiRoot.I.Size.y, ta = _behind != null ? _behind.width / (float)_behind.height : pa; return w * ((u - 0.5f) * Zoom * (ta > pa ? ta / pa : 1) + 0.5f) + Drift.x; }
+        public float PictureX(float u) { float w = UiRoot.I.Whole.x, pa = w / UiRoot.I.Whole.y, ta = _behind != null ? _behind.width / (float)_behind.height : pa; return w * ((u - 0.5f) * Zoom * (ta > pa ? ta / pa : 1) + 0.5f) + Drift.x - _edge.x; }
         /// <summary>How far the picture can be moved up or down before its edge shows.</summary>
-        public float Slack { get { float w = UiRoot.I.Size.x, h = UiRoot.I.Size.y; return h * (1 / Tall(w / h) - 1) * 0.5f; } }
+        public float Slack { get { float w = UiRoot.I.Whole.x, h = UiRoot.I.Whole.y; return h * (1 / Tall(w / h) - 1) * 0.5f; } }
         float Tall(float pa) { float ta = _behind != null ? _behind.width / (float)_behind.height : pa; return (ta > pa ? 1 : ta / pa) / Zoom; }
         /// <summary>Slope of the surface at x, for things that ride it.</summary>
         public float SlopeAt(float x) => (LineAt(x + 14) - LineAt(x - 14)) / 28;
@@ -89,6 +91,7 @@ namespace Ebbfall
 
         void Run(float dt)
         {
+            if (_edge != UiRoot.I.Edge) Reach();
             float w = layout.width, h = layout.height; if (!(w > 8)) return; _size = h; _clock = Sea.T; if (!_set) { _set = true; if (float.IsNaN(_line)) _line = _want; _high = _line; }
             // Heavy water: it gathers speed and overshoots a hair instead of sliding like a menu. The spring settles in about the time the old easing did.
             float k = Pace * 60 * 0.9f, acc = (_want - _line) * k * k - _speed * 1.75f * k; float was = _line; for (float s = dt; s > 0; s -= 0.0167f) { float q = Mathf.Min(s, 0.0167f); acc = (_want - _line) * k * k - _speed * 1.75f * k; _speed += acc * q; _line += _speed * q; }

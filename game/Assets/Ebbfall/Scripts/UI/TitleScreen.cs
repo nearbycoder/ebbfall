@@ -12,18 +12,21 @@ namespace Ebbfall
         SeaMenu _menu; SeaWord _mark; VisualElement _deck, _knock, _foot; Gull _gull; float _t, _idle, _show, _lift; bool _sunk, _out; int _last;
         protected override void Build()
         {
-            if (!Again) { _t = 0; _last = 0; _sunk = false; } _idle = 0; _out = false; _show = 1; int done = 0; foreach (var m in UiData.Campaign) if (Save.Record(m.Id) != null) done++; bool started = done > 0; var next = UiData.NextMission(); float h = Host.Size.y;
+            if (!Again) { _t = 0; _last = 0; _sunk = false; } _idle = 0; _out = false; _show = 1; int done = 0; foreach (var m in UiData.Campaign) if (Save.Record(m.Id) != null) done++; var half = Game.Waiting; bool started = done > 0 || half != null; var next = UiData.NextMission(); float h = Host.Size.y;
             Water = new SeaTide { Behind = Ui.TitleArt, PictureAbove = true, Dusk = 0.86f, Waves = 8, Pace = Again ? 0.06f : 0.028f, Zoom = 1.05f }; Water.Jump(Again ? 0.5f : 1.2f); Root.Add(Water); Root.Add(_deck = Ui.Layer());
             _mark = new SeaWord("EBBFALL", 306) { Wet = true, Wear = 1 }; _mark.At(108, h * 0.225f - _mark.TextHeight * 0.5f); _deck.Add(_mark);
 
-            int rows = Application.platform == RuntimePlatform.WebGLPlayer ? 5 : 6; if (!started) rows--; float top = h * 0.445f, row = Mathf.Min(106, (h - top - 26) / rows); _menu = new SeaMenu(Water, Mathf.Min(84, row * 0.80f), row); _menu.style.position = Position.Absolute; _menu.style.left = 116; _menu.style.top = top; _deck.Add(_menu); _deck.Add(_menu.Buoy);
+            // A browser tab and an iPhone app are closed from outside; Apple wants no Quit in an app.
+            bool quit = !(Application.platform is RuntimePlatform.WebGLPlayer or RuntimePlatform.IPhonePlayer); int rows = quit ? 6 : 5; if (!started) rows--; if (half != null) rows++; float top = h * (rows > 6 ? 0.41f : 0.445f), row = Mathf.Min(106, (h - top - 26) / rows); _menu = new SeaMenu(Water, Mathf.Min(84, row * 0.80f), row); _menu.style.position = Position.Absolute; _menu.style.left = 116; _menu.style.top = top; _deck.Add(_menu); _deck.Add(_menu.Buoy);
             // With the first choice lit the water stands right on the horizon of the picture.
             float line = top + row * 0.5f + Mathf.Min(84, row * 0.80f) * 0.63f, slack = Water.Slack - 8; _lift = Mathf.Clamp(line - Water.PictureY(Ui.TitleHorizon), -slack, slack);
-            if (started) _menu.Add("Continue", () => Go(() => Game.I.SetState(GameState.Campaign)), next != null ? "Next job: " + next.Title : "The sea is home");
+            // A job that is half done comes first; the chart is then the line below it.
+            if (half != null) _menu.Add("Carry on", () => Go(Game.I.CarryOn), MissionCatalog.Get(half.Mission).Title + ": " + half.Label);
+            if (started) _menu.Add(half != null ? "The chart" : "Continue", () => Go(() => Game.I.SetState(GameState.Campaign)), half != null ? "Every job so far, and the garage" : next != null ? "Next job: " + next.Title : "The sea is home");
             _menu.Add("New campaign", () => { if (started) Host.Push(new ConfirmOverlay("Start again?", "Your saved game goes to the bottom: every job, bell and upgrade, and all salvage. Settings stay.", "Start again", () => Host.Push(new DifficultyOverlay()), "Keep my game")); else Host.Push(new DifficultyOverlay()); }, started ? "Ten jobs, from the first morning" : "Ten jobs, one sea");
             _menu.Add("Tidewatch", () => Go(() => Game.I.OpenBriefing(MissionCatalog.Skirmish)), Save.SkirmishBest > 0 ? "Best wave " + Save.SkirmishBest : "Hold out against the tide");
             _menu.Add("Settings", () => Host.Push(new SettingsOverlay()), "Sound, picture, comfort, controls"); _menu.Add("Credits", () => Go(() => Game.I.SetState(GameState.Credits)), "Who made it, and what with");
-            if (Application.platform != RuntimePlatform.WebGLPlayer) _menu.Add("Quit", () => Go(Application.Quit), "The tide can wait"); _menu.Changed += i => _last = i; FirstFocus = _menu.Item(Mathf.Min(_last, _menu.Count - 1));
+            if (quit) _menu.Add("Quit", () => Go(Application.Quit), "The tide can wait"); _menu.Changed += i => _last = i; FirstFocus = _menu.Item(Mathf.Min(_last, _menu.Count - 1));
             _knock = new VisualElement(); _knock.style.position = Position.Absolute; _knock.style.width = 130; _knock.style.height = 190; _knock.RegisterCallback<PointerDownEvent>(e => { Ring(); e.StopPropagation(); }); _deck.Add(_knock);
             _gull = new Gull { Away = true, Scale = 0.9f, Sky = true }; _deck.Add(_gull); _deck.Add(_foot = Hints((PlayerAction.Confirm, "Select", Choose)));
         }
@@ -34,7 +37,7 @@ namespace Ebbfall
         static bool Touched()
         {
             var kb = UnityEngine.InputSystem.Keyboard.current; var ms = UnityEngine.InputSystem.Mouse.current; var pad = UnityEngine.InputSystem.Gamepad.current; var ts = UnityEngine.InputSystem.Touchscreen.current;
-            return kb != null && kb.anyKey.isPressed || ms != null && (ms.delta.ReadValue().sqrMagnitude > 1 || ms.leftButton.isPressed) || ts != null && ts.primaryTouch.press.isPressed || pad != null && (pad.leftStick.ReadValue().sqrMagnitude > 0.1f || pad.buttonSouth.isPressed || pad.buttonEast.isPressed || pad.dpad.ReadValue() != Vector2.zero);
+            return kb != null && kb.anyKey.isPressed || ms != null && (ms.delta.ReadValue().sqrMagnitude > 1 || ms.leftButton.isPressed) || TouchInput.Any || ts != null && ts.primaryTouch.press.isPressed || pad != null && (pad.leftStick.ReadValue().sqrMagnitude > 0.1f || pad.buttonSouth.isPressed || pad.buttonEast.isPressed || pad.dpad.ReadValue() != Vector2.zero);
         }
         public override void Tick(float dt)
         {
@@ -47,6 +50,8 @@ namespace Ebbfall
             _knock.style.left = _menu.Buoy.Where - 65; _knock.style.top = _menu.Buoy.Y - 150;
         }
         public override void Advance() { if (!_out) Choose(); }
+        /// <summary>There is nothing behind this page but the phone.</summary>
+        public override bool Back() { if (Phone.BackKey(UnityEngine.InputSystem.Keyboard.current)) Phone.Leave(); return true; }
     }
 
     /// <summary>What the menus treat as the campaign. A seam so the demo harness can substitute its own list.</summary>

@@ -27,7 +27,7 @@ namespace Ebbfall
             _flags = new HudHalyard(_floor); _shade = new Moorings(_moor); _moor.style.position = Position.Absolute; _moor.style.transformOrigin = new TransformOrigin(0, 0); _moor.style.width = 760; _moor.style.height = 268; _crew.At(304, 93); _hull.At(0, 0); _moor.Add(_crew); _moor.Add(_hull);
             foreach (var e in new VisualElement[] { _edge, _gulls, _shade, _near, _top, _flags, _moor, _tally, _bits, _radio, _bell, _count, _speech, _peek, _aim }) _stage.Add(e); Ui.Show(Root, false); GameEvents.MissionStarted += OnStarted; GameEvents.MissionEnded += OnEnded; GameEvents.ObjectiveChanged += o => { if (_live) _flags.Raise(o); _teach.Forgive(); };
             GameEvents.DialogueStarted += OnLine; GameEvents.DialogueEnded += () => _radio.Hush(); GameEvents.Toast += OnToast; GameEvents.CheckpointReached += OnCheckpoint; GameEvents.AlarmChanged += OnAlarm; GameEvents.BossChanged += OnBoss; GameEvents.SalvageChanged += (_, n) => { if (Visible && n > 0) _bits.Gain(n); };
-            GameEvents.SupportChargesChanged += n => _flags.Shells(n); GameEvents.SquadOrderChanged += o => { if (Visible && !_ended && _age > 1 && SquadController.I != null && SquadController.I.Rigs.Count > 1) _near.Order(o); }; GameEvents.HintChanged += (a, w) => { _told = a; _toldWords = w; _teach.Told(a, w); }; GameEvents.UnitDamaged += OnDamaged; GameEvents.UnitDestroyed += OnDestroyed;
+            GameEvents.SupportChargesChanged += n => _flags.Shells(n); GameEvents.SquadOrderChanged += o => { if (Visible && !_ended && _age > 1 && SquadController.I != null && SquadController.I.Rigs.Count > 1) _near.Order(o); }; GameEvents.HintChanged += (a, w) => { _told = a; _toldWords = w; _teach.Told(a, w); }; GameEvents.UnitDamaged += OnDamaged; GameEvents.UnitDestroyed += OnDestroyed; GameEvents.PropDamaged += (p, d, gone) => { if (Visible && SquadController.I != null && d.Source == SquadController.I.Active) _aim.Hit(gone); };
             GameEvents.WorldWords = (text, at, c) => { if (!Visible || c.a <= 0 || string.IsNullOrEmpty(text)) return false; _near.Words(text, at, c); return true; };
             PlayerInput.DeviceChanged += _ => Layout(); MissionDirector.HoldLine = () => Visible && !_ended && _floor.Waits && (MissionDirector.I.LinesWaiting < 3 || HudTitle.Speaking); HudArt.Strokes();
         }
@@ -41,10 +41,10 @@ namespace Ebbfall
         void Layout()
         {
             float W = _size.x, H = _size.y; _touch = PlayerInput.UsingTouch; Notch(H); _snug = H < 900; _k = _touch ? 0.8f : Mathf.Clamp(H / 1000, 0.82f, 1); HudView.Size = _size; int afloat = Mathf.Max(1, _crew.Afloat); float deep = 268 * _k, wide = (304 + afloat * 146) * _k; _moor.style.scale = new Scale(new Vector3(_k, _k, 1));
-            _hullAt = _touch ? new Vector2((W - wide) * 0.5f, 24) : new Vector2(46, H - deep - 40); _moor.style.left = _hullAt.x; _moor.style.top = _hullAt.y; _flags.Inset = _notch.x; _flags.Span(_touch ? Mathf.Min(560 + _notch.x, _hullAt.x - 40) : Mathf.Min(900, W * 0.48f)); _flags.ShowShells = !_touch; _crew.Tap = _touch; _left = _hullAt.x + wide + 26;
+            _hullAt = _touch ? new Vector2((W - wide) * 0.5f, 24) : new Vector2(46 + _notch.x, H - deep - 40 - _notch.w * 0.6f); _moor.style.left = _hullAt.x; _moor.style.top = _hullAt.y; _flags.Inset = _notch.x; _flags.Span(_touch ? Mathf.Min(560 + _notch.x, _hullAt.x - 40) : Mathf.Min(900, W * 0.48f) + _notch.x); _flags.ShowShells = !_touch; _crew.Tap = _touch; _left = _hullAt.x + wide + 26;
             for (int i = 0; i < HudView.Keep.Length; i++) HudView.Keep[i] = default; HudView.Keep[HudView.Corner] = _touch ? new Rect(_hullAt.x - 10, 0, wide + 20, deep + 44) : new Rect(0, _hullAt.y - 20, _hullAt.x + wide + 14, H); Thumbs(W, H);
             // The radio gets what is left of the foot of the screen. Where that is too short for words the crew's floats are drawn together while somebody speaks.
-            float pane = _snug || _touch ? 0.8f : 1, right = W - 44, left = _left; _bunch = false; if (_touch) { left = HudView.Keep[HudView.LeftThumb].xMax + 14; right = HudView.Keep[HudView.RightThumb].xMin - 14; pane = 0.7f; } else if (afloat > 1 && HudRadio.Paper(left, right, pane) < 640) { _bunch = true; left -= (afloat * 146 - (afloat * HudFloats.Close + 42)) * _k; }
+            float pane = _snug || _touch ? 0.8f : 1, right = W - 44 - _notch.z, left = _left; _bunch = false; if (_touch) { left = HudView.Keep[HudView.LeftThumb].xMax + 14; right = HudView.Keep[HudView.RightThumb].xMin - 14; pane = 0.7f; } else if (afloat > 1 && HudRadio.Paper(left, right, pane) < 640) { _bunch = true; left -= (afloat * 146 - (afloat * HudFloats.Close + 42)) * _k; }
             _radio.Layout(new Vector2(W, H - _notch.w * 0.6f), left, right, pane, _snug ? 40 : 46); _peek.Layout(_size); _peek.Left = _touch ? 40 : _left; _bits.To = _hullAt + Vector2.one * 134 * _k; _bits.Girth = 100 * _k; _bell.Size = _size; _bossFoot = _touch ? deep + 34 : 8; if (_boss != null) Hang();
             _gulls.Limit = _snug || _touch ? 1 : H < 1200 ? 2 : 3; _gulls.Head = _touch ? 60 : _snug ? 130 : 190; _gulls.Foot = _snug || _touch ? 90 : 150; _shade.Touch = _touch; _shade.K = _k; _shade.Place(_hullAt, _size); _tally.Spot = _touch ? new Vector2(_hullAt.x + 262 * _k, deep + 4) : new Vector2(_hullAt.x + 238 * _k, _hullAt.y - 30);
         }
@@ -56,8 +56,8 @@ namespace Ebbfall
             HudView.Keep[HudView.LeftThumb] = new Rect(0, H - lh, lw, lh); HudView.Keep[HudView.RightThumb] = new Rect(W - rw, H - rh, rw, rh); HudView.Keep[HudView.Menu] = new Rect(W - _notch.z - menu, 0, _notch.z + menu, _notch.y + menu); _ring = TouchInput.Ring;
         }
         float _ring; Vector4 _notch, _inset;
-        /// <summary>What a notch, a rounded corner or a home bar takes from each side of a touch screen, in interface units: left, top, right, bottom.</summary>
-        void Notch(float H) { _inset = TouchInput.Inset; _notch = _touch ? _inset * (H / Mathf.Max(1, TouchInput.View.y)) : Vector4.zero; }
+        /// <summary>What a notch, a rounded corner or a home bar takes from each side of the screen, in interface units: left, top, right, bottom. A phone has them with a controller in hand too.</summary>
+        void Notch(float H) { _inset = TouchInput.Inset; _notch = _inset * (H / Mathf.Max(1, TouchInput.View.y)); }
         /// <summary>The words across the screen: beside or under the bell, under a chain, right of whatever hangs on the rope, or between the thumbs.</summary>
         void Say(string main, string sub, Color colour, float size)
         {
@@ -144,7 +144,7 @@ namespace Ebbfall
         /// <summary>Called after the camera moved. dt is game time, so nothing advances while paused.</summary>
         public void Tick(float dt)
         {
-            var sq = SquadController.I; var rig = CameraRig.I; var d = MissionDirector.I; if (sq == null || rig == null || World.I == null || d == null) return; if (_touch != PlayerInput.UsingTouch || _touch && (TouchInput.Ring != _ring || TouchInput.Inset != _inset)) Layout(); _age += dt; if (!_titled && _age > 0.1f && !UiRoot.I.Washing) Title();
+            var sq = SquadController.I; var rig = CameraRig.I; var d = MissionDirector.I; if (sq == null || rig == null || World.I == null || d == null) return; if (_touch != PlayerInput.UsingTouch || TouchInput.Inset != _inset || _touch && TouchInput.Ring != _ring) Layout(); _age += dt; if (!_titled && _age > 0.1f && !UiRoot.I.Washing) Title();
             var me = sq.Active; HudView.Cam = rig.Cam; HudView.Size = _size; if (me != null) { HudView.Rig = HudView.At(me.Position, me.Height); HudView.Girth = me.Def.Radius * HudView.Scale; }
             bool on = sq.InputEnabled && !_ended && !HudTitle.Speaking && _age > 0.2f; float real = Mathf.Min(Time.unscaledDeltaTime, 0.05f); if (Time.captureFramerate > 0) real = 1f / Time.captureFramerate; _in = Sea.Ease(_in, on ? 1 : 0, on ? 0.075f : 0.13f, real); bool peek = on && PlayerInput.Peek;
             float hide = (1 - _in) * (_touch ? -420 : 440); Ui.Move(_moor, 0, hide); _shade.Show(_in, _peek.Up); Rigs(sq, me, dt); _flags.Away = !on; _flags.Peek = peek; _tally.Set(on && d.Def != null && d.Def.IsSkirmish && d.Wave > 0, d.Wave, d.Salvage); _crew.Peek = peek; _near.Away = !on; _near.Peek = peek; _peek.On = peek; _gulls.Away = !on || peek; _gulls.Gather(d.Objectives, me, dt); _gulls.Look(rig.Cam, _size, HudView.Rig); _radio.Duck = peek; Keep();
@@ -165,7 +165,7 @@ namespace Ebbfall
             _aim.On = on && me != null; if (!_aim.On) return; Vector2 at = HudView.At(sq.AimPoint);
             // The mark sits on the raw pointer when there is one, so it never trails the camera by a frame.
             if (!PlayerInput.UsingStick && sq.ControlOverride == null && Mouse.current != null && Screen.width > 0) { var mp = Mouse.current.position.ReadValue(); at = new Vector2(mp.x / Screen.width * _size.x, (1 - mp.y / Screen.height) * _size.y); }
-            float d = Vector2.Distance(me.Position, sq.AimPoint), min = me.Primary != null ? me.Primary.Def.MinRange : 0; _aim.Set(at, me, sq.AimTarget != null && Unit.Hostile(sq.AimTarget.Team, me.Team), me.HoldFire ? 0 : d > me.PrimaryRange + 0.5f ? 1 : d < min ? 2 : 0, me.Control.Primary, Mathf.Max(dt, 0.001f));
+            float d = Vector2.Distance(me.Position, sq.AimPoint), min = me.Primary != null ? me.Primary.Def.MinRange : 0; _aim.Set(at, me, sq.AimTarget != null && Unit.Hostile(sq.AimTarget.Team, me.Team) || sq.AimProp != null && Perception.Reaches(me, sq.AimProp), me.HoldFire ? 0 : d > me.PrimaryRange + 0.5f ? 1 : d < min ? 2 : 0, me.Control.Primary, Mathf.Max(dt, 0.001f));
         }
         /// <summary>What the mission wants to teach comes first; when it has nothing to say, the things nobody has tried yet.</summary>
         void Hints(SquadController sq, Unit me, float dt, bool on)

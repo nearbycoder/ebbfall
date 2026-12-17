@@ -11,6 +11,7 @@ namespace Ebbfall
         public override float StartHeading(int stage) => stage == 0 ? 178 : 60;
         Unit _boss, _pump; MarrowBrain _m; int _houses; bool _ending, _named; readonly List<Topple> _down = new List<Topple>();
         static int _lostHouses; Vector2 Entry(string z) => World.Zone(z).Center;
+        public override string Pack(int stage) => _lostHouses.ToString(); public override void Unpack(int stage, string notes) => _lostHouses = int.Parse(notes);
 
         public override void Prepare(int stage)
         {
@@ -104,7 +105,7 @@ namespace Ebbfall
             Chatter("ilse", "It's lost interest in you. It's hungry. Pilings is right at the top of that ramp."); _m.Haul = Climb(); Run(Look.Toward(V(62, 84), 0.5f, 14, 5)); yield return Wait(3.4f); if (_m.LegsLeft > 0) { _m.OpenBelt(Balance.Level == Difficulty.Calm ? 600 : 850); foreach (var l in _m.Legs) if (l != null) l.DamageTakenMultiplier = Balance.Level == Difficulty.Calm ? 0.7f : 0.5f; _m.BeltBroken += () => { foreach (var l in _m.Legs) if (l != null) l.DamageTakenMultiplier = 1; }; } Chatter("jory", "The belt's open at the back! Shoot the belt!"); float brood = 14, home = 0, warn = 0; bool crane = false, near = false;
             while (_m.LegsLeft > 0)
             {
-                float dt = Time.deltaTime; if ((brood -= dt) <= 0) { brood = 20 * Balance.Pace; if (Count("brood") < 4) _m.Hatch(Balance.Level == Difficulty.Squall ? 3 : 2); } float y = _boss.Position.y; if (!crane && y > 66) { crane = true; if (World.Tagged("gantry").Count > 0) Chatter("oda", "Those cranes over the cut aren't bolted to much. I'd wait until it's underneath."); }
+                float dt = Time.deltaTime; if ((brood -= dt) <= 0) { brood = 20 * Balance.Pace; if (Count("brood") < 4) _m.Hatch(Balance.Level == Difficulty.Squall ? 3 : 2); } float y = _boss.Position.y; if (!crane && y > 66) { crane = true; if (World.Tagged("gantry").Count > 0) Chatter("oda", "Those cranes over the cut aren't bolted to much. I'd wait until it's underneath."); } foreach (var g in World.Tagged("gantry")) g.Beckon(Mathf.Abs(y - g.Position.y) < 5.5f);     // a crane catches the light while the machine is level with it: now
                 foreach (var t in _down) if (t != null && t.Down && Vector2.Distance(Vector2.Lerp(t.Foot, t.Tip, 0.6f), _boss.Position) < 6.4f) { _m.Daze(5); t.Clear(); _down.Remove(t); Chatter("jory", "It's eating the crane."); break; }
                 if (!near && y > 88) { near = true; Chatter("nan", "It's at the top of the street."); foreach (var q in new List<People.Person>(People.Here.All)) { q.Speed = Random.Range(2.8f, 3.8f); q.Delay = Random.Range(0.05f, 1.2f); People.Here.Walk(q, x => People.Here.Remove(x), V(q.At.x + (q.At.x - 57) * 0.5f, 117)); } } if ((home -= dt) <= 0) { home = 0.5f; Vector2 w = _m.Wheel; float d = Vector2.Distance(w, PumpHouse); if (d < 5.2f) { _pump.TakeDamage(new DamageInfo { Amount = Balance.Level == Difficulty.Squall ? 23 : 14, Kind = DamageKind.Script, Source = _boss, Point = PumpHouse }); Fx.Play("debris_wood", PumpHouse, 90, 1.4f, 1); Fx.Play("sparks", PumpHouse, 90, 1.4f, 1); Fx.Shake(0.3f, PumpHouse); if ((warn -= 0.5f) <= 0) { warn = 9; GameEvents.RaiseToast("It is eating the pump house", ToastKind.Bad); } } } yield return null;
             }

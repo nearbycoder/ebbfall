@@ -10,6 +10,7 @@ namespace Ebbfall
         static readonly string[] Names = { "Patience", "Second Patience", "Mabel", "The Dog" };
         /// <summary>Kept across a retry: the road taken (0 gorge, 1 salt) and which trucks were gone at the last checkpoint.</summary>
         static int _road = -1, _gone;
+        public override string Pack(int stage) => _road + "," + _gone; public override void Unpack(int stage, string notes) { var n = notes.Split(','); _road = int.Parse(n[0]); _gone = int.Parse(n[1]); }
         Convoy _haul; Vector2[] _way; float _join; bool _in;
 
         public override IEnumerator[] Stages() => new[] { FormUp(), Ribs(), Road(), Weather(), Pump(), Lamplight() };
@@ -29,7 +30,7 @@ namespace Ebbfall
         /// <summary>The one job on the rope, in the words of what has to be done now.</summary>
         Objective Job(string text, System.Func<IEnumerable<Vector2>> markers = null) { var o = Goal("haul", text, markers); o.Progress01 = -1; return o; }
         bool Near(Vector2 p, float r) => Squad.Active != null && (Squad.Active.Position - p).sqrMagnitude < r * r;
-        bool Driving(string id) => Squad.Active != null && Squad.Active.Def.Id == id;
+        bool Driving(string id) => Squad.Active != null && Squad.Active.Def.Id == id; bool Have(string id) => Squad.Rigs.Exists(r => r.Def.Id == id);
         int Foes(string tag) => Unit.CountTag(tag);
         bool Seen(string tag) { foreach (var u in Unit.All) if (u.Tag == tag && Waves.Seen(u.Position, -1)) return true; return false; }
         static string[] L(params string[] s) => s;
@@ -57,7 +58,7 @@ namespace Ebbfall
         IEnumerator Pan(Vector2 from, Vector2 to, float seconds) { for (float t = 0; t < seconds && !Squad.InputEnabled || t < 0.2f; t += Time.deltaTime) { float k = Mathf.SmoothStep(0, 1, t / seconds); if (CameraRig.I != null && !Squad.InputEnabled) CameraRig.I.Focus = Vector2.Lerp(from, to, k); yield return null; } }
         IEnumerator Teach()
         {
-            if (Squad.Roster.Count < 3) yield break; yield return Hint.Show(PlayerAction.Slot3, "take the Lamprey", () => Driving("lamprey"), 10); if (!Driving("lamprey")) yield break;
+            yield return Hint.Take("lamprey", null, 10); if (!Driving("lamprey")) yield break;
             float before = 0; foreach (var t in _haul.Trucks) if (t.Alive) before += t.Unit.Hp; yield return Hint.Show(PlayerAction.Ability, "weld, beside a tanker", () => { float now = 0; foreach (var t in _haul.Trucks) if (t.Alive) now += t.Unit.Hp; return now > before + 12; }, 14);
         }
 
@@ -158,11 +159,18 @@ namespace Ebbfall
         IEnumerator Pump()
         {
             Haul(_way, _join + 9); _haul.Halt = false; _haul.StopRange = 8; Storm.Here.Sight = 10.5f; Job(Drive, _haul.Markers); yield return Until(() => _haul.Distance > _join + 12.5f);
-            Convoy.Truck down = null; foreach (var t in _haul.Trucks) if (t.Alive && (down == null || t != _haul.Lead && down == _haul.Lead)) down = t; var hook = _haul.BreakDown(down, 60); bool he = down.Name == "The Dog"; Cue("oda", down.Name + "'s pump has gone. Put the Lamprey beside " + (he ? "him" : "her") + " and weld. Nobody rolls until " + (he ? "he" : "she") + " does.");
-            Job("Hold while the Lamprey welds " + down.Name, hook.Markers); Run(Hint.Show(PlayerAction.Slot3, "take the Lamprey", () => Driving("lamprey") || hook.Done || hook.By != null, 14, 2.5f)); yield return Wait(4.5f); if (!hook.Done) Cue("brakka", "Lamps in the dust. Not ours.");
+            Convoy.Truck down = null; foreach (var t in _haul.Trucks) if (t.Alive && (down == null || t != _haul.Lead && down == _haul.Lead)) down = t; var hook = _haul.BreakDown(down, 60); bool he = down.Name == "The Dog"; Cue("oda", down.Name + "'s pump has gone. " + (Have("lamprey") ? "Put the Lamprey beside " + (he ? "him" : "her") + " and weld." : "No welder, so it's a spanner and a minute. Stop beside " + (he ? "him." : "her.")) + " Nobody rolls until " + (he ? "he" : "she") + " does.");
+            Run(Mending(down, hook)); yield return Wait(4.5f); if (!hook.Done) Cue("brakka", "Lamps in the dust. Not ours.");
             var sides = new[] { V(117, 159), V(66, 156.5f), V(112, 143), V(117, 161) }; var waves = Pick(new[] { "bailiff bailiff", "notary notary", "bailiff bailiff" }, new[] { "bailiff bailiff bailiff", "notary notary notary notary bailiff", "assessor assessor bailiff" }, new[] { "bailiff bailiff bailiff bailiff", "notary notary notary notary bailiff bailiff", "assessor assessor bailiff bailiff", "collector bailiff bailiff" });
             for (int i = 0; i < waves.Length; i++) { Send("dust", sides[i], 2.4f, waves[i].Split(' ')); float t = 0; while (t < 12 && Foes("dust") > 1) { t += Time.deltaTime; yield return null; } if (i == 1) Aside("jory", "How do they see us?", "brakka", "Same way. Lamps."); if (!down.Alive) break; }
-            yield return Until(() => hook.Done || hook == null || !down.Alive); if (down.Alive) Cue("oda", (he ? "That's him. Go on, " : "That's her. Go on, ") + down.Name + "."); else { _haul.Halt = false; Job(Drive, _haul.Markers); } yield return Until(() => Foes("dust") <= 1); Mark(5, "Rolling again");
+            yield return Until(() => hook.Done || hook == null || !down.Alive); if (down.Alive) Cue("oda", (he ? "That's him. Go on, " : "That's her. Go on, ") + down.Name + "."); else _haul.Halt = false; yield return null; if (Foes("dust") > 1) Job("Beat off the last of them", Chase(false, "dust")); else Job(Drive, _haul.Markers); yield return Until(() => Foes("dust") <= 1); Mark(5, "Rolling again");
+        }
+
+        /// <summary>The job in the words of what is left to do it with. Anyone who stops there can mend a pump; the Lamprey is three times as quick.</summary>
+        IEnumerator Mending(Convoy.Truck down, Hook hook)
+        {
+            bool Over() => hook == null || hook.Done || !down.Alive; bool had = Have("lamprey"); Job(had ? "Stop the Lamprey beside " + down.Name : "Stop beside " + down.Name + " and mend the pump", () => Over() ? _haul.Markers() : hook.Markers()); if (had) Run(Hint.Take("lamprey", () => Over() || hook.By != null, 9999, 2.5f));
+            while (!Over()) { if (had && !Have("lamprey")) { had = false; Cue("oda", "That was the welder. Anyone can hold a spanner. Stop beside " + down.Name + "."); Job("Stop beside " + down.Name + " and mend the pump", () => Over() ? _haul.Markers() : hook.Markers()); } yield return null; } Job(Drive, _haul.Markers);
         }
 
         // ---------------------------------------------------------------- 5: somebody has put the kettle on

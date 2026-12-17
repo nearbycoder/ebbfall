@@ -20,7 +20,8 @@ namespace Ebbfall
         Waves _w; Lamps _l; string _threat; bool _night, _lull; int _raised;
 
         // ---- what a checkpoint remembers; without it (a cold start at a stage) a fair guess is used ----
-        class Held { public string Pads; public int Kits; public float[] Pumps; public bool Mast; } static readonly Held[] _held = new Held[6];
+        [System.Serializable] class Held { public string Pads; public int Kits; public float[] Pumps; public bool Mast; } static readonly Held[] _held = new Held[6];
+        public override string Pack(int stage) => JsonUtility.ToJson(_held[stage]); public override void Unpack(int stage, string notes) => _held[stage] = JsonUtility.FromJson<Held>(notes);
         static readonly string[] Guess = { "", "gate_gun,gate_buoy", "gate_gun,gate_buoy,pond_gun", "gate_gun,gate_buoy,pond_gun,pond_buoy,quay_gun", "gate_gun,gate_buoy,pond_gun,pond_buoy,quay_gun,pans_gun,pans_wall", "gate_gun,gate_buoy,pond_gun,pond_buoy,quay_gun,pans_gun,pans_wall" };
         void Remember(int next, string label)
         {
@@ -156,7 +157,7 @@ namespace Ebbfall
         {
             _threat = "pond"; World.FadeAmbience(Look(2), 12); _w.Warn("pond", 3, "Across the pond"); yield return Wait(2); Chatter("jory", "They float?"); Chatter("nan", "So do we, dear. Mostly.");
             _w.Send("pond", "w2", 1.3f, i => Order.AttackMove(i == 2 ? V(88, 60) : Aim("pond")), More(new[] { "usher", "usher", "usher" }, "usher")); yield return Lull("w2", 9, 19); _w.Send("pond", "w2", 1.3f, i => Order.AttackMove(i == 0 ? V(84, 33) : Aim("pond")), More(new[] { "usher", "usher", "notary", "notary", "notary" }, "usher", "usher", "summons")); if (Balance.Level != Difficulty.Calm) { yield return Wait(8); _w.Ring(_w.Find("north")); _w.Send("north", "w2", 1.6f, i => Order.AttackMove(Aim("gate")), More(new[] { "bailiff", "bailiff" }, "assessor", "assessor")); }
-            yield return Until("w2", 110); _w.Quiet("pond"); yield return Wait(1.2f); if (!MastDown) { Chatter("brakka", "There's a mast on the west ridge. That's how he counts our lamps."); Goal("mast", "Take down the spotter mast", () => MastDown ? new Vector2[0] : new[] { Mast }, 0, true); } else Chatter("nan", "Is anyone hurt? Good. Is anyone hungry? Tough.");
+            yield return Until("w2", 110); _w.Quiet("pond"); yield return Wait(1.2f); if (!MastDown) { Chatter("brakka", "There's a mast on the west ridge. That's how he counts our lamps."); Goal("mast", "Take down the spotter mast", () => MastDown ? new Vector2[0] : new[] { Mast }, 0, true); Lay.Beckon("spotter"); } else Chatter("nan", "Is anyone hurt? Good. Is anyone hungry? Tough.");
             yield return Build(2, 30, "sky"); Remember(3, "Lamps out");
         }
         IEnumerator AirWave()

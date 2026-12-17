@@ -12,8 +12,12 @@ namespace Ebbfall
         /// <summary>True when the last thing the player touched was a gamepad.</summary>
         public static bool UsingPad => PlayerInput.UsingGamepad;
         public static event Action DeviceChanged;
-        /// <summary>Panel size in interface units.</summary>
+        /// <summary>Room for a page in interface units: the panel without the strips beside a phone's notch.</summary>
         public Vector2 Size { get; private set; } = new Vector2(1920, 1080);
+        /// <summary>The whole panel, for the sea, the pictures and the HUD, which looks after the notch itself.</summary>
+        public Vector2 Whole { get; private set; } = new Vector2(1920, 1080);
+        /// <summary>How wide those strips are, left and right. Pages start behind them and the sea runs on to the edge of the glass.</summary>
+        public Vector2 Edge { get; private set; }
         public UiHud Hud { get; private set; }
         public UiScreen Current { get; private set; }
 
@@ -21,7 +25,7 @@ namespace Ebbfall
         readonly Dictionary<GameState, UiScreen> _map = new Dictionary<GameState, UiScreen>();
         struct Layered { public UiScreen Screen; public VisualElement Return; }
         readonly List<Layered> _stack = new List<Layered>();
-        VisualElement _lit; int _w, _h; float _scale; GameState _scaledFor; static int _muteFocus; int _pauseFrame; InputDeviceKind _device;
+        VisualElement _lit; int _w, _h; Vector4 _cut; float _scale; GameState _scaledFor; static int _muteFocus; int _pauseFrame; InputDeviceKind _device;
 
         partial void Build()
         {
@@ -84,7 +88,7 @@ namespace Ebbfall
         {
             if (Hud.Visible) Hud.Tick(Time.deltaTime);
             // After everything else this frame has said where it is, so flags, gulls and water never lag behind the picture.
-            Sea.Tick(Time.captureFramerate > 0 ? 1f / Time.captureFramerate : Mathf.Min(Time.unscaledDeltaTime, 0.05f), Size, _h / Mathf.Max(1, Size.y));
+            Sea.Tick(Time.captureFramerate > 0 ? 1f / Time.captureFramerate : Mathf.Min(Time.unscaledDeltaTime, 0.05f), Whole, _h / Mathf.Max(1, Size.y));
         }
 
         void ReadDevices()
@@ -125,16 +129,18 @@ namespace Ebbfall
         void Rescale(bool force)
         {
             var rt = Panel.targetTexture; int w = rt != null ? rt.width : Screen.width, h = rt != null ? rt.height : Screen.height; if (w < 8 || h < 8) return; var st = _shown == GameState.Loading ? GameState.Playing : _shown;
-            float want = SaveSystem.Data.Settings.UiScale; if (!force && w == _w && h == _h && want == _scale && st == _scaledFor) return;
-            _w = w; _h = h; _scale = want; _scaledFor = st; float s = st == GameState.Playing ? want : Mathf.Clamp(want, 0.85f, 1.1f);
-            float units = 1080f / s, wide = units * w / h; float min = st == GameState.Playing ? 1280 : 1680; if (wide < min) { units *= min / wide; wide = min; }
-            Panel.referenceResolution = new Vector2Int(1920, Mathf.RoundToInt(units)); Size = new Vector2(wide, units);
-            Hud?.OnResize(Size); if (!Washing) { Current?.Resized(); for (int i = 0; i < _stack.Count; i++) _stack[i].Screen.Resized(); }
+            float want = SaveSystem.Data.Settings.UiScale; var cut = TouchControls.Cut(w, h); if (!force && w == _w && h == _h && want == _scale && st == _scaledFor && cut == _cut) return;
+            // Phones keep some air beside the notch; a page has its own margin, so about two thirds of what they ask for is enough.
+            _w = w; _h = h; _scale = want; _scaledFor = st; _cut = cut; Vector2 edge = new Vector2(cut.x, cut.z) * 0.62f / w; float left = 1 - edge.x - edge.y; float s = st == GameState.Playing ? want : Mathf.Clamp(want, 0.85f, 1.1f);
+            float units = 1080f / s, wide = units * w / h; float min = st == GameState.Playing ? 1280 : 1680; float room = st == GameState.Playing ? wide : wide * left; if (room < min) { units *= min / room; wide *= min / room; }
+            Panel.referenceResolution = new Vector2Int(1920, Mathf.RoundToInt(units)); Whole = new Vector2(wide, units); Edge = edge * wide; Size = new Vector2(wide * left, units);
+            foreach (var e in new[] { _screens, _overlays, _waves }) { e.style.left = Edge.x; e.style.right = Edge.y; }
+            Hud?.OnResize(Whole); if (!Washing) { Current?.Resized(); for (int i = 0; i < _stack.Count; i++) _stack[i].Screen.Resized(); }
         }
         void ApplySettings()
         {
             var s = SaveSystem.Data.Settings; Proc.TeamLit(Team.Halyard); Proc.TeamLit(Team.Authority); Proc.TeamLit(Team.Neutral);      // bold markers live in the shared materials
-            if (Screen.fullScreen != s.Fullscreen && !Application.isBatchMode) Screen.fullScreen = s.Fullscreen; Rescale(false);
+            if (Screen.fullScreen != s.Fullscreen && !Application.isBatchMode && !Phone.App) Screen.fullScreen = s.Fullscreen; Rescale(false);
         }
     }
 }

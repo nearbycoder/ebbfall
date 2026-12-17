@@ -27,3 +27,8 @@ __pycache__/
 .venv/
 *.blend1
 .DS_Store
+
+# Keys that sign the Android app: never in the repository
+/.keys/
+*.keystore
+*.jks

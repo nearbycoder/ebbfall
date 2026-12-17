@@ -13,6 +13,7 @@ namespace Ebbfall
         public override IEnumerator[] Stages() => new[] { Shore(), Water(), Gate(), Charts(), Run() };
         public override float StartHeading(int stage) => stage == 0 ? 180 : stage == 4 ? 300 : 90;
         int _stage; bool _cut, _aboard; Lamps _l; Night _night; readonly List<SearchlightBrain> _south = new List<SearchlightBrain>(), _round = new List<SearchlightBrain>(); static bool _wasCut, _wasQuiet;
+        public override string Pack(int stage) => (_wasCut ? "cut" : "lit") + (_wasQuiet ? " quiet" : " heard"); public override void Unpack(int stage, string notes) { _wasCut = notes.Contains("cut"); _wasQuiet = notes.Contains("quiet"); }
         Unit Rig(string id) { foreach (var r in Squad.Rigs) if (r.Def.Id == id) return r; return null; }
         /// <summary>The boat: the rig that floats, or whatever is left.</summary>
         Unit Boat { get { foreach (var r in Squad.Rigs) if (r.Def.Move == MoveKind.Hover || r.IsAir) return r; return Squad.Active; } }
@@ -53,7 +54,7 @@ namespace Ebbfall
         /// <summary>The substation goes quiet and the dark runs down the cables, tower by tower.</summary>
         void Cut(bool quiet)
         {
-            _cut = _wasCut = true; foreach (var s in World.Tagged("sub")) s.SetState("off"); if (quiet) { foreach (var b in _south) b.Dark = true; return; }
+            _cut = _wasCut = true; foreach (var s in World.Tagged("sub")) if (!s.Destroyed) s.SetState("off"); if (quiet) { foreach (var b in _south) b.Dark = true; return; }
             AudioDirector.Play("impact_arc", Substation); AudioDirector.Play("ability_dig_in", Substation, 0.8f); Fx.Play("impact_arc", Substation, 0, 2, 1.4f); Fx.Light(Substation, new Color(0.55f, 0.85f, 1), 14, 2, 0.3f, 2); Run(Failing()); Chatter("jory", "Lights out. Somebody's having a worse night than us.");
         }
         IEnumerator Failing() { for (int i = 0; i < _south.Count; i++) { yield return Wait(0.5f); var b = _south[i == 0 ? 1 : i == 1 ? 0 : 2]; if (b == null) continue; b.Dark = true; Fx.Play("sparks", b.Unit.Position, 0, 0.8f, 3); AudioDirector.Play("impact_arc", b.Unit.Position, 0.7f); } }
@@ -148,7 +149,7 @@ namespace Ebbfall
         {
             _stage = 4; _aboard = _night.DomeOpen = true; _hunters.RemoveAll(u => u == null || !u.Alive); Perception.AlarmCalmTime = 1e5f; float whole = Balance.Level == Difficulty.Squall ? 0.88f : 1;
             foreach (var r in Squad.Rigs) if (r.Hp01 < whole - 0.05f) { r.Heal(r.MaxHp * whole - r.Hp); if (r == Squad.Active) Fx.Play("sparks", r.Position, 90, 1.2f, 0.8f); } yield return Wait(0.4f); if (Squad.Active == null) yield break; if (Boat != Squad.Active && World.Nav != null && (Boat.Position - Squad.Active.Position).magnitude < 16) Squad.SetActive(Boat);
-            Chatter("dispatch", "Good evening! A registered hydrologist has left her post. All lamps, please."); yield return Wait(1.2f); if (Squad.Active == null) yield break; AudioDirector.PlayUi("alarm"); Perception.ForceStealth = false; Perception.RaiseAlarm(Squad.Active.Position, 300); Goal("out", "Get Dr Quennell out", At("out"));
+            Chatter("dispatch", "Good evening! A registered hydrologist has left her post. All lamps, please."); yield return Wait(1.2f); if (Squad.Active == null) yield break; AudioDirector.PlayUi("alarm"); Perception.ForceStealth = false; Perception.RaiseAlarm(Squad.Active.Position, 300); Goal("out", "Get Dr Quennell out", At("out")); if (!Afloat) Chatter("oda", "No boat, so it's the long way. Over the causeway and round the west shore.");
             System.Func<Vector2?> us = () => Squad != null && Squad.Active != null ? Squad.Active.Position : (Vector2?)null; foreach (var u in Unit.All) if (u.Brain is SearchlightBrain s && !s.Dark) { s.Track = us; s.Reach = 38; }
             foreach (var r in Squad.Rigs) if (r != Squad.Active) Park(r, Out); int wave = 0, more = Balance.Level == Difficulty.Calm ? 0 : Balance.Level == Difficulty.Squall ? 2 : 1; float shells = 3.5f, next = 2; bool cover = false, thanked = false; float t = 0;
             while (!SquadIn("out"))

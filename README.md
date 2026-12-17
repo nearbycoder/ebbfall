@@ -7,7 +7,7 @@
 A free, open-source vehicle-tactics game. You lead Halyard Company: six patched-up salvage rigs on the bed of a vanished sea, hauling for people who can't pay much, against an Authority that sells the water by the litre.
 Drive one rig, swap to another in a blink, and the rest fight beside you. Ten missions, an endless mode, and a tide that really does cover the map.
 
-### [Play it in your browser](https://nearbycoder.github.io/ebbfall/play/) · [Website](https://nearbycoder.github.io/ebbfall/) · [Download for Mac, Windows and Linux](https://github.com/nearbycoder/ebbfall/releases/latest)
+### [Play it in your browser](https://nearbycoder.github.io/ebbfall/play/) · [Website](https://nearbycoder.github.io/ebbfall/) · [Download for Mac, Windows, Linux and Android](https://github.com/nearbycoder/ebbfall/releases/latest)
 
 | | |
 |---|---|
@@ -38,16 +38,20 @@ The desktop builds are not signed with a paid developer certificate, so your sys
 - **Mac** (Apple silicon): open the app once and click Done, then go to System Settings, Privacy & Security, scroll down and click Open Anyway. On macOS 14 or older, Control-click the app and choose Open. Or run `xattr -dr com.apple.quarantine Ebbfall.app` once.
 - **Windows**: choose "More info", then "Run anyway".
 - **Linux**: `chmod +x Ebbfall.x86_64`, then run it.
+- **Android** (8 or newer, 64-bit): open the `.apk` on the phone and allow your browser to install it when asked.
+- **iPhone and iPad**: open the [browser game](https://nearbycoder.github.io/ebbfall/play/) in Safari, tap Share, then Add to Home Screen. Apple only lets signed apps be installed from a file, so the `.ipa` in the release is unsigned: it is for people who sign apps themselves, with their own Apple ID in AltStore, Sideloadly or Xcode.
 
 ## Build it yourself
 
-You need [Unity 7](https://unity.com/releases/editor/beta) (`7000.0.0b1`) with the Web, Mac, Windows and Linux modules for the platforms you want.
+You need [Unity 7](https://unity.com/releases/editor/beta) (`7000.0.0b1`) with the modules for the platforms you want: Web, Mac, Windows, Linux, Android, iOS.
 
 ```bash
 tools/unity.sh mine Dev        # a development player for this Mac, in .work/mine
 tools/play.sh mine -mission m01 -autopilot -seconds 60 -shotdir shots/m01 -shotevery 10
 tools/check.sh                 # type-check every script in a couple of seconds
 tools/unity.sh mine Web        # or Mac, Windows, Linux
+tools/android.sh mine          # a signed .apk; makes its own key the first time
+tools/ios.sh mine              # an unsigned .ipa, on a Mac with Xcode
 ```
 
 You can also open `game/` in the Unity editor and press Play in `Assets/Ebbfall/Scenes`.

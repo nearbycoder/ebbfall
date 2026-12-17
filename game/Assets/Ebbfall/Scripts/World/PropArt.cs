@@ -13,6 +13,8 @@ namespace Ebbfall
             public Mesh Mesh; public Material Body, Shadow; public bool HasShadow; Material _afloat; internal List<Object> Owner;
             /// <summary>The same picture riding on the water with a hand's breadth of it under.</summary>
             public Material Afloat() { if (_afloat != null) return _afloat; _afloat = new Material(Body); _afloat.SetFloat("_Float", 0.2f); Owner?.Add(_afloat); return _afloat; }
+            /// <summary>The same picture catching the light every second or so: this is the thing to shoot.</summary>
+            public Material Bright() { if (_bright != null) return _bright; _bright = new Material(Body); _bright.SetFloat("_Glint", 1); Owner?.Add(_bright); return _bright; } Material _bright;
         }
         public string Id; public float W = 2, H = 2, Lift, Hp, Height = 1; public bool Flat, Platform, Explodes, Missing; public int Variants = 1;
         public List<string> States = new List<string>(); public Rect[] Solid = new Rect[0]; public float Round;      // Round > 0: a single circle of that radius

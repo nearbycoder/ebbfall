@@ -13,7 +13,9 @@ namespace Ebbfall.Dev
     /// Plays the interface from a list of made-up key presses, pad buttons, clicks and taps, through the real input path: add -keys "..." to a harness run.
     ///   w:1.5 wait | k:DownArrow tap a key | h:S:1 hold it | p:South tap a pad button | s:0,-1 push the left stick | m:.3,.5 move the mouse (share of the screen from
     ///   the top left) | c:.3,.5 click | d:.3,.5,.6,.5 drag | t:.3,.5 tap with a finger | td:.3,.5,.6,.5 drag with a finger | play:1 from here the fingers are for the thumb controls of a mission, play:0 for pages again | shot or shot:name save a picture, also while paused | burst:8,0.1 pictures that far apart | until:Playing wait for that state |
-    ///   say log page, state and highlight | is:PauseOverlay an error unless that page is in front | at:Settings an error unless that is highlighted
+    ///   until:Debrief,300 wait longer than the usual 40 s | stage:2,300 wait until that checkpoint is reached | quit close the game, in the middle of whatever it is doing | wipe throw the save of a -savekey test away |
+    ///   say log page, state and highlight | is:PauseOverlay an error unless that page is in front | at:Settings an error unless that is highlighted |
+    ///   half:m01,2,kestrel,bulwark an error unless that job is stored half done, half:none unless none is | in:m01,2,kestrel,bulwark an error unless that job runs from that checkpoint with that crew
     /// Its clock is frames, so it works while the game is paused.
     /// </summary>
     static class UiKeys
@@ -46,7 +48,12 @@ namespace Ebbfall.Dev
                     case "td": _ts ??= InputSystem.AddDevice<Touchscreen>(); yield return Frames(1); Touch(At(a[0], a[1]), UnityEngine.InputSystem.TouchPhase.Began); yield return Frames(2); for (int i = 1; i <= 8; i++) { Touch(Vector2.Lerp(At(a[0], a[1]), At(a[2], a[3]), i / 8f), UnityEngine.InputSystem.TouchPhase.Moved); yield return Frames(2); } Touch(At(a[2], a[3]), UnityEngine.InputSystem.TouchPhase.Ended); yield return Frames(3); break;
                     case "shot": yield return Shot(arg); break;
                     case "burst": for (int i = 0; i < (int)F(a[0]); i++) { yield return Shot(""); yield return Wait(F(a[1])); } break;
-                    case "until": for (float end = _t + 40; _t < end && (Game.I.State.ToString() != arg || UiRoot.I.Washing);) yield return Frames(1); Debug.Log("UIKEYS " + Now); break;
+                    case "until": for (float end = _t + (a.Length > 1 ? F(a[1]) : 40); _t < end && (Game.I.State.ToString() != a[0] || UiRoot.I.Washing);) yield return Frames(1); if (Game.I.State.ToString() != a[0]) Debug.LogError("UIKEYS FAIL waited for " + arg + ", have " + Now); else Debug.Log("UIKEYS " + Now); break;
+                    case "stage": for (float end = _t + (a.Length > 1 ? F(a[1]) : 40); _t < end && (MissionDirector.I == null || MissionDirector.I.CheckpointStage < int.Parse(a[0]));) yield return Frames(1); if (MissionDirector.I == null || MissionDirector.I.CheckpointStage < int.Parse(a[0])) Debug.LogError("UIKEYS FAIL waited for checkpoint " + arg + ", have " + Now); else Debug.Log("UIKEYS ok " + Job + ", " + Now); break;
+                    case "half": var r = Game.Waiting; string half = r == null ? "none" : r.Mission + "," + r.Stage + "," + string.Join(",", r.Squad); if (half != arg) Debug.LogError("UIKEYS FAIL wanted " + arg + " stored, have " + half); else Debug.Log("UIKEYS ok stored " + half + (r == null ? "" : $" \"{r.Label}\" {r.Time:0.0}s salvage {r.Salvage} {r.Difficulty} notes [{r.Notes}]")); break;
+                    case "in": if (!Job.StartsWith(arg + " ")) Debug.LogError("UIKEYS FAIL wanted " + arg + " running, have " + Job); else Debug.Log("UIKEYS ok running " + Job); break;
+                    case "quit": Debug.Log("UIKEYS quit " + Now); DevBoot.End(); yield break;
+                    case "wipe": SaveSystem.Wipe(); break;
                     case "say": Debug.Log("UIKEYS " + Now); break;
                     case "is": if (UiRoot.I.Front == null || UiRoot.I.Front.GetType().Name != arg) Debug.LogError("UIKEYS FAIL wanted " + arg + ", have " + Now); else Debug.Log("UIKEYS ok " + Now); break;
                     case "at": if (Lit != arg.Replace('_', ' ')) Debug.LogError("UIKEYS FAIL wanted " + arg + " lit, have " + Now); else Debug.Log("UIKEYS ok " + Now); break;
@@ -56,7 +63,8 @@ namespace Ebbfall.Dev
             Debug.Log("UIKEYS done " + Now); Time.timeScale = 1;       // or a run that ends on the pause page would never end
         }
         static string Lit { get { var f = UiRoot.I.Document.rootVisualElement.focusController?.focusedElement as UnityEngine.UIElements.VisualElement; if (f == null) return "nothing"; foreach (var e in UnityEngine.UIElements.UQueryExtensions.Query<SeaWord>(f).ToList()) return e.Text; return f.GetType().Name; } }
-        static string Now => $"{_t:0.0}s page {(UiRoot.I.Front == null ? "none" : UiRoot.I.Front.GetType().Name)} state {Game.I.State} paused {Game.I.Paused} washing {UiRoot.I.Washing} device {PlayerInput.Device} lit {Lit}, {UiRoot.I.Size.x:0}x{UiRoot.I.Size.y:0} units, {Fidelity.Describe}, {SaveSystem.Data.Difficulty}";
+        static string Job { get { var d = MissionDirector.I; return d == null ? "nothing" : d.Def.Id + "," + d.CheckpointStage + "," + string.Join(",", d.SquadIds) + $" stage {d.Stage} at {d.Elapsed:0.0}s salvage {d.Salvage} {Balance.Level} notes [{d.Script.Pack(d.CheckpointStage)}]"; } }
+        static string Now => $"{_t:0.0}s page {(UiRoot.I.Front == null ? "none" : UiRoot.I.Front.GetType().Name)} state {Game.I.State} paused {Game.I.Paused} washing {UiRoot.I.Washing} device {PlayerInput.Device} lit {Lit}, {UiRoot.I.Size.x:0}x{UiRoot.I.Size.y:0} units, {Fidelity.Describe}, {SaveSystem.Data.Difficulty}, {SaveSystem.Data.Missions.Count} done, {SaveSystem.Data.Salvage} salvage";
         static IEnumerator Point(Vector2 at, bool down) { var s = new MouseState { position = at, delta = at - _ms.position.ReadValue() }; if (down) s = s.WithButton(MouseButton.Left); InputSystem.QueueStateEvent(_ms, s); yield return Frames(2); }
         static void Touch(Vector2 at, UnityEngine.InputSystem.TouchPhase phase) => InputSystem.QueueStateEvent(_ts, new TouchState { touchId = 1, position = at, phase = phase });
 

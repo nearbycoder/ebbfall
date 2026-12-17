@@ -2,7 +2,7 @@
 mergeInto(LibraryManager.library, {
   EbbRumble: function (low, high, ms, phone) {
     try {
-      if (phone) { if (navigator.vibrate && low + high > 0.3) navigator.vibrate(Math.min(60, Math.round(ms * 0.35))); return; }
+      if (phone) { if (navigator.vibrate) navigator.vibrate(Math.min(60, Math.round(ms * 0.35))); return; }
       var pads = navigator.getGamepads ? navigator.getGamepads() : [];
       for (var i = 0; i < pads.length; i++) {
         var m = pads[i] && pads[i].vibrationActuator; if (!m || !m.playEffect) continue;

@@ -14,6 +14,7 @@ namespace Ebbfall.Dev
     ///   -shotdir DIR -shotevery S               save PNGs of game + UI every S game seconds
     ///   -seconds S                              quit after S game seconds, or 6 after the mission ends unless -keys is playing
     ///   -nohud                                  leave the interface out of the PNGs
+    ///   -savekey NAME                           save for real, in a drawer of its own (see SaveSystem), starting from what is in there: for tests of the saving, see tools/savetest.sh
     ///   -res 1920x1080   -fps 60                virtual resolution and fixed step (runs as fast as it can)
     /// Writes a one-line JSON summary to stdout prefixed with "DEVRESULT" and exits 0, or 2 if exceptions were logged.
     /// </summary>
@@ -48,20 +49,24 @@ namespace Ebbfall.Dev
                 UiRoot.I.Panel.targetTexture = _uiRt; UiRoot.I.Panel.clearColor = true; UiRoot.I.Panel.colorClearValue = Color.clear;
             }
             GameEvents.MissionEnded += r => _result = r;
-            var save = SaveSystem.Data; foreach (var r in UnitCatalog.PlayerRigs) if (!save.UnlockedRigs.Contains(r)) save.UnlockedRigs.Add(r);
-            if (save.Salvage < 900) save.Salvage = 900;
+            var save = SaveSystem.Data; if (!SaveSystem.Testing)
+            {
+                foreach (var r in UnitCatalog.PlayerRigs) if (!save.UnlockedRigs.Contains(r)) save.UnlockedRigs.Add(r);
+                if (save.Salvage < 900) save.Salvage = 900; save.Run = new SavedRun();      // whatever the owner of this machine has left half done must not turn up in a test
+            }
             string mid = Arg("-mission"); var m = mid != null ? MissionCatalog.Get(mid) : null;
             if (mid != null && m == null) { Debug.LogError("Unknown mission " + mid); Quit(); return; }
             if (Has("-screen"))
             {
                 var st = (GameState)Enum.Parse(typeof(GameState), Arg("-screen"), true);
                 if (m != null) Game.I.OpenBriefing(m);
-                Game.I.SetState(st);
+                Game.I.SetState(st); if (Has("-autopilot")) Autopilot.Enable(Has("-god"));
             }
             else
             {
                 var squad = Arg("-squad") != null ? Arg("-squad").Split(',') : m.Squad;
                 Game.I.DevStart(m, squad, Arg("-stage") != null ? int.Parse(Arg("-stage")) : 0);
+                if (Probe.Wanted) { _limit = 1e6f; Probe.Begin(); }
                 if (Has("-autopilot")) Autopilot.Enable(Has("-god"));
             }
             StartCoroutine(Loop());
@@ -94,6 +99,7 @@ namespace Ebbfall.Dev
             File.WriteAllBytes(Path.Combine(_dir, $"shot_{_shots++:000}.png"), _read.EncodeToPNG()); Destroy(mat);
         }
 
+        internal static void End() => FindAnyObjectByType<DevBoot>()?.Quit();
         void Quit()
         {
             if (_done) return; _done = true; var d = MissionDirector.I;

@@ -15,6 +15,7 @@ namespace Ebbfall
         static readonly string[] Names = { "Underkeel", "Thole", "Cinder Quay", "Lastlight" }; static readonly int[] Souls = { 61, 58, 64, 57 }; static readonly string[] Berth = { "underkeel", "thole", "quay", "lastlight" };
         /// <summary>What has to survive a retry: which haulers are gone, and whether the thirty are aboard.</summary>
         static bool[] _keptGone = new bool[4]; static bool _keptRoof;
+        public override string Pack(int stage) { string s = ""; foreach (var g in _keptGone) s += g ? '1' : '0'; return s + (_keptRoof ? '1' : '0'); } public override void Unpack(int stage, string notes) { for (int i = 0; i < 4; i++) _keptGone[i] = notes[i] == '1'; _keptRoof = notes[4] == '1'; }
 
         Tide _tide; Convoy _file; readonly Convoy.Truck[] _truck = new Convoy.Truck[4]; readonly bool[] _gone = new bool[4]; readonly List<Unit> _turned = new List<Unit>(); int _saved, _watch = -1; bool _roofDone, _roofOpen; Unit _carrier; Hook _hook;
         /// <summary>The sea is a little slower on Calm and a little quicker on Squall.</summary>
@@ -76,7 +77,7 @@ namespace Ebbfall
         /// <summary>Stand by the hauler until everyone is on it. False when the sea or the Authority got there first.</summary>
         IEnumerator Load(int i, string houses, float seconds, System.Action started)
         {
-            var t = _truck[i]; if (t == null || !t.Alive) yield break; Job("Hold beside the hauler while they board"); _hook = Hook.At(t.Unit.Position + new Vector2(0, -0.6f), 4.6f, seconds); _hook.Slip = 0; _hook.OnStart = u => { People.Here.Board(() => t.Unit.Position, Doors(houses), 16, seconds); Safe(t.Unit, false); started?.Invoke(); };
+            var t = _truck[i]; if (t == null || !t.Alive) yield break; Job("Hold beside the hauler while they board"); _hook = Hook.At(t.Unit.Position + new Vector2(0, -0.6f), 4.6f, seconds); _hook.Slip = 0; _hook.OnStart = u => { People.Here.Board(() => t.Unit.Position, Doors(houses), 16, seconds); t.Unit.Untargetable = false; Run(Drain(t.Unit)); started?.Invoke(); };
             while (!_hook.Done && t.Alive) yield return null; if (!t.Alive) { if (_hook != null) Object.Destroy(_hook.gameObject); _hook = null; yield break; } _hook = null; AudioDirector.Play("horn", t.Unit.Position);
         }
         /// <summary>Follow a loaded hauler to the end of its road.</summary>
@@ -85,12 +86,44 @@ namespace Ebbfall
             _watch = -1; _run = i; Job("Escort the hauler up the " + (i == 0 ? "wadi" : "pilgrim road")); Send(i, way); var t = _truck[i]; float len = Convoy.Length(World.Path(way)) * upTo; while (t.Alive && !t.Arrived && t.Brain.Progress < len) yield return null; _run = -1; if (t.Alive) { Safe(t.Unit, true); Progress("hamlets", i + 1); }
         }
         void Save(int next, string label) { System.Array.Copy(_gone, _keptGone, 4); _keptRoof = _roofDone; Checkpoint(next, label); Darken(next, 25); }
+        /// <summary>
+        /// The sea can close the only road to a hamlet while its hauler waits there unhurt for somebody to stand by it. A squad left on the wrong side, with nothing that floats or
+        /// flies, could then neither win nor lose. After ten seconds or so of that it is the end; with such a rig left, the words say to send that one. The clock on Underkeel means what it says in the same way.
+        /// </summary>
+        IEnumerator Cutoff(int i)
+        {
+            Vector2 to = World.Zone(Berth[i]).Center; float yard = World.Map.HeightAt(to) + MapData.WadeDepth + 0.12f; bool told = false; int shut = 0; var t = _truck[i];
+            while (_watch == i && t != null && t.Alive && t.Unit.Untargetable)
+            {
+                bool any = false, can = false, over = _tide.Level > yard; bool[] near = over ? null : Dryshod(to); foreach (var u in Squad.Rigs) if (u.Alive && !u.Sinking) { any = true; can |= u.IsAir || u.Def.Move == MoveKind.Hover; if (near != null && near[(int)u.Position.y * World.Map.W + (int)u.Position.x]) shut = -1; }
+                if (!any) shut = -1; shut++; if (shut > (over ? 0 : 3))
+                {
+                    if (!can) { Lose(i == 0 ? "Underkeel went under waiting. Sixty-one people, one hauler, and nobody beside it." : "The water got between the squad and " + Names[i] + ". Nobody left who can cross it."); yield break; }
+                    if (!told && _hook == null) { told = true; Job("Send a rig that floats or flies"); Chatter("oda", "The road's gone. Send something that floats, or something that flies. They're on the roofs."); }
+                }
+                yield return Wait(3);
+            }
+        }
+        /// <summary>
+        /// Every cell somebody on tracks could still come to p from. Only cliffs and water that drowns an engine count, not scenery, and a ford up to two cells wide can be rushed:
+        /// when in doubt there is a way.
+        /// </summary>
+        bool[] Dryshod(Vector2 p)
+        {
+            var m = World.Map; int w = m.W, h = m.H; var dry = new bool[w * h]; for (int i = 0; i < dry.Length; i++) dry[i] = m.DepthAt(new Vector2(i % w + 0.5f, i / w + 0.5f)) <= MapData.WadeDepth + 0.12f;
+            bool Beside(int x, int y) => x > 0 && dry[y * w + x - 1] || x < w - 1 && dry[y * w + x + 1] || y > 0 && dry[y * w + x - w] || y < h - 1 && dry[y * w + x + w];
+            var seen = new bool[w * h]; var q = new Queue<int>(); int c = (int)p.y * w + (int)p.x; seen[c] = true; q.Enqueue(c);
+            void Step(int x, int y) { if (x < 0 || y < 0 || x >= w || y >= h) return; int n = y * w + x; if (seen[n] || !dry[n] && !Beside(x, y) || m.CellSlope(x, y) > MapData.CliffSlope * 1.1f) return; seen[n] = true; q.Enqueue(n); }
+            while (q.Count > 0) { c = q.Dequeue(); int x = c % w, y = c / w; Step(x + 1, y); Step(x - 1, y); Step(x, y + 1); Step(x, y - 1); } return seen;
+        }
+        /// <summary>A hauler reached over deep water keeps its feet until the sea has drawn off it again.</summary>
+        IEnumerator Drain(Unit u) { while (u != null && u.Alive && World.Map.DepthAt(u.Position) > MapData.WadeDepth) yield return null; if (u != null && u.Alive) u.Invulnerable = false; }
         bool Near(string zone, float r) => Squad.Active != null && (Lead - World.Zone(zone).Center).sqrMagnitude < r * r;
 
         // ---- 1. Underkeel, in the lee of a broken freighter ----
         IEnumerator Underkeel()
         {
-            _watch = 0; Goals(0); _tide.Rise(-1.62f, 32 * Slow).Rise(-1.22f, 40 * Slow).Rise(-0.2f, 120 * Slow);
+            _watch = 0; Goals(0); _tide.Rise(-1.62f, 32 * Slow).Rise(-1.22f, 40 * Slow).Rise(-0.2f, 120 * Slow); Run(Cutoff(0));
             var looters = Group("shore", Order.Guard(new Vector2(74, 25), 12), new Vector2(72, 26), 3.4f, Hard ? new[] { "assessor", "assessor", "bailiff", "bailiff", "bailiff", "auditor", "notary", "notary", "notary" } : Easy ? new[] { "bailiff", "bailiff", "notary", "notary" } : new[] { "assessor", "assessor", "bailiff", "bailiff", "bailiff", "notary", "notary", "notary" });
             yield return Wait(1.2f); Chatter("ilse", "First gate has been open two hours. It's past the old harbour line."); Chatter("dispatch", "Good morning. This flood has not been scheduled. Please remain where you are.");
             yield return Until(() => Near("underkeel", 46) || Unit.CountTag("shore") == 0); Chatter("jory", "That isn't a mirage, then. On the left. That's... that's it.");
@@ -113,7 +146,7 @@ namespace Ebbfall
         // ---- 2. Thole, at the far end of a dyke with a lake filling on both sides ----
         IEnumerator Thole()
         {
-            Goals(1); _watch = 1; _tide.Hurry(0.5f, 40 * Slow).Rise(0.78f, 60 * Slow).Rise(1.0f, 60 * Slow); _tide.When(0.95f, () => { if (_watch == 1) Chatter("ilse", "The dyke is at thirty centimetres. Don't plan on going back that way."); });
+            Goals(1); _watch = 1; Run(Cutoff(1)); _tide.Hurry(0.5f, 40 * Slow).Rise(0.78f, 60 * Slow).Rise(1.0f, 60 * Slow); _tide.When(0.95f, () => { if (_watch == 1) Chatter("ilse", "The dyke is at thirty centimetres. Don't plan on going back that way."); });
             Group("dyke", Order.Guard(new Vector2(84, 82), 11), new Vector2(82, 82), 3, Hard ? new[] { "collector", "assessor", "bailiff", "bailiff", "auditor" } : Easy ? new[] { "bailiff", "bailiff" } : new[] { "collector", "bailiff", "bailiff", "assessor", "auditor" });
             yield return Until(() => Near("thole", 15)); yield return School();
             yield return Load(1, "thole_house", 15, () =>
@@ -143,7 +176,7 @@ namespace Ebbfall
         // ---- 3. Cinder Quay, and thirty people on a roof who are not on anyone's list ----
         IEnumerator CinderQuay()
         {
-            Goals(2); _watch = 2; _tide.Hurry(1.22f, 24 * Slow).Rise(1.64f, 105 * Slow).Rise(1.72f, 40); _run = -1;
+            Goals(2); _watch = 2; Run(Cutoff(2)); _tide.Hurry(1.22f, 24 * Slow).Rise(1.64f, 105 * Slow).Rise(1.72f, 40); _run = -1;
             yield return Wait(1.0f); if (!_roofDone) OpenRoof(); yield return Wait(6); Chatter("oda", "Cinder Quay is waiting too. Sixty-four. I won't tell you which first.");
             Group("shelf", Order.Guard(new Vector2(50, 122), 10), new Vector2(49, 122), 3, Hard ? new[] { "collector", "assessor", "auditor", "bailiff", "bailiff" } : Easy ? new[] { "assessor", "bailiff" } : new[] { "assessor", "assessor", "auditor", "bailiff", "bailiff" });
             yield return Until(() => Near("quay", 13)); yield return Load(2, "quay_house", 20, () => Run(Commandeer()));
@@ -189,7 +222,7 @@ namespace Ebbfall
         // ---- 4. Lastlight, and the bridge whose garrison still has orders ----
         IEnumerator Lastlight()
         {
-            Goals(3); _watch = 3; _tide.Hurry(1.86f, 40 * Slow).Rise(2.24f, 150 * Slow); Garrison(); yield return Wait(0.8f); Chatter("oda", "Last one. Lastlight, end of the shelf. Fifty-seven."); Chatter("brakka", "Bridge is manned. Stay off the approach till I've talked to them.");
+            Goals(3); _watch = 3; Run(Cutoff(3)); _tide.Hurry(1.86f, 40 * Slow).Rise(2.24f, 150 * Slow); Garrison(); yield return Wait(0.8f); Chatter("oda", "Last one. Lastlight, end of the shelf. Fifty-seven."); Chatter("brakka", "Bridge is manned. Stay off the approach till I've talked to them.");
             yield return Until(() => Near("lastlight", 20)); yield return Load(3, "last_house", 19, () => Run(LastRaid()));
             if (!_gone[3]) { Chatter("oda", "Fifty-seven. That's the last door in the basin."); Progress("hamlets", 4); _watch = -1; Safe(_truck[3].Unit, true); Send(3, "park3"); Run(Settle(3)); }
             Goal("bridge", "Open the last bridge", GateMarks); yield return Wait(1.5f); yield return Say("brakka", "This is Brakka. I stood where you're standing. Look left, all of you. That's the sea."); Run(Desertions());

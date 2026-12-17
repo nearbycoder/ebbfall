@@ -20,6 +20,12 @@ namespace Ebbfall
             for (float t = 0; t < delay; t += Time.deltaTime) { if (done != null && done()) yield break; yield return null; }
             int mine = ++_ticket; Put(action, words); for (float t = 0; t < giveUp && mine == _ticket; t += Time.deltaTime) { if (done != null && done()) break; yield return null; } if (mine == _ticket) Clear();
         }
+        /// <summary>"Take the Lamprey", with the button of whichever place on the rope the player hung it. Goes when it is being driven; says nothing once it is lost or if it was never brought.</summary>
+        public static IEnumerator Take(string rig, Func<bool> done = null, float giveUp = 9999, float delay = 0, string words = null)
+        {
+            int Slot() { var s = SquadController.I; if (s != null) for (int i = 0; i < s.Roster.Count && i < 4; i++) { var u = s.InSlot(i); if (u != null && u.Def.Id == rig) return u == s.Active ? -1 : i; } return -1; }
+            int at = Slot(); if (at >= 0) yield return Show(PlayerAction.Slot1 + at, words ?? "take the " + UnitCatalog.Get(rig).Name, () => Slot() < 0 || done != null && done(), giveUp, delay);
+        }
         public static void Clear() { GameEvents.RaiseHintChanged(null, null); if (_i != null) _i._leaving = true; }
         static void Put(PlayerAction a, string words)
         {

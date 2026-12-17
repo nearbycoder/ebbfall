@@ -76,6 +76,22 @@ namespace Ebbfall
         public void Withdraw(string tag, string side) { Cancel(tag); var s = Find(side); foreach (var u in Unit.WithTag(tag)) { u.Brain?.SetOrder(Order.Retreat(s.Entries[0])); StartCoroutine(Leave(u)); } }
         IEnumerator Leave(Unit u) { float t = 0; while (u != null && u.Alive && (t < 4 || Seen(u.Position, 3)) && t < 40) { t += 0.5f; yield return new WaitForSeconds(0.5f); } if (u != null && u.Alive) u.Despawn(); }
 
+        static readonly Dictionary<Unit, float> _bored = new Dictionary<Unit, float>(); static MissionDirector _toldIn;
+        /// <summary>
+        /// An Anvil on its own cannot shoot upwards, and a mission that waits for the last drone would wait for ever. Aircraft that nobody left in the squad can touch lose interest
+        /// after half a minute and go home. The director calls this every frame.
+        /// </summary>
+        internal static void Boredom(MissionDirector d, float dt)
+        {
+            var s = SquadController.I; if (s == null || s.Rigs.Count == 0 || World.I == null) return; foreach (var r in s.Rigs) if (r.Primary != null && r.Primary.Def.HitsAir || r.Secondary != null && r.Secondary.Def.HitsAir) { if (_bored.Count > 0) _bored.Clear(); return; }
+            var all = Unit.All; for (int i = 0; i < all.Count; i++)
+            {
+                var u = all[i]; if (!u.IsAir || u.Team != Team.Authority || u.Def.IsBoss || u.Parent != null || u.Brain == null) continue; _bored.TryGetValue(u, out float t); if (t > 30) continue; bool first = t < 5; _bored[u] = t += dt;
+                if (first && t >= 5 && _toldIn != d && Seen(u.Position, 0)) { _toldIn = d; d.QueueLine(new DialogueLine("brakka", "The Anvil can't look up. Keep moving. They get bored.")); }
+                if (t > 30) { Vector2 p = u.Position; float w = World.I.Map.W, h = World.I.Map.H, side = p.x < w - p.x ? p.x : w - p.x, end = p.y < h - p.y ? p.y : h - p.y; u.Brain.SetOrder(Order.Retreat(side < end ? new Vector2(p.x < w - p.x ? 2 : w - 2, p.y) : new Vector2(p.x, p.y < h - p.y ? 2 : h - 2))); Here.StartCoroutine(Here.Leave(u)); }
+            }
+        }
+
         IEnumerator Enter(Side s, string tag, float gap, Func<int, Order> order, string[] ids)
         {
             for (int i = 0; i < ids.Length; i++)

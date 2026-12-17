@@ -6,16 +6,18 @@ namespace Ebbfall
     /// <summary>Everything a round needs to know at the moment it leaves the gun.</summary>
     public struct Shot
     {
-        public WeaponDef W; public Unit Owner, Lock; public Team Team; public Vector2 From, Aim, Dir; public float FromZ, AimZ, Power, Range, Life; public bool Heavy; public Perk Perks;
+        public WeaponDef W; public Unit Owner, Lock; public Team Team; public Vector2 From, Aim, Dir; public float FromZ, AimZ, Power, Range, Life; public bool Heavy; public Perk Perks; public Prop Mark;
     }
 
     /// <summary>Pooled rounds in flight: bullets, shells, rockets, missiles, mortar bombs, mines, welding arcs and their warning marks.</summary>
     public class Shots
     {
+        /// <summary>A round stopped this close to the thing a mission wants shot still counts: a hull that leans on a barrier must not save it.</summary>
+        public const float Beside = 1.6f;
         class Round
         {
             public GameObject Go; public Transform T, GlowT, ShadowT; public SpriteRenderer Body, Glow, Shadow; public WeaponDef W; public ProjectileKind Kind; public Unit Owner, Lock, Skip; public Team Team;
-            public Vector2 P, V, From, To; public float Z, Z0, Z1, AbsA, AbsB, AimDist, Travel, Max, Time, Life, Power, Trail, Hit, Friendly, Delay, Wobble, LifeMul; public int Pierce; public bool Heavy, Arc, Shown, Whistled; public Perk Perks; public Marker Mark;
+            public Vector2 P, V, From, To; public float Z, Z0, Z1, AbsA, AbsB, AimDist, Travel, Max, Time, Life, Power, Trail, Hit, Friendly, Delay, Wobble, LifeMul; public int Pierce; public bool Heavy, Arc, Shown, Whistled; public Perk Perks; public Marker Mark; public Prop At;
         }
         class Mine { public GameObject Go; public SpriteRenderer Body, Lamp; public Vector2 P; public Team Team; public Unit Owner; public float Age, Power; public WeaponDef W; public bool Dead; public float Fuse = -1; }
         internal class Marker { public GameObject Go; public SpriteRenderer Ring, Fill, Inner; public float Radius, Time, Life; public Team Team; public Vector2 P; public bool Live, Quiet, Outline; }
@@ -37,7 +39,7 @@ namespace Ebbfall
                 r.Shadow = Proc.Renderer("shadow", _root, Proc.Glow, Proc.Unlit, Layers.Shadow); r.ShadowT = r.Shadow.transform;
             }
             r.W = s.W; r.Kind = kind; r.Owner = s.Owner; r.Lock = s.Lock; r.Skip = null; r.Team = s.Team; r.P = r.From = s.From; r.Z = r.Z0 = s.FromZ; r.Z1 = s.AimZ; r.Power = s.Power; r.Heavy = s.Heavy; r.Perks = s.Perks; r.Travel = r.Time = r.Trail = r.Delay = r.Friendly = 0; r.Max = s.Range; r.LifeMul = s.Life <= 0 ? 1 : s.Life;
-            r.Pierce = (s.Perks & Perk.PiercingRounds) != 0 && kind == ProjectileKind.Bullet ? 1 : 0; r.Arc = false; r.Shown = true; r.Whistled = false; r.Mark = null; r.Wobble = Random.value * 6.28f; r.Go.SetActive(true); _live.Add(r); return r;
+            r.Pierce = (s.Perks & Perk.PiercingRounds) != 0 && kind == ProjectileKind.Bullet ? 1 : 0; r.At = s.Mark; r.Arc = false; r.Shown = true; r.Whistled = false; r.Mark = null; r.Wobble = Random.value * 6.28f; r.Go.SetActive(true); _live.Add(r); return r;
         }
 
         /// <summary>Direct-fire and homing rounds.</summary>
@@ -45,6 +47,8 @@ namespace Ebbfall
         {
             var w = s.W; var r = Take(s, w.Projectile); bool foe = s.Team == Team.Authority; Color c = foe ? Cold : Warm; float speed = w.Speed * (w.Projectile == ProjectileKind.Bullet ? Random.Range(0.96f, 1.05f) : 1);
             r.V = s.Dir.normalized * speed; r.AimDist = Mathf.Max(1.5f, Vector2.Distance(s.Aim, s.From)); if (World.I != null) { r.AbsA = World.I.Map.HeightAt(s.From) + s.FromZ; r.AbsB = World.I.Map.HeightAt(s.Aim) + s.AimZ; } else { r.AbsA = s.FromZ; r.AbsB = s.AimZ; }
+            // Parked against a plate, a long barrel reaches over it: the round starts from the hull, where the plate still is in the way.
+            if (r.At != null && s.Owner != null) { Vector2 hull = s.Owner.Pos, d = s.From - hull; for (float k = 0.2f; k <= 1; k += 0.1f) if (r.At.DistanceTo(hull + d * k) < 0.05f) { r.P = hull + d * Mathf.Max(0, k - 0.1f); break; } }
             switch (w.Projectile)
             {
                 // Shells and rockets burst just past the point aimed at, so splash can be placed; bullets carry to full range.
@@ -86,7 +90,7 @@ namespace Ebbfall
             TickMines(dt); TickMarks(dt);
             for (int i = 0; i < _bolts.Count; i++) { var b = _bolts[i]; if (b.Life <= 0) continue; b.Life -= dt; if (b.Life <= 0) b.L.enabled = false; else { float k = b.Life / 0.1f; b.L.widthMultiplier = 0.2f * k; } }
         }
-        void Release(Round r) { if (r.Kind == ProjectileKind.Missile && r.Lock != null) r.Lock.MissilesInbound = Mathf.Max(0, r.Lock.MissilesInbound - 1); r.Owner = r.Lock = r.Skip = null; r.Go.SetActive(false); r.Shadow.enabled = false; r.Mark = null; _free.Push(r); }
+        void Release(Round r) { if (r.Kind == ProjectileKind.Missile && r.Lock != null) r.Lock.MissilesInbound = Mathf.Max(0, r.Lock.MissilesInbound - 1); r.Owner = r.Lock = r.Skip = null; r.At = null; r.Go.SetActive(false); r.Shadow.enabled = false; r.Mark = null; _free.Push(r); }
 
         bool StepDirect(Round r, float dt, Ground g)
         {
@@ -103,10 +107,10 @@ namespace Ebbfall
             // Terrain and props, sampled every half unit. A short arming distance lets guns fire over the rock they hide behind.
             if (g != null && r.Kind != ProjectileKind.Missile || g != null && r.Travel > 3)
             {
-                int n = Mathf.Max(1, Mathf.CeilToInt(len / 0.45f)); for (int i = 1; i <= n; i++)
+                bool aimed = r.At != null && !r.At.Destroyed; int n = Mathf.Max(1, Mathf.CeilToInt(len / (aimed ? 0.3f : 0.45f))); for (int i = 1; i <= n; i++)
                 {
-                    float at = len * i / n; if (at > bt) break; float trav = r.Travel + at; if (trav < 1.4f) continue; Vector2 p = a + dir * at; float abs = Abs(r, trav);
-                    if (g.Stops(p, abs)) { if (best != null && bt <= at) break; r.P = p; HitWall(r, p, dir); return true; }
+                    float at = len * i / n; if (at > bt) break; float trav = r.Travel + at; Vector2 p = a + dir * at; if (aimed && r.At.DistanceTo(p) < 0.1f) { r.P = p; r.Travel = trav; HitMark(r, p, dir); return true; } if (trav < 1.4f) continue; float abs = Abs(r, trav);
+                    if (g.Stops(p, abs)) { if (best != null && bt <= at) break; if (aimed && r.At.Owed && World.I.Map.HeightAt(p) <= abs + 0.12f) continue; if (aimed && r.At.Beckoning && r.At.DistanceTo(p) < Beside) { r.P = r.At.Nearest(p); HitMark(r, r.P, dir); return true; } r.P = p; HitWall(r, p, dir); return true; }
                 }
             }
             if (best != null) { r.P = a + dir * bt; r.Travel += bt; return HitUnit(r, best, dir); }
@@ -177,6 +181,11 @@ namespace Ebbfall
             if (r.W.SplashRadius > 0) { Blast(r, null, dir); return; }
             Fx.Play("impact_dirt", p, Proj.Heading(-dir), 1, r.Z); PropDamage.Hit(p, new DamageInfo { Amount = r.W.DamageAmount * r.Power, Kind = r.W.Damage, Source = r.Owner, Point = p, Direction = dir });
         }
+        /// <summary>It reached what it was aimed at, so that and not a neighbour takes the round.</summary>
+        void HitMark(Round r, Vector2 p, Vector2 dir)
+        {
+            if (r.W.SplashRadius > 0) { Blast(r, null, dir); return; } Fx.Play(r.W.ImpactFx, p, Proj.Heading(-dir), 1, Mathf.Min(r.Z, 0.5f)); if (Random.value < 0.4f) AudioDirector.Play("hit_metal", p, 0.4f); r.At.TakeDamage(new DamageInfo { Amount = r.W.DamageAmount * r.Power, Kind = r.W.Damage, Source = r.Owner, Point = p, Direction = dir });
+        }
         void Expire(Round r, Vector2 dir) { if (r.W.SplashRadius > 0) Blast(r, null, dir); else if (Random.value < 0.6f) Fx.Play("impact_dirt", r.P, Proj.Heading(-dir), 0.7f); }
         void Blast(Round r, Unit direct, Vector2 dir)
         {
@@ -196,7 +205,7 @@ namespace Ebbfall
                 var u = all[i]; if (!Unit.Hostile(s.Team, u.Team) || !u.IsTargetable) continue; float d = Vector2.Distance(u.Pos, at) - u.BodyRadius; if (d > range) continue; float off = Mathf.Abs(Mathf.DeltaAngle(heading, Proj.Heading(u.Pos - at))); if (off > 38 && d > 1.5f) continue;
                 float score = d + off * 0.08f; if (score < bs) { bs = score; first = u; }
             }
-            if (Scenery(s, aim, first != null)) return;
+            if (Spark(s, aim, first != null) || Scenery(s, aim, first != null)) return;
             if (first == null) { Vector2 end = at + Proj.Dir(heading + Random.Range(-14f, 14f)) * Mathf.Min(range * 0.55f, 4); BoltLine(at, s.FromZ, end, 0.1f, 0.5f); return; }
             _hit.Clear(); Unit cur = first; Vector2 from = at; float fz = s.FromZ, power = 1; bool open = (s.Perks & Perk.OpenCircuit) != 0;
             for (int n = 0; n <= s.W.ChainTargets && cur != null; n++)
@@ -213,10 +222,17 @@ namespace Ebbfall
         /// </summary>
         bool Scenery(in Shot s, Vector2 aim, bool busy)
         {
-            if (World.I == null || s.Owner == null || !s.Owner.IsPlayerControlled) return false; Vector2 d = aim - s.From; float far = d.magnitude; if (far < 0.1f) return false; d /= far; var p = far < s.Range + 2 ? World.I.PropAt(aim, busy ? 0.3f : 1.2f) : null; if (!Breaks(p, s)) p = null;
+            if (World.I == null || s.Owner == null || !s.Owner.IsPlayerControlled) return false; Vector2 d = aim - s.From; float far = d.magnitude; d = far < 0.1f ? Proj.Dir(s.Owner.GunHeading) : d / far; var p = far < s.Range + 2 ? World.I.PropAt(aim, busy ? 0.3f : 1.2f) : null; if (!Breaks(p, s)) p = null;
             if (p == null) { if (busy) return false; for (float t = 0.6f; t < s.Range && p == null; t += 0.6f) { p = World.I.PropAt(s.From + d * t, 0.3f); if (!Breaks(p, s)) p = null; } if (p == null) return false; }
             Vector2 dir = (p.Position - s.From).normalized, at = s.From + dir * Mathf.Max(0.5f, p.DistanceTo(s.From) + 0.4f); float z = Mathf.Min(1.4f, p.Height * 0.6f);
             BoltLine(s.From, s.FromZ, at, z, 1); Fx.Play(s.W.ImpactFx, at + Random.insideUnitCircle * 0.4f, 0, 1.1f, z); p.TakeDamage(new DamageInfo { Amount = s.W.DamageAmount * s.Power * 4, Kind = DamageKind.Arc, Source = s.Owner, Point = at, Direction = dir }); return true;
+        }
+        /// <summary>An arc finds a mine as well as a machine, or a Lamprey on its own could never clear a minefield. Aimed like Scenery: right on it while something is fighting back, near its line otherwise.</summary>
+        bool Spark(in Shot s, Vector2 aim, bool busy)
+        {
+            if (s.Owner == null || !s.Owner.IsPlayerControlled) return false; Mine best = null; float bs = busy ? 0.9f : 12, heading = Proj.Heading(aim - s.From);
+            foreach (var m in _mines) { if (m.Dead || m.Fuse >= 0 || m.Age < 0.8f || !Unit.Hostile(s.Team, m.Team) || (m.P - s.From).sqrMagnitude > s.Range * s.Range) continue; float off = busy ? (m.P - aim).magnitude : Mathf.Abs(Mathf.DeltaAngle(heading, Proj.Heading(m.P - s.From))); if (off < bs) { bs = off; best = m; } }
+            if (best == null) return false; BoltLine(s.From, s.FromZ, best.P, 0.15f, 1); Fx.Play(s.W.ImpactFx, best.P, 0, 1, 0.2f); best.Fuse = 0; return true;
         }
         static bool Breaks(Prop p, in Shot s) => p != null && !p.Destroyed && p.Hp > 0 && p.DistanceTo(s.From) <= s.Range;
         /// <summary>Crackling line between two lifted points. Also used by scripted machinery.</summary>
@@ -259,6 +275,13 @@ namespace Ebbfall
             Battle.Explode(m.P, m.W.SplashRadius, dmg, DamageKind.Explosive, m.Team, m.Owner, null, 0.5f, false); SetOffMines(m.P, m.W.SplashRadius);
         }
         void SetOffMines(Vector2 at, float radius) { foreach (var m in _mines) if (!m.Dead && m.Fuse < 0 && (m.P - at).sqrMagnitude < radius * radius) m.Fuse = Random.Range(0.1f, 0.25f); }
+        /// <summary>Take one away without a bang, for Dev.Probe.</summary>
+        public void ClearMine(Vector2 at) { foreach (var m in _mines) if ((m.P - at).sqrMagnitude < 0.01f) m.Dead = true; }
+        /// <summary>For sticks and thumbs: the mine a player means who points this way, within `cone` degrees.</summary>
+        public bool MineAlong(Vector2 from, float heading, float cone, float reach, Team team, out Vector2 at)
+        {
+            at = default; float best = 1e9f; foreach (var m in _mines) { if (m.Dead || !Unit.Hostile(m.Team, team)) continue; Vector2 d = m.P - from; float far = d.magnitude, off = Mathf.Abs(Mathf.DeltaAngle(heading, Proj.Heading(d))); if (far > reach || off > cone || off + far * 0.7f >= best || !Perception.LineClear(from, m.P)) continue; best = off + far * 0.7f; at = m.P; } return best < 1e9f;
+        }
         /// <summary>Nearest live mine hostile to a team, for AI and autopilot avoidance.</summary>
         public bool NearestMine(Vector2 p, Team team, float range, out Vector2 at) { at = default; float b = range * range; bool any = false; foreach (var m in _mines) if (!m.Dead && Unit.Hostile(m.Team, team)) { float d = (m.P - p).sqrMagnitude; if (d < b) { b = d; at = m.P; any = true; } } return any; }
 

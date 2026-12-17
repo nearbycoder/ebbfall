@@ -84,7 +84,7 @@ namespace Ebbfall
         {
             var k = s.Def.Projectile; if (!Control.HasAim || k == ProjectileKind.Mine || k == ProjectileKind.Bomb) return true;
             float tol = k == ProjectileKind.Bullet || k == ProjectileKind.Arc ? 30 : k == ProjectileKind.Missile ? 40 : 9; if (!Def.HasTurret) tol = Mathf.Max(tol, 20);
-            return Mathf.Abs(Mathf.DeltaAngle(GunHeading, Proj.Heading(Control.AimPoint - Pos))) <= tol;
+            return Mathf.Abs(Mathf.DeltaAngle(GunHeading, Proj.Heading(Control.AimPoint - (Def.HasTurret ? TurretGround : Pos)))) <= tol;      // from where the turret turns, or a mount set far back never lines up on something close
         }
         public float EffectiveRange(WeaponSlot s) => s == null ? 0 : s.Def.Range * (DugIn ? 1.4f * Mods.DugInRange : 1);
         /// <summary>Range of the main gun including Dig in and upgrades.</summary>
@@ -104,7 +104,7 @@ namespace Ebbfall
             Vector2 aim = Control.HasAim ? Control.AimPoint : Pos + Proj.Dir(gun) * range * 0.8f, to = aim - from; Vector2 dir = Proj.Dir(gun);
             if (to.sqrMagnitude > 1 && Mathf.Abs(Mathf.DeltaAngle(gun, Proj.Heading(to))) < (Def.HasTurret ? 12 : 22)) dir = to.normalized;
             float power = DamageMultiplier * Balance.DamageDealt(this); bool heavy = Has(Perk.BellRinger) && !s.IsSecondary && s.Shots % 3 == 0; if (heavy) power *= 2;
-            var shot = new Shot { W = w, Owner = this, Team = Team, From = from, FromZ = mz.z, Power = power, Heavy = heavy, Perks = s.IsSecondary ? Mods.Perks & ~(Perk.PiercingRounds | Perk.BurstRounds) : Mods.Perks, Range = range };
+            var shot = new Shot { W = w, Owner = this, Team = Team, From = from, FromZ = mz.z, Power = power, Heavy = heavy, Perks = s.IsSecondary ? Mods.Perks & ~(Perk.PiercingRounds | Perk.BurstRounds) : Mods.Perks, Range = range, Mark = Control.Mark != null && !Control.Mark.Destroyed ? Control.Mark : null };
             switch (w.Projectile)
             {
                 case ProjectileKind.Mine: shot.From = Pos - Forward * (Def.Radius + 0.5f); Battle.I.Shots.LayMine(shot); break;

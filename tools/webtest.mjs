@@ -1,6 +1,7 @@
 // Plays a web build in a private headless Chrome, times it and photographs it.
 //   node tools/webtest.mjs <build dir> <out prefix> [--dev "-mission sandbox -stage 7 -profile"] [--at 5,10,20] [--size 1920x1080] [--mbps 100] [--twice] [--free] [--keys "8:Enter,9:KeyW"] [--ua phone]
 // --at     seconds after navigation at which to take a picture      --mbps   throttle the download      --twice   reload and time a second visit
+// --then   developer flags for that second visit instead of --dev, to see what the first one left behind, e.g. --dev "-savekey t -mission m01 -autopilot -god" --then "-savekey t"
 // --cpu    slow the processor down this many times, as a weak laptop would be
 // --free   lift the frame cap, to see how much room there is       --keys   second:KeyboardEvent.code pairs to press
 // --saved  list what the game left in the browser's storage
@@ -63,8 +64,8 @@ if (opt('pad')) await send('Page.addScriptToEvaluateOnNewDocument', { source: `(
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `(()=>{const F=window.__f={gap:[],run:[]},real=window.requestAnimationFrame.bind(window);let last=0,acc=0,cur=0;window.requestAnimationFrame=cb=>real(t=>{const a=performance.now();cb(t);const b=performance.now();if(!document.getElementById('cover')){if(t!==cur){if(last)F.gap.push(t-last);last=t;cur=t;F.run.push(b-a);}else F.run[F.run.length-1]+=b-a;}else last=0;});})()` });
 const touch = (type, touchPoints) => Promise.race([send('Input.dispatchTouchEvent', { type, touchPoints }), sleep(600).then(() => 'slow')]);
 const url = (opt('url') ?? `http://127.0.0.1:${PORT}${sub}`) + (opt('dev') || opt('query') ? '?' + [opt('query'), opt('dev') && 'dev=' + encodeURIComponent(opt('dev'))].filter(Boolean).join('&') : ''), taps = (opt('tap') ?? '').split(',').filter(Boolean).map(k => k.split(':').map(Number)), keys = (opt('keys') ?? '').split(',').filter(Boolean).map(k => k.split(':')).map(([s, c]) => [+s, c]);
-const go = async (tag, shots) => {
-  sent = 0; asked.length = 0; t0 = Date.now(); logs.push('--- ' + tag); await send('Page.navigate', { url }); const todo = [...shots].sort((a, b) => a - b); let ready = 0, kq = [...keys], tq = [...taps], dq = (opt('drag') ?? '').split(',').filter(Boolean).map(k => k.split(':').map(Number)), press = opt('press') === null ? null : +opt('press'), turn = opt('turn') === null ? null : +opt('turn');
+const go = async (tag, shots, page = url) => {
+  sent = 0; asked.length = 0; t0 = Date.now(); logs.push('--- ' + tag); await send('Page.navigate', { url: page }); const todo = [...shots].sort((a, b) => a - b); let ready = 0, kq = [...keys], tq = [...taps], dq = (opt('drag') ?? '').split(',').filter(Boolean).map(k => k.split(':').map(Number)), press = opt('press') === null ? null : +opt('press'), turn = opt('turn') === null ? null : +opt('turn');
   while (todo.length || !ready) {
     const now = (Date.now() - t0) / 1000; if (!ready && await js(`performance.getEntriesByName('ebbfall-ready').length`)) { ready = await js(`performance.getEntriesByName('ebbfall-ready')[0].startTime/1000`); console.log(`${tag}: playable after ${ready.toFixed(2)} s, ${(sent / 1048576).toFixed(1)} MB sent in ${asked.length} files`); }
     if (turn !== null && now >= turn) { turn = null; await send('Emulation.setDeviceMetricsOverride', { width: H, height: W, deviceScaleFactor: +(opt('dsf') ?? 1), mobile: opt('ua') === 'phone', screenOrientation: H > W ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 } }); }
@@ -89,6 +90,6 @@ if (has('dump')) {      // where the page's process keeps its memory, as the bro
   for (const [pid, l] of Object.entries(by)) { console.log('process ' + pid); for (const [n, k] of l.sort((a, b) => b[0] - a[0]).slice(0, 28)) console.log(n.toFixed(0).padStart(6) + ' MB ' + k); }
 }
 if (has('saved')) console.log('stored ' + await js(`(async()=>{const out=[];for(const d of await indexedDB.databases()){const db=await new Promise((r,j)=>{const q=indexedDB.open(d.name);q.onsuccess=()=>r(q.result);q.onerror=j});for(const st of db.objectStoreNames){const ks=await new Promise(r=>{const q=db.transaction(st).objectStore(st).getAll();q.onsuccess=()=>r(q.result)});const kk=await new Promise(r=>{const q=db.transaction(st).objectStore(st).getAllKeys();q.onsuccess=()=>r(q.result)});kk.forEach((k,i)=>out.push(d.name+' '+k+' '+(ks[i]&&ks[i].contents?new TextDecoder().decode(ks[i].contents).replace(/[^ -~]+/g,' ').slice(0,700):'')))}}return out.join(' | ')})()`));
-if (has('twice')) await go('second visit', [at[0]]);
+if (has('then')) await go('second visit', at, url.replace(/([?&]dev=)[^&]*/, (m, d) => d + encodeURIComponent(opt('then')))); else if (has('twice')) await go('second visit', [at[0]]);
 fs.writeFileSync(out + '.log', logs.join('\n')); const bad = logs.filter(l => /error|EXCEPTION|warning|PROFILE|DEVRESULT/i.test(l)); console.log(bad.length + ' notable log lines of ' + logs.length); console.log(bad.slice(0, 60).join('\n'));
 ws.close(); ch.kill(); srv.close(); await sleep(800); fs.rmSync(prof, { recursive: true, force: true }); process.exit(0);

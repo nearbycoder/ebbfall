@@ -51,7 +51,7 @@ namespace Ebbfall
         internal void Look(ChartThing t, bool now = false)
         {
             if (t == null || _at == t || _going != null) return; _at = t; if (t.Mission != null || t.Key == "garage") _last = t.Key; _chart.Lantern = t.Site; _chart.Reach = t.Reach; _turn = now ? 1 : 0;
-            bool done = t.Record != null; _over.Text = t.Over; _name.Text = t.Name; float big = Mathf.Min(168, Host.Size.y * 0.156f), room = _chart.ToPage(ChartSites.Light).x - 116 * _chart.Scale - 98; _name.Size = big; if (_name.TextWidth > room) _name.Size = big * room / _name.TextWidth; _sub.Text = t.Sub; bool next = t.Bottle != null && !done; _best.Text = done ? "Best time " + Ui.Clock(t.Record.BestTime) : next ? "Next job" : ""; _bells.Won = done ? t.Record.Bells : 0; Ui.Show(_bells, done);
+            bool done = t.Record != null; _over.Text = t.Over; _name.Text = t.Name; float big = Mathf.Min(168, Host.Size.y * 0.156f), room = _chart.ToPage(ChartSites.Light).x - 116 * _chart.Scale - 98; _name.Size = big; if (_name.TextWidth > room) _name.Size = big * room / _name.TextWidth; _sub.Text = t.Sub; bool next = t.Bottle != null && !done; var half = Game.Waiting; _best.Text = done ? "Best time " + Ui.Clock(t.Record.BestTime) : half != null && half.Mission == t.Key ? "Half done: " + half.Label : next ? "Next job" : ""; _bells.Won = done ? t.Record.Bells : 0; Ui.Show(_bells, done);
             float y = Host.Size.y * 0.060f; _over.At(104, y); _name.At(98, y + _over.TextHeight - 14); y += _over.TextHeight - 14 + _name.TextHeight - 10 + _name.Tail; _sub.At(104, y); y += _sub.TextHeight + 10; _bells.At(104, y); _best.At(done ? 104 + _bells.Width + 26 : 104, y + (done ? 10 : 0)); _hints?.Say(0, t.Key == "garage" ? "Go aboard" : t.Key == "tidewatch" ? "Keep watch" : done ? "Run it again" : "Open the note");
         }
 
@@ -78,7 +78,7 @@ namespace Ebbfall
 
         void Change()
         {
-            Save.Difficulty = (Difficulty)(((int)Save.Difficulty + 1) % 3); SaveSystem.Save(); _hints.Say(1, Weather); _chart.Rough = Roughness(Save.Difficulty); _weather.Text = DifficultyOverlay.Note[(int)Save.Difficulty]; _weather.At(104, Host.Size.y - 74 - _weather.TextHeight * 0.5f + 12); _note = 4.5f; if (Save.Difficulty == Difficulty.Squall) AudioDirector.PlayUi("thunder_" + Random.Range(1, 4), 0.4f); else AudioDirector.PlayUi("splash_small", 0.5f); foreach (var t in _things) t.Bottle?.Nudge((Random.value - 0.5f) * 2);
+            Save.SetDifficulty((Difficulty)(((int)Save.Difficulty + 1) % 3)); SaveSystem.Save(); _hints.Say(1, Weather); _chart.Rough = Roughness(Save.Difficulty); _weather.Text = DifficultyOverlay.Note[(int)Save.Difficulty]; _weather.At(104, Host.Size.y - 74 - _weather.TextHeight * 0.5f + 12); _note = 4.5f; if (Save.Difficulty == Difficulty.Squall) AudioDirector.PlayUi("thunder_" + Random.Range(1, 4), 0.4f); else AudioDirector.PlayUi("splash_small", 0.5f); foreach (var t in _things) t.Bottle?.Nudge((Random.value - 0.5f) * 2);
         }
 
         public override void Tick(float dt)

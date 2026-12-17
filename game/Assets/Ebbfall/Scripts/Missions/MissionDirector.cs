@@ -71,7 +71,7 @@ namespace Ebbfall
             for (; Stage < stages.Length && !Over; Stage++) yield return StartCoroutine(stages[Stage]);
             if (!Over) Finish(true, null);
         }
-        void Update() { if (Over) return; Elapsed += Time.deltaTime; Script.Tick(); }
+        void Update() { if (Over) return; Elapsed += Time.deltaTime; Script.Tick(); Waves.Boredom(this, Time.deltaTime); }
 
         void OnUnitDestroyed(Unit u, DamageInfo d)
         {

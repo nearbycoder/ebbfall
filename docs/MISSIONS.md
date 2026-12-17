@@ -22,7 +22,7 @@ lines yourself in the same voice. Everything is original; keep it that way.
 - There is always a second way in: a flank, a ford, a wall you can breach, a battery you can smoke. Enemies come from somewhere sensible, never out of thin air in view.
 - Quiet moments matter: a drive, a view, two voices. Then pressure. Then release.
 - Salvage lies where curiosity leads (side wrecks, hidden ponds). Roughly 350 to 700 a mission.
-- Every Goal has Markers so the gull, the minimap and the autopilot can find it. Retrying any checkpoint must work from nothing.
+- Every Goal has Markers so the gull, the minimap and the autopilot can find it. Retrying any checkpoint must work from nothing. What a script keeps in statics for a retry (the road taken, trucks lost) also goes through `Pack` and `Unpack`, or it is gone when the game was closed in between.
 
 ---
 

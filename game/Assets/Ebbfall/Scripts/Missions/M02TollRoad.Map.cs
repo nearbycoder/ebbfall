@@ -38,7 +38,7 @@ namespace Ebbfall
             foreach (var p in Barrels) b.Prop("barrel", p.x, p.y, 0, "barrels");
 
             // ---- pipes and pylons, marching
-            b.RowH("auth_pipe_h", 2, 74, 14.6f).RowH("auth_pipe_h", 80, 166, 14.6f).RowV("auth_pipe_v", 167, 15, 79).RowV("auth_pipe_v", 167, 79, 83); b.Prop("auth_tank", 171.4f, 17.5f, 0).Prop("wreck_barge", 77, 20, 0);
+            b.RowH("auth_pipe_h", 2, 74, 14.6f).RowH("auth_pipe_h", 80, 166, 14.6f).RowV("auth_pipe_v", 167, 15, 67).RowV("auth_pipe_v", 167, 71, 83).Prop("decal_oil", 167.4f, 68.6f, 0); b.Prop("auth_tank", 171.4f, 17.5f, 0).Prop("wreck_barge", 77, 20, 0);      // a length of the pipe is missing: without the gap the south wall is the whole map away
             foreach (var p in new[] { V(12.5f, 34), V(30.5f, 34), V(48, 34.5f), V(51, 50.5f), V(57, 66), V(75, 67.5f), V(92, 67.5f), V(109, 82), V(112, 97.5f), V(128, 103), V(144, 103) }) b.Prop("auth_pylon", p.x, p.y, p.x);
             foreach (var p in new[] { (6f, 26.2f), (45, 26.2f), (82, 62.2f), (104, 62.2f) }) b.Prop("auth_floodlight", p.Item1, p.Item2, 0);
             for (float d = 8; d < Convoy.Length(Way) - 6; d += 13) { var p = Convoy.PointAt(Way, d, out float h); b.Prop("decal_paint_arrow", p.x, p.y, h); } b.Ruts(Way, 4, miss: 0.5f);

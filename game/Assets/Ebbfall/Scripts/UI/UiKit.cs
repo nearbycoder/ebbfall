@@ -28,7 +28,7 @@ namespace Ebbfall
         /// <summary>Full-screen art is loaded per use so Resources.UnloadUnusedAssets can drop it again.</summary>
         public static Texture2D Story(string id) => string.IsNullOrEmpty(id) ? null : Resources.Load<Texture2D>("Art/Story/" + id);
         /// <summary>The title picture in the cut that fits the window, so very wide screens get a sharp one with nothing important cut off.</summary>
-        public static Texture2D TitleArt { get { var s = UiRoot.I.Size; var t = s.x > s.y * 2 ? Story("title_key_wide") : null; return t != null ? t : Story("title_key"); } }
+        public static Texture2D TitleArt { get { var s = UiRoot.I.Whole; var t = s.x > s.y * 2 ? Story("title_key_wide") : null; return t != null ? t : Story("title_key"); } }
         /// <summary>Where the sky ends in the title pictures, and where the sea stands against the hull in "float": 0 top of the picture, 1 foot. See SeaTide.PictureY.</summary>
         public const float TitleHorizon = 0.548f, FloatLine = 0.75f;
         /// <summary>A face, head and shoulders. The porthole it is put in frames the head.</summary>

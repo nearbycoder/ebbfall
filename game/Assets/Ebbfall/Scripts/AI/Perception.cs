@@ -54,6 +54,14 @@ namespace Ebbfall
             Vector3 m = a.Muzzle(false, 0); Vector2 from = m, d = b.Pos - from; float len = d.magnitude, end = len - b.BodyRadius * 0.86f - a.Primary.Def.SplashRadius * 0.7f, za = World.I.Map.HeightAt(from) + m.z, zb = World.I.Map.HeightAt(b.Pos) + 0.65f;
             for (float t = 1.5f; t < end; t += 0.45f) { Vector2 p = from + d * (t / len); if (!g.Stops(p, Mathf.Lerp(za, zb, t / len))) continue; var q = World.I.PropAt(p, 0.5f); if (q != null) return (q.Hp <= 0 || q.Hp > 250) && q != World.I.PropAt(b.Pos, 0.5f); } return false;
         }
+        /// <summary>The same for scenery the player points at: false when a hull, a cliff or a heavy machine takes the round first. Only a red crosshair that keeps its word is any use.</summary>
+        public static bool Reaches(Unit a, Prop p) => Reaches(a, p, a.Control.HasAim ? a.Control.AimPoint : p.Nearest(a.Pos));
+        public static bool Reaches(Unit a, Prop p, Vector2 to)
+        {
+            var g = Battle.I != null ? Battle.I.Ground : null; if (g == null || World.I == null || a.IsAir || a.Primary == null || !Flat(a.Primary.Def)) return true;
+            Vector3 m = a.Muzzle(false, 0); Vector2 from = m, d = to - from; float len = d.magnitude, za = World.I.Map.HeightAt(from) + m.z, zb = World.I.Map.HeightAt(to) + p.Height * 0.5f;
+            for (float t = 1.5f; t < len; t += 0.45f) { Vector2 q = from + d * (t / len); if (p.DistanceTo(q) < 0.1f) break; if (!g.Stops(q, Mathf.Lerp(za, zb, t / len)) || p.Owed && World.I.Map.HeightAt(q) <= Mathf.Lerp(za, zb, t / len) + 0.12f) continue; if (p.DistanceTo(q) < (p.Beckoning ? Shots.Beside : 0.6f)) break; var o = World.I.PropAt(q, 0.5f); if (o != p && (o == null || o.Hp <= 0 || o.Hp > 250)) return false; } return true;
+        }
         /// <summary>Fired along the ground rather than over it.</summary>
         public static bool Flat(WeaponDef w) => w.Projectile == ProjectileKind.Bullet || w.Projectile == ProjectileKind.Shell || w.Projectile == ProjectileKind.Rocket || w.Projectile == ProjectileKind.Flak;
         public static bool CanSee(Unit a, Unit b)

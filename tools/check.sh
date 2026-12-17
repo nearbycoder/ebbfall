@@ -7,7 +7,11 @@ for pair in "Ebbfall.Runtime:Scripts" "Ebbfall.Editor:Editor"; do
   python3 - "$BASE" "$ASM" "$TMP" <<'PY' || { echo "no build data for $ASM; run tools/unity.sh _base Dev first"; exit 3; }
 import sys, json, glob, os
 base, asm, tmp = sys.argv[1:]
-dll = glob.glob(f'{base}/Library/MSBuild/obj/*/Release/{asm}.dll'); refs = open(os.path.join(os.path.dirname(dll[0]), 'Unity.ReferencePaths.txt')).read().split('\n')
+dll = glob.glob(f'{base}/Library/MSBuild/obj/*/Release/{asm}.dll'); refs = open(os.path.join(os.path.dirname(dll[0]), 'Unity.ReferencePaths.txt')).read().split('\n') if dll else []
+if not refs:  # a workspace that never compiled the scripts itself: the project file says what they need
+    for p in json.load(open(f'{base}/Library/MSBuild/ProjectData/EditorRelease.json'))['projects']:
+        if p['name'] == asm: refs = list(p['referencePaths']) + [f'{base}/Library/ScriptAssemblies/{n}.dll' for n in p['referencedAssemblyNames']]
+    if not refs: sys.exit(1)
 defs = []
 for p in json.load(open(f'{base}/Library/MSBuild/ProjectData/EditorRelease.json'))['projects']:
     if asm in json.dumps({k: v for k, v in p.items() if isinstance(v, str)}): defs = p['defines']; break

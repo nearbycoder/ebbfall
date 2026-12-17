@@ -114,7 +114,7 @@ namespace Ebbfall
         IEnumerator Six()
         {
             Bet(); Again(5); var pin = Sites.Here.Find("pin"); float t = 0; AudioDirector.Play("impact_metal", House); Chatter("ilse", "Six won't move. The wheel turns and the gate doesn't."); Chatter("oda", "There's a safety pin. It's on the outside. It would be."); Chatter("ilse", "Somebody has to drive out along the foot of the wall and shoot it.");
-            pin.Wanted = true; Goal("sluices", "Shoot the pin out of sluice six", pin.Markers, 9);
+            pin.Wanted = true; Goal("sluices", "Shoot the pin out of sluice six", pin.Markers, 9); Lay.Beckon("pin"); Run(Sites.Teach(PlayerAction.Primary, "shoot the pin", null, pin));
             void Put(string id, float x, float y, float face) { var u = Enemy(id, World.Nav.NearestWalkable(new Vector2(x, y), UnitCatalog.Get(id).Move, UnitCatalog.Get(id).Radius), face, "ledge"); u.Brain.SetOrder(Order.Guard(u.Position, 5)); }
             Put("tollgun", 57, 156.6f, 180); Put("bailiff", 34, 156.4f, 180); Put("bailiff", 37, 157, 180); Put("assessor", 82, 156.4f, 180); if (!Easy) { Put("bailiff", 26, 149.5f, 60); Put("ledger", 70, 157.8f, 190); } if (Hard) Put("tollgun", 92, 157, 180);
             yield return Until(() => pin.Down || (Lead - new Vector2(28, 152)).sqrMagnitude < 190); Run(Harass()); if (!pin.Down) Aside("jory", "Don't look left. I looked left.");

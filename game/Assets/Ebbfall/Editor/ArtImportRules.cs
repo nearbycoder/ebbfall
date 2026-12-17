@@ -12,7 +12,7 @@ namespace Ebbfall.EditorTools
     public class ArtImportRules : AssetPostprocessor
     {
         const string Root = "Assets/Ebbfall/Resources/";
-        public override uint GetVersion() => 17;
+        public override uint GetVersion() => 18;
 
         int WebQuality => In("/UI/Controls/") ? 90 : In("/UI/") ? 75 : In("/Portraits/") || In("/Ground/") || In("/Story/") ? 55 : In("_shadow") ? 10 : 25;
         bool In(string folder) => assetPath.Contains(folder);
@@ -35,7 +35,8 @@ namespace Ebbfall.EditorTools
         /// <summary>Block compression needs sides that divide by four. A sheet that misses by a pixel or two is resampled to fit; its cells are fractions of the width, so nothing else has to know.</summary>
         void OnPostprocessTexture(Texture2D t)
         {
-            if (!assetPath.StartsWith(Root)) return; if (In("/Art/Ground/") && In("_n.") && context.selectedBuildTarget == BuildTarget.WebGL) { Swizzle(t); return; }
+            if (!assetPath.StartsWith(Root)) return; if (In("/Art/Ground/") && In("_n.") && (context.selectedBuildTarget == BuildTarget.WebGL || WebTextures.App(context.selectedBuildTarget) != null)) { Swizzle(t); return; }
+            if (WebTextures.App(context.selectedBuildTarget) is string app) { WebTextures.Pack((TextureImporter)assetImporter, t, app); return; }
             if (context.selectedBuildTarget == BuildTarget.WebGL && WebTextures.Phone) { WebTextures.Pack((TextureImporter)assetImporter, t); return; }      // ASTC takes sides of any length
             // The importer leaves a sheet with smaller levels raw when its sides are no powers of two (18 MB for the control pictures), yet packs it when asked afterwards.
             if (context.selectedBuildTarget == BuildTarget.WebGL && t.mipmapCount > 1 && t.format == TextureFormat.RGBA32 && In("/UI/Controls/") && t.width % 4 == 0 && t.height % 4 == 0) { EditorUtility.CompressTexture(t, TextureFormat.DXT5Crunched, WebQuality); return; }

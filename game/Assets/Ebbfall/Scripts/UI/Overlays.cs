@@ -50,6 +50,26 @@ namespace Ebbfall
         protected internal override void Resized() => Rebuild();
     }
 
+    /// <summary>Heading out while a job is half done: pick it up where it was left, or let go of it and begin at the first minute.</summary>
+    public class HalfDoneOverlay : UiScreen
+    {
+        readonly MissionDef _to; readonly SavedRun _half; readonly Action _fresh; SeaMenu _menu; VisualElement _all, _say; float _show; int _at;
+        /// <param name="carry">Light "Carry on" first. Not for somebody who has just picked another crew.</param>
+        public HalfDoneOverlay(MissionDef to, SavedRun half, bool carry, Action fresh) { _to = to; _half = half; _at = carry ? 0 : 1; _fresh = fresh; }
+        static string Crew(string[] rigs) { string s = ""; for (int i = 0; i < rigs.Length; i++) s += (i == 0 ? "" : i == rigs.Length - 1 ? " and " : ", ") + UnitCatalog.Get(rigs[i]).Name; return s; }
+        protected override void Build()
+        {
+            Borrow(); _show = Again ? 1 : ConfirmOverlay.Wait; float w = Host.Size.x, h = Host.Size.y; string was = MissionCatalog.Get(_half.Mission).Title; bool same = _half.Mission == _to.Id; Root.Add(_all = Ui.Layer()); _all.style.opacity = Mathf.Clamp01(_show); _all.Add(_say = Ui.Layer());
+            var t = new SeaWord("Where were we?", 118) { Wet = true }; t.At(112, h * 0.13f); _say.Add(t); var b = new SeaWord((same ? "" : was + " is half done. ") + "Last checkpoint: " + _half.Label + ", with " + Crew(_half.Squad) + ".", 42, null, SeaFace.Plain) { Wrap = Mathf.Min(1180, w - 240), Wet = true }.Even(); b.At(120, h * 0.13f + t.TextHeight + 8); _say.Add(b);
+            _menu = new SeaMenu(Water, 104, Mathf.Min(138, h * 0.13f)); _menu.style.position = Position.Absolute; _menu.style.left = 116; _menu.style.top = h * 0.48f; _menu.Add("Carry on", () => Host.Wash(Game.I.CarryOn), same ? "From there, with the same crew" : "Back to " + was);
+            _menu.Add(same ? "Start afresh" : "Head out", () => { Host.Pop(); _fresh(); }, same ? "From the first minute, with this crew" : "And let go of " + was); _menu.Changed += i => _at = i; _all.Add(_menu); _all.Add(_menu.Buoy); FirstFocus = _menu.Item(_at);
+            _all.Add(Hints((PlayerAction.Confirm, "Select", Choose), (PlayerAction.Back, "Back", () => Back())));
+        }
+        public override void Tick(float dt) { if (Water == null) return; Water.Waves = Sea.Ease(Water.Waves, 9, 0.05f, dt); Water.Dim = Sea.Ease(Water.Dim, 0.45f, 0.08f, dt); if (_show < 1) { _show = Mathf.Min(1, _show + dt * 4); float k = Mathf.Max(0, _show); _all.style.opacity = k; Ui.Move(_say, 0, 50 * (1 - UiMotion.Out(k))); } }
+        public override bool Back() { Host.Pop(); return true; }
+        protected internal override void Resized() => Rebuild();
+    }
+
     /// <summary>
     /// Pause: the sea comes up over the battlefield and the choices float in it. The jobs hang on a signal hoist to the right, and what the radio has said
     /// is in a bottle.
@@ -64,7 +84,7 @@ namespace Ebbfall
             var name = new SeaWord(def != null ? def.Title : "Paused", Mathf.Min(118, h * 0.11f)) { Wet = true }; name.At(112, h * 0.065f); _deck.Add(name);
             bool check = d != null && d.CheckpointStage > 0; int rows = check ? 5 : 4; float top = h * 0.065f + name.TextHeight + h * 0.045f, row = Mathf.Min(116, (h - top - 100) / rows); _menu = new SeaMenu(Water, Mathf.Min(84, row * 0.8f), row); _menu.style.position = Position.Absolute; _menu.style.left = 116; _menu.style.top = top; _deck.Add(_menu);
             _menu.Add("Back to work", Resume); if (check) _menu.Add("Last checkpoint", () => Ask("Back to the last checkpoint?", "Everything since then is undone.", "Go back", Game.I.RetryCheckpoint)); _menu.Add("Start over", () => Ask("Start this job over?", "You go back to the first minute.", "Start over", Game.I.RestartMission));
-            _menu.Add("Settings", () => Host.Push(new SettingsOverlay())); _menu.Add(skirmish ? "Go home" : "Leave the job", () => Ask(skirmish ? "Go home?" : "Leave the job?", "You lose the salvage picked up out here.", "Leave", () => Game.I.LeaveMission(skirmish ? GameState.Title : GameState.Campaign)));
+            _menu.Add("Settings", () => Host.Push(new SettingsOverlay())); _menu.Add(skirmish ? "Go home" : "Leave the job", () => Ask(skirmish ? "Go home?" : "Leave the job?", check ? "Everything since the last checkpoint is undone. You can carry on from there another time." : "You lose the salvage picked up out here.", "Leave", () => Game.I.LeaveMission(skirmish ? GameState.Title : GameState.Campaign)));
             _words.Clear(); for (int i = 0; i < _menu.Count; i++) _words.Add(_menu.Item(i).Q<SeaWord>()); _ride = new float[_words.Count]; FirstFocus = _menu.First;
             float x = Mathf.Max(w * 0.60f, 830); if (d != null && d.Objectives.Count > 0) { _hoist = new SignalHoist(d.Objectives, w - x - 20, h); _hoist.At(x, 0); _deck.Add(_hoist); } else _hoist = null;
             _bottle = new LogBottle(Host.Hud.Log, w, h); _deck.Add(_bottle); _deck.Add(_menu.Buoy); _bottle.X = w >= 1700 ? w * 0.53f : Mathf.Max(w * 0.50f, 735); _deck.Add(_bottle.Sheet); _deck.Add(_hints = Hints((PlayerAction.Confirm, "Select", Choose), (PlayerAction.Back, "Back to work", () => Back()))); _reading = false;

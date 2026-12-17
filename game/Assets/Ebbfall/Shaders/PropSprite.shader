@@ -10,6 +10,7 @@ Shader "Ebbfall/PropSprite"
         _Sand ("Sand skirt: 1 rock, 2 fallen crane, 3 ship, 4 small tan thing lying in a ring of it", Float) = 0
         _Keel ("Ships: how far above the footprint's front edge the hull meets the sand", Float) = 0
         _Lamp ("Has lit windows", Float) = 0
+        _Glint ("Catches the light now and then: the thing to shoot", Float) = 0
         _LampAt ("Lamp head: x, y, radius, 1 warm or 2 cold", Vector) = (0,0,0,0)
     }
     SubShader
@@ -27,7 +28,7 @@ Shader "Ebbfall/PropSprite"
             #pragma multi_compile _ USE_SHAPE_LIGHT_TYPE_1
             #include "EbbCommon.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
-            CBUFFER_START(UnityPerMaterial) float4 _MainTex_ST, _LampAt; float _Mode, _Float, _Sand, _Lamp, _Keel; CBUFFER_END
+            CBUFFER_START(UnityPerMaterial) float4 _MainTex_ST, _LampAt; float _Mode, _Float, _Sand, _Lamp, _Keel, _Glint; CBUFFER_END
             float _EbbNight;       // 0 day .. 1 night
             float4 _EbbFocus;      // screen position of the active rig (xy), its ground y, radius of the see-through circle (0 = off)
             // foot: half width and half depth of the footprint, roundness of its front edge, height of the prop
@@ -53,6 +54,12 @@ Shader "Ebbfall/PropSprite"
                 // Lit glass is painted pale yellow (Freehold) or pale cyan (Authority); nothing else on those buildings is.
                 half oil = smoothstep(0.62, 0.78, t.g) * smoothstep(0.50, 0.66, t.r - t.b), tube = smoothstep(0.80, 0.92, t.b) * smoothstep(0.05, 0.12, t.b - t.r); c += t.rgb * (oil * half3(1.45, 0.74, 0.95) + tube * 1.7) * _Lamp * _EbbNight;
                 if (_LampAt.w > 0.5) { half head = 1 - smoothstep(0.35, 1.0, distance(i.local.xy, _LampAt.xy) / _LampAt.z); c += (t.g + 0.15) * a * head * _EbbNight * (_LampAt.w > 1.5 ? half3(2.2, 2.6, 3.0) : half3(3.0, 2.0, 1.0)); }
+                if (_Glint > 0.5)
+                {
+                    // A slow breath of warm light over all of it, and a streak that runs across from the lower left.
+                    float beat = frac(_EbbClock.x * 0.62), breath = 0.5 - 0.5 * cos(beat * 6.2832), streak = 1 - saturate(abs((i.local.x + i.local.y * 0.7) - lerp(-3.4, 3.4, saturate(beat * 1.8))) * 2.2);
+                    c += (t.rgb * 1.1 + half3(0.20, 0.115, 0.035) * a) * breath * 1.15 + half3(0.9, 0.66, 0.34) * a * streak * streak * 0.7;
+                }
                 if (depth > 0.02 && _Mode < 0.5)
                 {
                     // Height of this pixel if it belongs to the face we see: rise above the front edge of the footprint.

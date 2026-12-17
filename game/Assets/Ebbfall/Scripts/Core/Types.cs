@@ -33,6 +33,8 @@ namespace Ebbfall
         public Vector2 AimPoint;
         public bool HasAim;
         public bool Primary, Secondary, Ability;
+        /// <summary>The piece of scenery being aimed at. Rounds stop at it however low it is and however close the gun.</summary>
+        public Prop Mark;
     }
 
     /// <summary>Shared projection constants. The ground plane maps 1:1 to world XY; height is drawn as extra Y.</summary>

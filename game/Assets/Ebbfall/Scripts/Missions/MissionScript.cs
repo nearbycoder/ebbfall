@@ -37,6 +37,10 @@ namespace Ebbfall
         public virtual float StartHeading(int stage) => 90;
         /// <summary>Apply world changes earlier stages would have made (water level, opened gates, dead turrets).</summary>
         public virtual void Prepare(int stage) { }
+        /// <summary>What a retry at this stage finds in the script's statics (which road, which trucks are gone), as text, so that it is still there after the game was closed. Null when the stage says it all.</summary>
+        public virtual string Pack(int stage) => null;
+        /// <summary>Put back what Pack gave. Called on a script of its own, before the mission is built at that stage.</summary>
+        public virtual void Unpack(int stage, string notes) { }
         /// <summary>Called every frame while the mission runs.</summary>
         public virtual void Tick() { }
         /// <summary>True for a rig of the squad that is not there yet when starting at this stage. Bring it in with Arrive.</summary>

@@ -88,7 +88,7 @@ namespace Ebbfall
                 var e = _items[i]; float t = Mathf.Clamp01((_rise - 0.25f - i * 0.07f) * 2.4f); if (e.Word.resolvedStyle.opacity != t || t < 1) { e.Word.style.opacity = t; Ui.Move(e.Word, -36 * (1 - t) * (1 - t), 0); }
                 if (e.Note == null) continue; float o = e.Note.resolvedStyle.opacity, w = Sea.Ease(o, i == _sel ? 1 : 0, 0.12f, dt); if (Mathf.Abs(w - o) > 0.002f) e.Note.style.opacity = w; var r = e.layout; float nx = r.x + (_buoy != null && i == _sel ? Beside() + 210 : e.Word.TextWidth + 60), ny = r.y + r.height * 0.5f - e.Note.TextHeight * 0.5f - 6; if (Mathf.Abs(e.Note.layout.x - nx) > 0.5f || Mathf.Abs(e.Note.layout.y - ny) > 0.5f) { e.Note.style.left = nx; e.Note.style.top = ny; }
             }
-            if (!_held || UiRoot.I != null && UiRoot.I.Washing || _sel < 0 || _sel >= _items.Count || _tide == null || _tide.panel == null) return; var s = _items[_sel]; if (!(s.layout.height > 1)) return; var b = s.worldBound; float y = _tide.WorldToLocal(new Vector2(b.x, b.yMax)).y - _row * 0.5f + _size * 0.63f; _tide.LevelY = y; if (_buoy != null) _buoy.X = _tide.WorldToLocal(new Vector2(b.x, b.y)).x + Beside() + 100;
+            if (!_held || UiRoot.I != null && UiRoot.I.Washing || _sel < 0 || _sel >= _items.Count || _tide == null || _tide.panel == null) return; var s = _items[_sel]; if (!(s.layout.height > 1)) return; var b = s.worldBound; float y = _tide.WorldToLocal(new Vector2(b.x, b.yMax)).y - _row * 0.5f + _size * 0.63f; _tide.LevelY = y; if (_buoy != null) _buoy.X = _tide.WorldToLocal(new Vector2(b.x, b.y)).x - UiRoot.I.Edge.x + Beside() + 100;
         }
     }
 }

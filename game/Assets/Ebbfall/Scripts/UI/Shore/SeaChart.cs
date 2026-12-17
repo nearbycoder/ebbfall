@@ -29,12 +29,12 @@ namespace Ebbfall
 
         public SeaChart()
         {
-            Sea.Init(); pickingMode = PickingMode.Ignore; style.position = Position.Absolute; style.left = style.top = style.right = style.bottom = 0; Fresh(); generateVisualContent += Draw; Add(new Clock { Of = this });
+            Sea.Init(); pickingMode = PickingMode.Ignore; style.position = Position.Absolute; style.top = style.bottom = 0; var e = UiRoot.I.Edge; style.left = -e.x; style.right = -e.y; /* the table goes on beside a phone's notch */ Fresh(); generateVisualContent += Draw; Add(new Clock { Of = this });
             RegisterCallback<AttachToPanelEvent>(_ => { if (_m == null) Fresh(); }); RegisterCallback<DetachFromPanelEvent>(_ => { if (_m != null) { Object.Destroy(_m); _m = null; } });
         }
         void Fresh() { _m = new Material(Shader.Find("Ebbfall/SeaChart")) { name = "SeaChart" }; _m.SetTexture("_Sheet", Shore.Tex("chart")); _m.SetTexture("_Ground", Shore.Tex("ground")); _m.SetTexture("_Noise", Ui.Tex("UI/Sea/noise")); style.unityMaterial = new MaterialDefinition(_m); }
         /// <summary>Fit the chart to a page of this size.</summary>
-        public void Fit(Vector2 page) { Scale = Mathf.Max(Mathf.Min(page.y / 1080, page.x / 1830), page.x / 2580); Corner = new Vector2((page.x - 1920 * Scale) * 0.5f, (page.y - 1080 * Scale) * 0.5f); }
+        public void Fit(Vector2 page) { Scale = Mathf.Max(Mathf.Min(page.y / 1080, page.x / 1830), UiRoot.I.Whole.x / 2580); Corner = new Vector2((page.x - 1920 * Scale) * 0.5f, (page.y - 1080 * Scale) * 0.5f); }
         public Vector2 ToPage(Vector2 c) => Corner + c * Scale;
         /// <summary>Be there at once, without the water rising.</summary>
         public void Settle() { _level = Level; _swell = _chop = Rough; _at = Lantern; _placed = true; }
@@ -50,7 +50,7 @@ namespace Ebbfall
         void Draw(MeshGenerationContext c)
         {
             var r = contentRect; if (!(r.width > 1)) return; c.AllocateTempMesh(ExtraVertexChannels.TexCoord1 | ExtraVertexChannels.TexCoord2, 4, 6, out UIMesh m); var v = m.vertices; var i = m.indices; var a = m.uv1; var b = m.uv2;
-            for (int k = 0; k < 4; k++) { float x = k == 1 || k == 2 ? r.width : 0, y = k > 1 ? r.height : 0; v[k] = new Vertex { position = new Vector3(x, y, Vertex.nearZ), tint = new Color32(255, 255, 255, 255) }; a[k] = new Vector4(0, 0, x, y); b[k] = Vector4.zero; }
+            for (int k = 0; k < 4; k++) { float x = k == 1 || k == 2 ? r.width : 0, y = k > 1 ? r.height : 0; v[k] = new Vertex { position = new Vector3(x, y, Vertex.nearZ), tint = new Color32(255, 255, 255, 255) }; a[k] = new Vector4(0, 0, x - UiRoot.I.Edge.x, y); b[k] = Vector4.zero; }
             i[0] = 0; i[1] = 1; i[2] = 2; i[3] = 0; i[4] = 2; i[5] = 3; c.DrawMesh(ref m, null, TextureOptions.SkipDynamicAtlas);
         }
     }
